@@ -1,0 +1,414 @@
+-- Reflowing text layout into positioned lines, link spans and image boxes.
+local Text = dofile('src/ui/text.lua')
+
+local Layout = {}
+Layout.__index = Layout
+
+local MARGIN = 16
+local LINE_GAP = 6
+local SMALL_GAP = 4
+local LARGE_GAP = 6
+local MAX_IMAGE_W = 400
+local MAX_IMAGE_H = 280
+
+local BEFORE = {
+  p = 8,
+  h1 = 18,
+  h2 = 16,
+  h3 = 12,
+  h4 = 10,
+  h5 = 10,
+  h6 = 10,
+  li = 4,
+  pre = 10,
+  tr = 4,
+  field = 6,
+}
+
+local function default_font(kind)
+  if kind == 'h1' or kind == 'h2' then
+    return 'large'
+  elseif kind == 'pre' or kind == 'small' then
+    return 'small'
+  end
+  return 'medium'
+end
+
+function Layout.new(fonts, opts)
+  opts = opts or {}
+  local screen_w = opts.width or 480
+  local L = setmetatable({
+    fonts = fonts,
+    screen_w = screen_w,
+    margin = opts.margin or MARGIN,
+    inner = screen_w - 2 * (opts.margin or MARGIN),
+    lines = {},
+    images = {},
+    y = 0,
+    segs = {},
+    width = 0,
+    pending_space = false,
+    after_break = false,
+    title = '',
+    url = '',
+  }, Layout)
+  return L
+end
+
+function Layout:measure(font_name, s)
+  local font = self.fonts[font_name] or self.fonts.medium
+  if s == '' then
+    return 0
+  end
+  local ok, w = pcall(Text.width, font, s)
+  if ok and tonumber(w) then
+    return tonumber(w)
+  end
+  return #s * 9
+end
+
+function Layout:line_height(font_name)
+  local font = self.fonts[font_name] or self.fonts.medium
+  return tonumber(font.line_height) or 24
+end
+
+function Layout:line_step(font_name)
+  local lh = self:line_height(font_name)
+  if font_name == 'large' then
+    return lh + LARGE_GAP
+  elseif font_name == 'small' then
+    return lh + SMALL_GAP
+  end
+  return lh + LINE_GAP
+end
+
+function Layout:has_block()
+  return self.block ~= nil
+end
+
+function Layout:begin_block(kind, opts, owner)
+  if self.block then
+    self:end_block()
+  end
+  opts = opts or {}
+  kind = kind or 'p'
+  local before = opts.before or BEFORE[kind] or 8
+  if #self.lines > 0 and before > 0 then
+    self.y = self.y + before
+  end
+  local indent = math.max(0, tonumber(opts.indent) or 0)
+  indent = math.min(indent, math.max(0, self.inner - 120))
+  self.block = {
+    kind = kind,
+    font = opts.font or default_font(kind),
+    align = opts.align or 'left',
+    indent = indent,
+    bullet = opts.bullet,
+    owner = owner,
+    first = true,
+  }
+  self.segs = {}
+  self.width = 0
+  self.pending_space = false
+  self.after_break = false
+end
+
+function Layout:end_block()
+  if not self.block then
+    return
+  end
+  self:flush_line()
+  self.block = nil
+  self.segs = {}
+  self.width = 0
+  self.pending_space = false
+  self.after_break = false
+end
+
+local function push_seg(self, text, href, width)
+  if text == '' then
+    return
+  end
+  local segs = self.segs
+  local last = segs[#segs]
+  if last and last.href == href then
+    last.text = last.text .. text
+    last.w = last.w + width
+  else
+    segs[#segs + 1] = { text = text, href = href, w = width }
+  end
+  self.width = self.width + width
+end
+
+function Layout:flush_line()
+  local block = self.block
+  if not block or #self.segs == 0 then
+    return
+  end
+  local font_name = block.font
+  local font = self.fonts[font_name] or self.fonts.medium
+  local avail = self.screen_w - 2 * self.margin - block.indent
+  local x = self.margin + block.indent
+  if block.align == 'center' and self.width < avail then
+    x = x + math.floor((avail - self.width) / 2)
+  elseif block.align == 'right' and self.width < avail then
+    x = x + (avail - self.width)
+  end
+  local parts, links = {}, nil
+  local at = x
+  for i, seg in ipairs(self.segs) do
+    parts[i] = seg.text
+    if seg.href then
+      links = links or {}
+      links[#links + 1] = { x = at, w = seg.w, href = seg.href }
+    end
+    at = at + seg.w
+  end
+  local lh = tonumber(font.line_height) or 24
+  local step = self:line_step(font_name)
+  block.first = false
+  self.lines[#self.lines + 1] = {
+    kind = 'text',
+    text = table.concat(parts),
+    x = x,
+    w = self.width,
+    y = self.y,
+    h = step,
+    font = font_name,
+    line_height = lh,
+    links = links,
+    block = block.kind,
+  }
+  self.y = self.y + step
+  self.segs = {}
+  self.width = 0
+  self.pending_space = false
+  self.after_break = false
+end
+
+function Layout:add_token(token, href)
+  if token == '' then
+    return
+  end
+  if not self.block then
+    self:begin_block('p', {}, nil)
+  end
+  local block = self.block
+  local font_name = block.font
+  local avail = self.screen_w - 2 * self.margin - block.indent
+  if block.first and block.bullet then
+    block.first = false
+    local bullet = block.bullet .. ' '
+    local bw = self:measure(font_name, bullet)
+    push_seg(self, bullet, nil, bw)
+  end
+  local prefix = ''
+  if self.width > 0 then
+    prefix = self.pending_space and ' ' or ''
+  end
+  self.pending_space = false
+  local trial = prefix .. token
+  local tw = self:measure(font_name, trial)
+  if self.width > 0 and self.width + tw > avail then
+    self:flush_line()
+    prefix, trial = '', token
+    tw = self:measure(font_name, token)
+  end
+  if self.width + tw <= avail then
+    push_seg(self, trial, href, tw)
+    return
+  end
+  local function emit(text, w)
+    if text == '' then
+      return
+    end
+    push_seg(self, text, href, w)
+  end
+  local chunk, chunk_w = '', 0
+  local function each_char(s)
+    if utf8 and utf8.codes then
+      local out = {}
+      for _, cp in utf8.codes(s) do
+        out[#out + 1] = utf8.char(cp)
+      end
+      return out
+    end
+    local out = {}
+    for i = 1, #s do
+      out[#out + 1] = s:sub(i, i)
+    end
+    return out
+  end
+  for _, ch in ipairs(each_char(token)) do
+    local next_chunk = chunk .. ch
+    local nw = self:measure(font_name, next_chunk)
+    if chunk ~= '' and self.width + nw > avail then
+      emit(chunk, chunk_w)
+      self:flush_line()
+      chunk, chunk_w = ch, self:measure(font_name, ch)
+    else
+      chunk, chunk_w = next_chunk, nw
+    end
+  end
+  if chunk ~= '' then
+    if self.width > 0 and self.width + chunk_w > avail then
+      self:flush_line()
+    end
+    emit(chunk, chunk_w)
+  end
+end
+
+function Layout:add_text(text, href)
+  if type(text) ~= 'string' or text == '' then
+    return
+  end
+  local i, n = 1, #text
+  while i <= n do
+    local ws = text:find('%s+', i)
+    if ws == i then
+      local _, e = text:find('%s+', i)
+      self.pending_space = true
+      i = e + 1
+    else
+      local stop = ws and (ws - 1) or n
+      self:add_token(text:sub(i, stop), href)
+      i = stop + 1
+    end
+  end
+end
+
+function Layout:break_line()
+  if not self.block then
+    self:begin_block('p', {}, nil)
+  end
+  if #self.segs > 0 then
+    self:flush_line()
+  else
+    self.y = self.y + self:line_step(self.block.font)
+  end
+  self.pending_space = false
+end
+
+function Layout:image(rec)
+  if not self.block then
+    self:begin_block('p', {}, nil)
+  end
+  self:flush_line()
+  local block = self.block
+  local avail = self.screen_w - 2 * self.margin - block.indent
+  local hw, hh = tonumber(rec.w) or 0, tonumber(rec.h) or 0
+  local max_w = math.min(avail, MAX_IMAGE_W)
+  local w, h
+  if hw > 1 and hh > 1 then
+    w = math.min(max_w, math.max(48, hw))
+    h = math.floor(w * hh / hw)
+    if h > MAX_IMAGE_H then
+      h = MAX_IMAGE_H
+      w = math.max(24, math.floor(h * hw / hh))
+    end
+    if h < 32 then
+      h = 32
+    end
+  else
+    w = math.min(max_w, 280)
+    h = 180
+  end
+  local bx = self.margin + block.indent + math.floor((avail - w) / 2)
+  if block.align == 'left' then
+    bx = self.margin + block.indent
+  end
+  rec.box = { x = bx, y = self.y, w = w, h = h }
+  self.images[#self.images + 1] = rec
+  rec.index = #self.images
+  self.lines[#self.lines + 1] = { kind = 'image', y = self.y, h = h + 12, rec = rec, x = bx, w = w }
+  self.y = self.y + h + 12
+  self.pending_space = false
+  self.after_break = true
+  block.first = false
+end
+
+function Layout:pre_line(line)
+  if not self.block then
+    self:begin_block('pre', {}, nil)
+  end
+  if line == '' then
+    self.y = self.y + self:line_step(self.block.font)
+    return
+  end
+  local font_name = self.block.font
+  local avail = self.screen_w - 2 * self.margin - self.block.indent
+  local chunk = ''
+  local chars = {}
+  if utf8 and utf8.codes then
+    for _, cp in utf8.codes(line) do
+      chars[#chars + 1] = utf8.char(cp)
+    end
+  else
+    for i = 1, #line do
+      chars[#chars + 1] = line:sub(i, i)
+    end
+  end
+  for _, ch in ipairs(chars) do
+    local trial = chunk .. ch
+    if chunk ~= '' and self:measure(font_name, trial) > avail then
+      push_seg(self, chunk, nil, self:measure(font_name, chunk))
+      self:flush_line()
+      chunk = ch
+    else
+      chunk = trial
+    end
+  end
+  if chunk ~= '' then
+    push_seg(self, chunk, nil, self:measure(font_name, chunk))
+    self:flush_line()
+  end
+end
+
+function Layout:field(field)
+  if not self.block then
+    self:begin_block('p', {}, nil)
+  end
+  self:flush_line()
+  local block = self.block
+  local avail = self.screen_w - 2 * self.margin - block.indent
+  local w = math.min(avail, 340)
+  local x = self.margin + block.indent
+  local h = 44
+  field.box = { x = x, y = self.y, w = w, h = h }
+  self.lines[#self.lines + 1] = { kind = 'field', y = self.y, h = h + 12, field = field, x = x, w = w }
+  self.y = self.y + h + 12
+  self.pending_space = false
+  block.first = false
+end
+
+function Layout:rule()
+  if self.block then
+    self:flush_line()
+  end
+  self.lines[#self.lines + 1] = {
+    kind = 'rule',
+    y = self.y + 6,
+    h = 12,
+    x = self.margin,
+    w = self.inner,
+  }
+  self.y = self.y + 18
+  self.pending_space = false
+end
+
+function Layout:finish()
+  if self.block then
+    self:end_block()
+  end
+  self.height = self.y
+  return {
+    lines = self.lines,
+    images = self.images,
+    height = self.y,
+    width = self.inner,
+    title = self.title,
+    url = self.url,
+  }
+end
+
+return Layout

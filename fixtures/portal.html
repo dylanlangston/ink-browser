@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<title>Wikipedia</title>
+<style>
+.styled-select{display:none}
+.hidden-by-css{display:none}
+@media screen and (max-width: 480px) { .desktop-only { display:none } }
+.hero { text-align:center }
+</style>
+</head>
+<body>
+<header><nav class="site-menu"><a href="/menu">Site menu outside main</a></nav></header>
+<main>
+<div class="hero">
+<img src="/portal/logo.png" width="200" height="183" alt="Wikipedia logo">
+<h1>Wikipedia</h1>
+<strong>The Free Encyclopedia</strong>
+</div>
+<nav class="central-featured">
+<div><a href="//en.wikipedia.org/"><strong>English</strong>
+<small>7,275,000+ articles</small></a></div>
+<div><a href="//ja.wikipedia.org/"><strong>日本語</strong>
+<small>1,532,000+ 記事</small></a></div>
+<div><a href="//de.wikipedia.org/"><strong>Deutsch</strong>
+<small>3,171,000+ Artikel</small></a></div>
+</nav>
+<div class="hidden-by-css">This text must stay hidden.</div>
+<form id="search-form" action="//www.wikipedia.org/search-redirect.php">
+<fieldset>
+<input type="hidden" name="family" value="wikipedia">
+<label for="searchInput">Search Wikipedia</label>
+<input id="searchInput" name="search" type="search">
+<div class="styled-select no-js"><div class="hide-arrow">
+<select id="searchLanguage" name="language">
+<option value="af">Afrikaans</option>
+<option value="en" selected=selected>English</option>
+<option value="de">Deutsch</option>
+</select>
+</div></div>
+<button type="submit">Search</button>
+</fieldset>
+</form>
+<nav aria-label="All languages">
+<div class="lang-list">
+<ul>
+<li><a href="//ar.wikipedia.org/">العربية</a></li>
+<li><a href="//en.wikipedia.org/">English</a></li>
+<li><a href="//fr.wikipedia.org/">Français</a></li>
+</ul>
+</div>
+</nav>
+</main>
+<footer><a href="https://foundation.wikimedia.org/">Footer outside main</a></footer>
+<style>.styled-select { display: block; }</style>
+</body>
+</html>

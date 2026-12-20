@@ -1,0 +1,210 @@
+-- Background image loader: bounded downloads, native/Lua decode, runtime-image cleanup.
+local S = dofile('src/state.lua')
+local NET = dofile('src/net.lua')
+local Async = dofile('src/async.lua')
+local Stream = dofile('src/stream.lua')
+local Image = dofile('src/image.lua')
+local Codec = dofile('src/image/codec.lua')
+local BMPWrite = dofile('src/image/bmp_write.lua')
+local LOG = dofile('src/log.lua')
+
+local Images = {}
+
+Images.MAX_LOAD = 6
+Images.MAX_BYTES = 1048576
+Images.MAX_NATIVE_BYTES = 131072
+Images.MAX_PIXELS = 262144
+
+local job, gen, counter = nil, 0, 0
+local live = {}
+
+local function remove(name)
+  if name then
+    pcall(function()
+      S.ctx.files:remove(name)
+    end)
+  end
+end
+
+local function invalidate()
+  if S.ctx then
+    pcall(S.ctx.invalidate, S.ctx)
+  end
+end
+
+local function read_file(name, size)
+  local reader = Stream.reader(S.ctx, name)
+  local parts, at = {}, 0
+  while at < size do
+    Async.checkpoint()
+    local chunk = reader:read(math.min(Stream.CHUNK, size - at))
+    if not chunk or chunk == '' then
+      break
+    end
+    parts[#parts + 1] = chunk
+    at = at + #chunk
+  end
+  return table.concat(parts)
+end
+
+local function decode_native(bytes, w, h)
+  if not bytes or not S.ctx.image then
+    return nil
+  end
+  local ok, img = pcall(function()
+    return S.ctx.image:decode(bytes, { max_w = w or 480, max_h = h or 480 })
+  end)
+  return ok and img or nil
+end
+
+local function decode_lua(src, fmt)
+  local open = Codec.open(src, { max_pixels = Images.MAX_PIXELS })
+  if not open then
+    return nil
+  end
+  local rows = {}
+  local ok = open:run(function(row, y)
+    Async.checkpoint()
+    rows[y + 1] = row
+    return true
+  end)
+  if not ok then
+    return nil
+  end
+  local bmp = BMPWrite.gray(open.width, open.height, rows)
+  LOG.debug('images', 'decoded ' .. tostring(fmt) .. ' ' .. open.width .. 'x' .. open.height)
+  return bmp
+end
+
+local function fetch_image(rec, temp)
+  local result
+  Async.await(function(resolve)
+    return NET.get(S.ctx, rec.url, {
+      headers = { ['Accept'] = 'image/jpeg,image/png,image/webp,image/gif,image/bmp,*/*;q=0.5' },
+      save = { to = 'files', name = temp, keep = true, max_bytes = Images.MAX_BYTES },
+      timeout_ms = 20000,
+    }, function(body, err, headers, nbytes, status, final_url)
+      result = { body, err, headers, nbytes, status, final_url }
+      resolve(result)
+    end)
+  end)
+  return result
+end
+
+local function release_live()
+  for i = #live, 1, -1 do
+    local img = live[i]
+    live[i] = nil
+    if img and img.release then
+      pcall(img.release, img)
+    end
+  end
+end
+
+local function clear_records()
+  local doc = S.doc
+  if doc and doc.images then
+    for _, rec in ipairs(doc.images) do
+      rec.image = nil
+    end
+  end
+end
+
+function Images.cancel()
+  gen = gen + 1
+  if job then
+    Async.cancel(job)
+    job = nil
+  end
+  release_live()
+  clear_records()
+end
+
+function Images.release()
+  Images.cancel()
+end
+
+function Images.start()
+  local doc = S.doc
+  if not doc or not doc.images or #doc.images == 0 then
+    return
+  end
+  local mygen = gen
+  counter = counter + 1
+  local temp = 'i' .. tostring(counter % 1000) .. '.tmp'
+  local task = Async.spawn(function()
+    local loaded = 0
+    local ok = true
+    for _, rec in ipairs(doc.images) do
+      if not ok or loaded >= Images.MAX_LOAD then
+        break
+      end
+      if Async.cancelled() or mygen ~= gen then
+        return
+      end
+      local res = fetch_image(rec, temp)
+      if Async.cancelled() or mygen ~= gen then
+        remove(temp)
+        return
+      end
+      local err = res and res[2]
+      if not err then
+        local files = S.ctx.files
+        local size = 0
+        pcall(function()
+          size = tonumber(files:size(temp) or 0)
+        end)
+        if size > 0 then
+          local head = files:read(temp, 0, 512) or ''
+          local fmt = Image.format(head)
+          local img
+          if (fmt == 'jpeg' or fmt == 'png' or fmt == 'bmp') and size <= Images.MAX_NATIVE_BYTES then
+            img = decode_native(read_file(temp, size), 480, 480)
+          elseif fmt == 'webp' or fmt == 'gif' then
+            local src = Stream.bytes(S.ctx, temp)
+            local bytes = decode_lua(src, fmt)
+            if bytes then
+              img = decode_native(bytes, 480, 480)
+            end
+          elseif fmt then
+            LOG.debug('images', 'skip large ' .. fmt .. ' ' .. size .. ' ' .. rec.url)
+          end
+          if Async.cancelled() or mygen ~= gen then
+            if img and img.release then
+              pcall(img.release, img)
+            end
+            remove(temp)
+            return
+          end
+          if img then
+            rec.image = img
+            live[#live + 1] = img
+            loaded = loaded + 1
+            LOG.debug('images', 'ready ' .. rec.url)
+            invalidate()
+          end
+        end
+      end
+      remove(temp)
+      Async.checkpoint()
+    end
+    remove(temp)
+    if mygen == gen then
+      job = nil
+      invalidate()
+    end
+  end, {
+    on_error = function(err)
+      LOG.warn('images', 'task error ' .. tostring(err))
+      remove(temp)
+      if mygen == gen then
+        job = nil
+      end
+    end,
+  })
+  if not task.done then
+    job = task
+  end
+end
+
+return Images

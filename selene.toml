@@ -1,0 +1,7 @@
+std = "lua51"
+exclude = ["src/vendor/**", "src/vendor/init.lua"]
+
+[lints]
+undefined_variable = "allow"
+unused_variable = "allow"
+unscoped_variables = "allow"

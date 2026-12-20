@@ -1,0 +1,290 @@
+-- Streaming HTML tokenizer: emits open/close/text callbacks from a saved file.
+local Entities = dofile('src/html/entities.lua')
+local Stream = dofile('src/stream.lua')
+local Async = dofile('src/async.lua')
+
+local Tokenizer = {}
+
+Tokenizer.CHUNK = 32768
+Tokenizer.MAX_TAG = 65536
+Tokenizer.VOID = {
+  area = true,
+  base = true,
+  br = true,
+  col = true,
+  embed = true,
+  hr = true,
+  img = true,
+  input = true,
+  link = true,
+  meta = true,
+  param = true,
+  source = true,
+  track = true,
+  wbr = true,
+}
+Tokenizer.RAW = { script = true, style = true, title = true, textarea = true, svg = true }
+
+local function skip_space(s, i, stop)
+  while i <= stop and s:sub(i, i):match('%s') do
+    i = i + 1
+  end
+  return i
+end
+
+local KEEP_ATTRS = {
+  class = true,
+  id = true,
+  style = true,
+  href = true,
+  src = true,
+  srcset = true,
+  alt = true,
+  width = true,
+  height = true,
+  action = true,
+  method = true,
+  name = true,
+  value = true,
+  type = true,
+  placeholder = true,
+  selected = true,
+  hidden = true,
+  title = true,
+  ['aria-label'] = true,
+  ['data-src'] = true,
+}
+
+local function parse_attrs(s, at, stop)
+  local attrs, n = {}, 0
+  local i = at
+  while i <= stop do
+    i = skip_space(s, i, stop)
+    if i > stop or s:sub(i, i) == '/' then
+      i = i + 1
+    else
+      local ns, ne = s:find('^[^%s=/>]+', i)
+      if not ns then
+        break
+      end
+      local name = s:sub(ns, ne):lower()
+      i = skip_space(s, ne + 1, stop)
+      local value = ''
+      if s:sub(i, i) == '=' then
+        i = skip_space(s, i + 1, stop)
+        local q = s:sub(i, i)
+        if q == '"' or q == "'" then
+          local e = s:find(q, i + 1, true)
+          if not e or e > stop then
+            e = stop + 1
+          end
+          value = s:sub(i + 1, e - 1)
+          i = e + 1
+        else
+          local vs, ve = s:find('^[^%s>]+', i)
+          if vs then
+            value = s:sub(vs, ve)
+            i = ve + 1
+          end
+        end
+      end
+      if n < 64 and #name <= 32 and KEEP_ATTRS[name] then
+        n = n + 1
+        if #value > 2048 then
+          value = value:sub(1, 2048)
+        end
+        attrs[name] = Entities.decode(value)
+      end
+    end
+  end
+  return attrs
+end
+
+local function find_tag_end(s, start)
+  local i, quote = start + 1, nil
+  local limit = math.min(#s, start + Tokenizer.MAX_TAG)
+  while i <= limit do
+    local c = s:sub(i, i)
+    if quote then
+      if c == quote then
+        quote = nil
+      end
+    elseif c == '"' or c == "'" then
+      quote = c
+    elseif c == '>' then
+      return i
+    end
+    i = i + 1
+  end
+  if i > limit and #s >= limit then
+    return nil, 'too_long'
+  end
+  return nil, 'more'
+end
+
+function Tokenizer.run(ctx, name, h)
+  local reader = Stream.reader(ctx, name, { chunk = Tokenizer.CHUNK })
+  local buf, pos, eof, raw_tag, discard_tag = '', 1, false, nil, false
+
+  local function read_more()
+    if eof then
+      return false
+    end
+    local chunk = reader:read(Tokenizer.CHUNK)
+    Async.checkpoint()
+    if not chunk then
+      eof = true
+      return false
+    end
+    buf = buf .. chunk
+    return true
+  end
+
+  local function emit(text, tag)
+    if text ~= '' then
+      h.text(Entities.decode(text), tag)
+    end
+  end
+
+  while true do
+    if pos > 32768 then
+      buf = buf:sub(pos)
+      pos = 1
+    end
+    if discard_tag then
+      local gt = buf:find('>', pos, true)
+      if gt then
+        pos, discard_tag = gt + 1, false
+      else
+        buf, pos = '', 1
+        if not read_more() then
+          break
+        end
+      end
+    elseif raw_tag then
+      local close = '</' .. raw_tag
+      local hay = buf:sub(pos):lower()
+      local idx = hay:find(close, 1, true)
+      if not idx then
+        local keep = #close + 1
+        local last = #buf - keep
+        if last >= pos then
+          emit(buf:sub(pos, last), raw_tag)
+          pos = last + 1
+        end
+        if not read_more() then
+          if pos <= #buf then
+            emit(buf:sub(pos), raw_tag)
+          end
+          break
+        end
+      else
+        local at = pos + idx - 1
+        if at > pos then
+          emit(buf:sub(pos, at - 1), raw_tag)
+        end
+        local gt = buf:find('>', at, true)
+        if not gt then
+          buf, pos = buf:sub(at), 1
+          if not read_more() then
+            break
+          end
+        else
+          local tag = raw_tag
+          raw_tag = nil
+          pos = gt + 1
+          h.close(tag)
+        end
+      end
+    else
+      local lt = buf:find('<', pos, true)
+      if not lt then
+        local text = buf:sub(pos)
+        if eof then
+          emit(text)
+          break
+        end
+        local amp = text:match('&[^&%s<>;]*$')
+        local keep = (amp and #amp <= 16) and #amp or 0
+        if #text > keep then
+          emit(text:sub(1, #text - keep))
+        end
+        buf, pos = keep > 0 and text:sub(#text - keep + 1) or '', 1
+        read_more()
+      else
+        if lt > pos then
+          emit(buf:sub(pos, lt - 1))
+          pos = lt
+        end
+        if #buf - pos < 4 and not eof then
+          read_more()
+        elseif buf:sub(pos, pos + 3) == '<!--' then
+          local e = buf:find('-->', pos + 4, true)
+          if e then
+            pos = e + 3
+          elseif not eof then
+            buf = buf:sub(math.max(pos, #buf - 1))
+            pos = 1
+            read_more()
+          else
+            break
+          end
+        elseif buf:sub(pos, pos + 1) == '<!' or buf:sub(pos, pos + 1) == '<?' then
+          local gt = buf:find('>', pos + 2, true)
+          if gt then
+            pos = gt + 1
+          elseif not eof then
+            read_more()
+          else
+            break
+          end
+        else
+          local gt, why = find_tag_end(buf, pos)
+          if not gt then
+            if why == 'too_long' then
+              discard_tag = true
+              pos = #buf + 1
+              if not eof then
+                read_more()
+              else
+                break
+              end
+            elseif not eof then
+              read_more()
+            else
+              emit(buf:sub(pos))
+              break
+            end
+          else
+            local inner = buf:sub(pos + 1, gt - 1)
+            if inner:sub(1, 1) == '/' then
+              local cname = inner:match('^/%s*([%a][%w:_-]*)')
+              if cname then
+                h.close(cname:lower())
+              end
+              pos = gt + 1
+            else
+              local oname = inner:match('^([%a][%w:_-]*)')
+              if not oname then
+                emit('<')
+                pos = pos + 1
+              else
+                local tag = oname:lower()
+                local rest = inner:sub(#oname + 1)
+                local selfclose = rest:match('/%s*$') ~= nil
+                local attrs = parse_attrs(buf, pos + 1 + #oname, gt - 1)
+                h.open(tag, attrs, selfclose)
+                pos = gt + 1
+                if Tokenizer.RAW[tag] and not selfclose then
+                  raw_tag = tag
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+return Tokenizer

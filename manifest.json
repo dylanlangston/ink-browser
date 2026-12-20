@@ -1,0 +1,11 @@
+{
+  "app_id": "inkbrowser",
+  "display_name": "Ink Browser",
+  "version": "2026.12.200000",
+  "author": "Dylan Langston",
+  "description": "A small text-first web browser for the Xteink X4 Pro: follow links, read pages, enter addresses and view lightweight images and CSS.",
+  "entry": "index.lua",
+  "api": "2.41",
+  "permissions": ["net", "folders"],
+  "requires": ["pointer"]
+}

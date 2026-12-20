@@ -1,0 +1,177 @@
+local Layout = dofile('src/layout.lua')
+local Parser = dofile('src/html/parser.lua')
+local Entities = dofile('src/html/entities.lua')
+
+eq(Entities.decode('A &amp; B &lt;3'), 'A & B <3', 'named entities decoded')
+eq(Entities.decode('&#65;&#x42;&#x1F600;'), 'AB\240\159\152\128', 'numeric entities decoded to utf-8')
+eq(Entities.decode('&nbsp;&mdash;'), ' \226\128\148', 'nbsp maps to space, mdash decoded')
+eq(Entities.decode('&unknown; & bare'), '&unknown; & bare', 'unknown entity left alone')
+
+local function font(name, px, lh)
+  return {
+    name = name,
+    px = px,
+    line_height = lh,
+    measure = function(self, s)
+      return #s * 10
+    end,
+  }
+end
+local fonts =
+  { small = font('small', 17, 20), medium = font('medium', 20, 24), large = font('large', 26, 30) }
+
+local function parse(html, base, opts)
+  local ctx = {
+    files = {
+      size = function()
+        return #html
+      end,
+      read = function(_, name, offset, len)
+        return html:sub(offset + 1, offset + len)
+      end,
+      remove = function() end,
+    },
+  }
+  return Parser.parse(
+    ctx,
+    'page.html',
+    base or 'https://example.org/a/',
+    Layout.new(fonts, { width = 480 }),
+    opts or {}
+  )
+end
+
+local function has_text(doc, needle)
+  for _, l in ipairs(doc.lines) do
+    if l.kind == 'text' and l.text:find(needle, 1, true) then
+      return true
+    end
+  end
+  return false
+end
+
+local function line_with(doc, needle)
+  for _, l in ipairs(doc.lines) do
+    if l.kind == 'text' and l.text:find(needle, 1, true) then
+      return l
+    end
+  end
+  return nil
+end
+
+local doc = parse([[
+<html><head><title>Hello &amp; World</title>
+<style>.no { display: none } .mid { text-align: center }</style></head>
+<body><header>outside header</header>
+<main><h1>Heading</h1><p class="mid">Visible text with <a href="next">link</a>.</p>
+<div class="no">hidden text</div>
+<p hidden>hidden attribute</p></main></body></html>
+]])
+eq(doc.title, 'Hello & World', 'title decoded')
+check(has_text(doc, 'Heading'), 'heading rendered')
+check(has_text(doc, 'Visible text with link.'), 'paragraph and link rendered')
+check(not has_text(doc, 'hidden text'), 'CSS display none skipped')
+check(not has_text(doc, 'hidden attribute'), 'hidden attribute skipped')
+check(not has_text(doc, 'outside header'), 'main-only skips outside chrome')
+local heading = line_with(doc, 'Heading')
+eq(heading.font, 'large', 'h1 uses large font')
+local mid = line_with(doc, 'Visible')
+check(mid.x > 16, 'text-align center moves line')
+local href
+for _, l in ipairs(doc.lines) do
+  if l.links and l.text:find('link', 1, true) then
+    for _, link in ipairs(l.links) do
+      href = link.href
+    end
+  end
+end
+eq(href, 'https://example.org/a/next', 'relative link resolved against base')
+
+local full = parse(
+  '<!doctype html><html><body><div>Before <span>inline</span> after</div><p>One</p><p>Two</p></body></html>'
+)
+check(has_text(full, 'Before inline after'), 'inline tags stay in one line')
+local p1, p2 = line_with(full, 'One'), line_with(full, 'Two')
+check(p1 and p2 and p2.y > p1.y, 'paragraphs stack vertically')
+
+local form = parse([[
+<form action="/search-redirect.php" method="get">
+<input type="hidden" name="family" value="wikipedia">
+<label>Search Wikipedia</label>
+<input name="search" type="search">
+<select name="language"><option value="af">Afrikaans</option><option value="en" selected=selected>English</option></select>
+<button>Search</button>
+</form>
+]])
+local field
+for _, l in ipairs(form.lines) do
+  if l.kind == 'field' then
+    field = l.field
+  end
+end
+check(field ~= nil, 'search input becomes a field')
+eq(field.name, 'search', 'field name kept')
+eq(field.form.action, 'https://example.org/search-redirect.php', 'form action resolved')
+eq(#field.form.hidden, 1, 'hidden form input captured')
+eq(field.form.hidden[1][1], 'family', 'hidden input name')
+eq(field.form.hidden[1][2], 'wikipedia', 'hidden input value')
+eq(field.form.defaults.language, 'en', 'selected option captured')
+
+local imgs = parse([[
+<main><p>Intro <a href="/book"><img src="//cdn.example.org/cover.jpg" width="250" height="163" alt="Cover"></a></p>
+<img src="/i.svg" width="20" height="20" alt="svg">
+<img src="/pixel.gif" width="1" height="1" alt="pixel">
+<img src="/tiny.png" width="16" height="16" alt="tiny">
+<img src="/photo.png" width="200" height="100" alt="Photo">
+</main>
+]])
+eq(#imgs.images, 2, 'svg, pixel and tiny icons skipped')
+eq(imgs.images[1].url, 'https://cdn.example.org/cover.jpg', 'protocol-relative image resolved')
+eq(imgs.images[1].href, 'https://example.org/book', 'image link kept')
+eq(imgs.images[1].alt, 'Cover', 'image alt kept')
+eq(imgs.images[2].w, 200, 'normal image width kept')
+eq(imgs.images[1].box.x >= 16, true, 'image box placed on page')
+
+local pre = parse('<main><pre>line one\n  line two &lt;x&gt;</pre></main>')
+check(has_text(pre, 'line one'), 'pre line rendered')
+local pre_line = line_with(pre, '  line two')
+check(pre_line ~= nil, 'pre preserves leading spaces')
+check(has_text(pre, 'line two <x>'), 'entities decoded in pre')
+
+local lists = parse([[
+<main><ul><li>First item</li><li>Second item<ul><li>Nested item</li></ul></li></ul>
+<table><tr><th>Name</th><th>Year</th></tr><tr><td>Browser</td><td>1990</td></tr></table></main>
+]])
+check(has_text(lists, '• First item'), 'unordered bullet once')
+check(has_text(lists, 'Nested item'), 'nested list item rendered')
+check(has_text(lists, 'Name | Year'), 'table cells separated')
+check(has_text(lists, 'Browser | 1990'), 'table row rendered')
+
+local after_style = parse([[
+<html><body><main><div class="styled">Shown</div></main>
+<style>.styled { display: none }</style>
+<style>.styled { display: block }</style></body></html>
+]])
+check(has_text(after_style, 'Shown'), 'stylesheet rules after main apply to earlier elements')
+
+local chunked = string.rep('x', 40000) .. '<main><p>' .. string.rep('word ', 7200) .. '</p></main>'
+local big = parse(
+  '<!doctype html><html><head><title>Big</title><style>.hide{display:none}</style></head><body>'
+    .. chunked
+    .. '</body></html>'
+)
+eq(big.title, 'Big', 'title parsed across a chunked document')
+check(#big.lines > 0, 'large document produces lines')
+
+local malformed = parse(
+  '<main><p>open <b>bold <div>block</div> tail</p><p hidden><div>skipped<div>nested</div></div></p><p>after</p></main>'
+)
+check(has_text(malformed, 'open bold'), 'malformed nesting still renders text')
+check(not has_text(malformed, 'skipped'), 'hidden subtree with nested tags stays hidden')
+check(has_text(malformed, 'after'), 'tags recover after hidden subtree')
+
+local base_tag = parse(
+  '<html><head><base href="https://other.example.org/dir/"></head><body><main><a href="x">Link</a></main></body></html>'
+)
+local bl = base_tag.lines[1]
+eq(bl.links[1].href, 'https://other.example.org/dir/x', 'base href changes relative resolution')

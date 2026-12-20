@@ -1,0 +1,837 @@
+-- Streaming HTML to document layout, with a small CSS cascade and forms.
+local Tokenizer = dofile('src/html/tokenizer.lua')
+local CSS = dofile('src/css.lua')
+local URL = dofile('src/url.lua')
+local Stream = dofile('src/stream.lua')
+local Async = dofile('src/async.lua')
+local LOG = dofile('src/log.lua')
+
+local Parser = {}
+
+local MAX_DEPTH = 256
+local MAX_IMAGES = 16
+local MAX_PRE = 16384
+local MAX_STYLE = 65536
+local SKIP_TAGS = {
+  script = true,
+  noscript = true,
+  template = true,
+  head = true,
+  svg = true,
+  iframe = true,
+  object = true,
+  embed = true,
+  canvas = true,
+  audio = true,
+  video = true,
+  map = true,
+  textarea = true,
+  math = true,
+}
+local CONTAINERS = {
+  html = true,
+  body = true,
+  div = true,
+  section = true,
+  article = true,
+  main = true,
+  header = true,
+  footer = true,
+  nav = true,
+  aside = true,
+  figure = true,
+  blockquote = true,
+  form = true,
+  fieldset = true,
+  details = true,
+  dl = true,
+  ul = true,
+  ol = true,
+  table = true,
+  tbody = true,
+  thead = true,
+  tfoot = true,
+  tr = true,
+  li = true,
+  p = true,
+  h1 = true,
+  h2 = true,
+  h3 = true,
+  h4 = true,
+  h5 = true,
+  h6 = true,
+  pre = true,
+  figcaption = true,
+  dt = true,
+  dd = true,
+  summary = true,
+  caption = true,
+}
+local VOID = {
+  area = true,
+  base = true,
+  br = true,
+  col = true,
+  embed = true,
+  hr = true,
+  img = true,
+  input = true,
+  link = true,
+  meta = true,
+  param = true,
+  source = true,
+  track = true,
+  wbr = true,
+}
+local BLOCK_TAGS = {
+  p = true,
+  h1 = true,
+  h2 = true,
+  h3 = true,
+  h4 = true,
+  h5 = true,
+  h6 = true,
+  dt = true,
+  dd = true,
+  figcaption = true,
+  summary = true,
+  caption = true,
+  tr = true,
+  li = true,
+}
+local TEXT_INPUTS = {
+  text = true,
+  search = true,
+  email = true,
+  url = true,
+  number = true,
+  tel = true,
+}
+
+local function trim(s)
+  return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', ''))
+end
+
+local function font_from_css(value)
+  if not value then
+    return nil
+  end
+  local px = tonumber(value:match('([%d%.]+)px'))
+  if px then
+    if px <= 14 then
+      return 'small'
+    elseif px >= 24 then
+      return 'large'
+    end
+    return 'medium'
+  end
+  local em = tonumber(value:match('([%d%.]+)r?em'))
+  if em then
+    if em <= 0.82 then
+      return 'small'
+    elseif em >= 1.6 then
+      return 'large'
+    end
+    return 'medium'
+  end
+  if value:find('small', 1, true) then
+    return 'small'
+  end
+  if value == 'large' or value == 'x-large' or value == 'xx-large' then
+    return 'large'
+  end
+  return nil
+end
+
+local function parse_number(value)
+  local n = tonumber(tostring(value or ''):match('([%d%.]+)'))
+  return n or 0
+end
+
+local function class_list(attrs)
+  local list, set = {}, {}
+  if attrs.class then
+    for c in attrs.class:gmatch('%S+') do
+      if #list < 16 and not set[c] then
+        list[#list + 1] = c
+        set[c] = true
+      end
+    end
+  end
+  return list, set
+end
+
+local function prescan(ctx, filename, sheet)
+  local reader = Stream.reader(ctx, filename, { chunk = 32768 })
+  local buf, has_main = '', false
+  local in_style, style_parts, style_len = false, {}, 0
+  while true do
+    Async.checkpoint()
+    local chunk = reader:read(32768)
+    if not chunk then
+      break
+    end
+    buf = buf .. chunk
+    while true do
+      if not in_style then
+        local lower = buf:lower()
+        if not has_main and lower:find('<main[%s>]') then
+          has_main = true
+        end
+        local ss = lower:find('<style[%s>]')
+        if not ss then
+          if #buf > 16 then
+            buf = buf:sub(-16)
+          end
+          break
+        end
+        local open_end = buf:find('>', ss, true)
+        if not open_end then
+          buf = buf:sub(ss)
+          break
+        end
+        in_style, style_parts, style_len = true, {}, 0
+        buf = buf:sub(open_end + 1)
+      else
+        local se = buf:lower():find('</style', 1, true)
+        if not se then
+          if #buf > 8 then
+            local keep = buf:sub(1, #buf - 8)
+            if style_len < MAX_STYLE then
+              keep = keep:sub(1, MAX_STYLE - style_len)
+              style_parts[#style_parts + 1] = keep
+              style_len = style_len + #keep
+            end
+            buf = buf:sub(-7)
+          end
+          break
+        end
+        local piece = buf:sub(1, se - 1)
+        if style_len < MAX_STYLE then
+          piece = piece:sub(1, MAX_STYLE - style_len)
+          style_parts[#style_parts + 1] = piece
+          style_len = style_len + #piece
+        end
+        local gt = buf:find('>', se, true)
+        if not gt then
+          buf = buf:sub(se)
+          break
+        end
+        CSS.parse(sheet, table.concat(style_parts))
+        in_style, style_parts, style_len = false, {}, 0
+        buf = buf:sub(gt + 1)
+      end
+    end
+  end
+  if in_style and style_len > 0 then
+    CSS.parse(sheet, table.concat(style_parts))
+  end
+  return has_main
+end
+
+function Parser.parse(ctx, filename, base, layout, opts)
+  opts = opts or {}
+  local sheet = CSS.new()
+  local found_main = prescan(ctx, filename, sheet)
+  local only_main = opts.main_only ~= false and found_main
+  local in_main, after_main = not only_main, false
+  local stack = {}
+  local overflow = 0
+  local st = { hidden = 0, href = nil, align = 'left', font = nil, quote = 0, list = {} }
+  local parser = { base = base, block_depth = 0, title = '' }
+  local form = nil
+  local sel = nil
+  local sel_opt = nil
+  local pre_current = nil
+  local style_buf = nil
+  local title_buf = {}
+  local image_count = 0
+
+  local function owner_depth()
+    for i = #stack, 1, -1 do
+      if CONTAINERS[stack[i].tag] then
+        return i
+      end
+    end
+    return 0
+  end
+
+  local function current_indent()
+    return math.min(80, st.quote * 16 + #st.list * 14)
+  end
+
+  local function push(tag, extra)
+    if #stack >= MAX_DEPTH then
+      overflow = overflow + 1
+      return nil
+    end
+    local entry = { tag = tag, depth = #stack + 1 }
+    if extra then
+      for k, v in pairs(extra) do
+        entry[k] = v
+      end
+    end
+    stack[#stack + 1] = entry
+    return entry
+  end
+
+  local function compute_props(tag, attrs)
+    local classes, set = class_list(attrs)
+    local el = { tag = tag, id = attrs.id, classes = classes, set = set }
+    local props = CSS.decls(sheet, el)
+    if attrs.style then
+      props = CSS.merge(props, CSS.inline(attrs.style))
+    end
+    return props
+  end
+
+  local function block_options(indent, extra)
+    local o = { indent = indent, align = st.align, font = st.font }
+    if extra then
+      for k, v in pairs(extra) do
+        o[k] = v
+      end
+    end
+    return o
+  end
+
+  local function ensure_block()
+    if not layout:has_block() then
+      local owner = owner_depth()
+      layout:begin_block('p', block_options(current_indent()), owner)
+      parser.block_depth = owner
+    end
+  end
+
+  local function finish_entry(entry)
+    if entry.option_entry then
+      local opt = entry.option_entry
+      if opt.selected then
+        local value = opt.value
+        if (value == nil or value == '') and #opt.text > 0 then
+          value = trim(table.concat(opt.text))
+        end
+        if entry.select_entry and value and value ~= '' then
+          entry.select_entry.select_selected = value
+        end
+      end
+      if sel_opt == opt then
+        sel_opt = nil
+      end
+    end
+    if entry.select_entry then
+      if form and entry.select_name and entry.select_selected then
+        form.defaults[entry.select_name] = entry.select_selected
+      end
+      if sel == entry then
+        sel = nil
+      end
+    end
+
+    if entry.title_entry then
+      parser.title = trim((table.concat(title_buf):gsub('%s+', ' ')))
+      title_buf = {}
+    end
+    if entry.form_entry then
+      form = entry.prev_form
+    end
+    if entry.list_pushed then
+      table.remove(st.list)
+    end
+    if entry.hidden_added then
+      st.hidden = st.hidden - 1
+    end
+    if entry.href_changed then
+      st.href = entry.prev_href
+    end
+    if entry.align_changed then
+      st.align = entry.prev_align
+    end
+    if entry.font_changed then
+      st.font = entry.prev_font
+    end
+    if entry.quote_changed then
+      st.quote = st.quote - 1
+    end
+    if entry.pre_entry then
+      local text = table.concat(entry.pre_buf)
+      text = text:gsub('\r\n', '\n'):gsub('\r', '\n'):gsub('\t', '  '):gsub('^\n', '')
+      if pre_current == entry then
+        pre_current = nil
+      end
+      if text ~= '' then
+        if layout:has_block() then
+          layout:end_block()
+        end
+        parser.block_depth = entry.depth
+        layout:begin_block('pre', {
+          font = 'small',
+          align = 'left',
+          indent = entry.pre_indent or 0,
+          before = 10,
+        }, entry.depth)
+        local lines = {}
+        for line in text:gmatch('([^\n]*)\n?') do
+          lines[#lines + 1] = line
+        end
+        if lines[#lines] == '' then
+          lines[#lines] = nil
+        end
+        for _, line in ipairs(lines) do
+          layout:pre_line(line)
+        end
+        layout:end_block()
+      end
+    end
+    if layout:has_block() and parser.block_depth >= entry.depth then
+      layout:end_block()
+      parser.block_depth = 0
+    end
+  end
+
+  local function close_tag(tag)
+    local idx
+    for i = #stack, 1, -1 do
+      if stack[i].tag == tag then
+        idx = i
+        break
+      end
+    end
+    if not idx then
+      return
+    end
+    while #stack >= idx do
+      local entry = table.remove(stack)
+      finish_entry(entry)
+    end
+  end
+
+  local handlers = {}
+
+  function handlers.text(text, raw)
+    if sel_opt then
+      if #sel_opt.text < 64 then
+        sel_opt.text[#sel_opt.text + 1] = text
+      end
+      return
+    end
+    if raw == 'style' then
+      return
+    end
+    if raw == 'title' then
+      if #title_buf < 32 then
+        title_buf[#title_buf + 1] = text
+      end
+      return
+    end
+    if raw or after_main then
+      return
+    end
+    if not in_main or st.hidden > 0 then
+      return
+    end
+    if pre_current then
+      local used = pre_current.pre_len or 0
+      if used < MAX_PRE then
+        local take = text:sub(1, MAX_PRE - used)
+        pre_current.pre_buf[#pre_current.pre_buf + 1] = take
+        pre_current.pre_len = used + #take
+      end
+      return
+    end
+    if not layout:has_block() and not text:find('%S') then
+      return
+    end
+    ensure_block()
+    layout:add_text(text, st.href)
+  end
+
+  local function apply_style(entry, props)
+    if not props then
+      return
+    end
+    local align = props['text-align']
+    if align == 'center' or align == 'right' or align == 'left' then
+      entry.align_changed = true
+      entry.prev_align = st.align
+      st.align = align
+    end
+    local font = font_from_css(props['font-size'])
+    if font then
+      entry.font_changed = true
+      entry.prev_font = st.font
+      st.font = font
+    end
+  end
+
+  local function add_image(attrs, props)
+    if image_count >= (opts.max_images or MAX_IMAGES) then
+      return
+    end
+    if attrs.hidden ~= nil or (props and (props.display == 'none' or props.visibility == 'hidden')) then
+      return
+    end
+    local src = attrs.src or attrs['data-src']
+    if not src and attrs.srcset then
+      src = attrs.srcset:match('^%s*(%S+)')
+    end
+    local url = URL.absolute(parser.base, src or '')
+    if not url then
+      return
+    end
+    local path = url:lower():gsub('[?#].*$', '')
+    if path:sub(-4) == '.svg' then
+      return
+    end
+    local w, h = parse_number(attrs.width), parse_number(attrs.height)
+    if (w > 0 and w <= 2) or (h > 0 and h <= 2) then
+      return
+    end
+    if w > 0 and h > 0 and w <= 48 and h <= 48 then
+      return
+    end
+    image_count = image_count + 1
+    local rec = {
+      url = url,
+      alt = attrs.alt or attrs.title or '',
+      w = w > 0 and w or nil,
+      h = h > 0 and h or nil,
+      href = st.href,
+    }
+    ensure_block()
+    layout:image(rec)
+  end
+
+  local function add_input(attrs)
+    local kind = (attrs.type or 'text'):lower()
+    if kind == 'hidden' then
+      if form and attrs.name then
+        form.hidden[#form.hidden + 1] = { attrs.name, attrs.value or '' }
+      end
+      return
+    end
+    if kind == 'submit' or kind == 'button' or kind == 'reset' or kind == 'image' then
+      if attrs.value and attrs.value ~= '' then
+        ensure_block()
+        layout:add_text(attrs.value, st.href)
+      end
+      return
+    end
+    if kind == 'checkbox' or kind == 'radio' or kind == 'file' or kind == 'password' then
+      return
+    end
+    if not TEXT_INPUTS[kind] then
+      return
+    end
+    ensure_block()
+    layout:field({
+      name = attrs.name,
+      label = attrs.placeholder or attrs['aria-label'] or attrs.name or 'Search',
+      value = attrs.value or '',
+      form = form,
+    })
+  end
+
+  function handlers.open(tag, attrs, selfclose)
+    if overflow > 0 then
+      if not VOID[tag] and not selfclose then
+        overflow = overflow + 1
+      end
+      return
+    end
+    if after_main then
+      return
+    end
+    if only_main and not in_main then
+      if tag == 'title' then
+        if push(tag, { title_entry = true }) then
+          title_buf = {}
+        end
+        return
+      end
+      if tag == 'style' then
+        if not VOID[tag] and not selfclose then
+          push(tag, { inert = true })
+        end
+        return
+      end
+      if tag == 'base' then
+        local href = URL.absolute(parser.base, attrs.href or '')
+        if href then
+          parser.base = href
+        end
+        return
+      end
+      if tag == 'main' then
+        if not VOID[tag] and not selfclose then
+          local entry = push(tag, { main_entry = true })
+          if entry then
+            in_main = true
+          end
+        end
+        return
+      end
+      if not VOID[tag] and not selfclose then
+        push(tag, { inert = true })
+      end
+      return
+    end
+    if tag == 'title' then
+      if push(tag, { title_entry = true }) then
+        title_buf = {}
+      end
+      return
+    end
+    if tag == 'style' then
+      if not VOID[tag] and not selfclose then
+        push(tag, { inert = true })
+      end
+      return
+    end
+    if tag == 'select' and st.hidden == 0 then
+      local entry = push(tag, { select_entry = true, select_name = attrs.name, hidden_added = true })
+      if entry then
+        st.hidden = st.hidden + 1
+        sel = entry
+      end
+      return
+    end
+    if tag == 'option' and sel then
+      local opt = { selected = attrs.selected ~= nil, value = attrs.value, text = {} }
+      local entry = push(tag, { option_entry = opt, select_entry = sel })
+      if entry then
+        sel_opt = opt
+      end
+      return
+    end
+    if pre_current then
+      if tag == 'br' then
+        local used = pre_current.pre_len or 0
+        if used < MAX_PRE then
+          pre_current.pre_buf[#pre_current.pre_buf + 1] = '\n'
+          pre_current.pre_len = used + 1
+        end
+      elseif not VOID[tag] and not selfclose then
+        push(tag, { inert = true })
+      end
+      return
+    end
+    if tag == 'base' then
+      local href = URL.absolute(parser.base, attrs.href or '')
+      if href then
+        parser.base = href
+      end
+      return
+    end
+    if st.hidden > 0 then
+      if not VOID[tag] and not selfclose then
+        push(tag, { inert = true })
+      end
+      return
+    end
+    if tag == 'meta' or tag == 'link' then
+      return
+    end
+    if tag == 'br' then
+      ensure_block()
+      layout:break_line()
+      return
+    end
+    if tag == 'hr' then
+      if layout:has_block() then
+        layout:end_block()
+        parser.block_depth = 0
+      end
+      layout:rule()
+      return
+    end
+    local props = compute_props(tag, attrs)
+    local display_hidden = props and (props.display == 'none' or props.visibility == 'hidden')
+    if tag == 'img' then
+      add_image(attrs, props)
+      return
+    end
+    if tag == 'input' then
+      if attrs.hidden == nil and not display_hidden then
+        add_input(attrs)
+      end
+      return
+    end
+    if VOID[tag] then
+      return
+    end
+    if attrs.hidden ~= nil or display_hidden then
+      local entry = push(tag, { hidden_added = true })
+      if entry then
+        st.hidden = st.hidden + 1
+      end
+      return
+    end
+    if SKIP_TAGS[tag] then
+      local entry = push(tag, { hidden_added = true })
+      if entry then
+        st.hidden = st.hidden + 1
+      end
+      return
+    end
+    if tag == 'pre' then
+      if layout:has_block() then
+        layout:end_block()
+        parser.block_depth = 0
+      end
+      local entry = push(tag, { pre_entry = true, pre_buf = {}, pre_len = 0, pre_indent = current_indent() })
+      if entry then
+        pre_current = entry
+      end
+      return
+    end
+    if tag == 'ul' or tag == 'ol' then
+      local list_ref = { ordered = tag == 'ol', count = 0 }
+      local entry = push(tag, { list_pushed = true, list_ref = list_ref })
+      if entry then
+        st.list[#st.list + 1] = list_ref
+      end
+      return
+    end
+    if tag == 'blockquote' then
+      local entry = push(tag)
+      if entry then
+        st.quote = st.quote + 1
+        entry.quote_changed = true
+      end
+      return
+    end
+    if tag == 'form' then
+      local entry = push(tag)
+      if entry then
+        entry.form_entry = true
+        entry.prev_form = form
+        local action = attrs.action and URL.absolute(parser.base, attrs.action) or parser.base
+        form = {
+          action = action,
+          method = (attrs.method or 'get'):upper(),
+          hidden = {},
+          defaults = {},
+        }
+      end
+      return
+    end
+    if tag == 'a' then
+      local entry = push(tag)
+      if entry then
+        entry.href_changed = true
+        entry.prev_href = st.href
+        st.href = attrs.href and URL.absolute(parser.base, attrs.href) or nil
+      end
+      return
+    end
+    if tag == 'td' or tag == 'th' then
+      ensure_block()
+      local row
+      for i = #stack, 1, -1 do
+        if stack[i].tag == 'tr' then
+          row = stack[i]
+          break
+        end
+      end
+      if row and row.cells and row.cells > 0 then
+        layout:add_text(' | ')
+      end
+      if row then
+        row.cells = (row.cells or 0) + 1
+      end
+      return
+    end
+    if BLOCK_TAGS[tag] then
+      if tag == 'p' or tag == 'li' or tag == 'dt' or tag == 'dd' or tag == 'tr' then
+        while #stack > 0 and stack[#stack].tag == tag do
+          close_tag(tag)
+        end
+      end
+      if layout:has_block() then
+        layout:end_block()
+        parser.block_depth = 0
+      end
+      local entry = push(tag)
+      if not entry then
+        return
+      end
+      apply_style(entry, props)
+      local indent = current_indent()
+      local extra = {}
+      if tag == 'li' then
+        local list = st.list[#st.list]
+        local bullet = '•'
+        if list then
+          list.count = list.count + 1
+          if list.ordered then
+            bullet = tostring(list.count) .. '.'
+          end
+        end
+        indent = math.min(80, st.quote * 16 + math.max(0, #st.list - 1) * 14)
+        extra = { bullet = bullet, indent = indent }
+      elseif tag == 'dd' then
+        extra = { indent = indent + 16 }
+      elseif tag == 'tr' then
+        entry.cells = 0
+      end
+      layout:begin_block(tag, block_options(extra.indent or indent, extra), entry.depth)
+      parser.block_depth = entry.depth
+      return
+    end
+    local entry = push(tag)
+    if entry then
+      apply_style(entry, props)
+    end
+  end
+
+  function handlers.close(tag)
+    if overflow > 0 then
+      overflow = overflow - 1
+      return
+    end
+    if after_main then
+      return
+    end
+    if only_main and not in_main then
+      if tag == 'main' then
+        return
+      end
+      close_tag(tag)
+      return
+    end
+    if tag == 'main' and in_main then
+      local found
+      for i = #stack, 1, -1 do
+        if stack[i].main_entry then
+          found = i
+          break
+        end
+      end
+      if found then
+        while #stack >= found do
+          finish_entry(table.remove(stack))
+        end
+      end
+      in_main = false
+      after_main = true
+      return
+    end
+    close_tag(tag)
+  end
+
+  Tokenizer.run(ctx, filename, handlers)
+  while #stack > 0 do
+    local entry = table.remove(stack)
+    finish_entry(entry)
+  end
+  if layout:has_block() then
+    layout:end_block()
+  end
+  layout.title = parser.title
+  layout.url = parser.base
+  LOG.debug('html', 'layout ' .. #layout.lines .. ' lines, ' .. #layout.images .. ' images')
+  return layout:finish()
+end
+
+return Parser

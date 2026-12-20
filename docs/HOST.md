@@ -1,0 +1,39 @@
+# Host limits
+
+Known InkApp host constraints (verified from the official API docs and the
+XTOS Licorice emulator, carried over from the OPDS Browser project):
+
+- **Heap is about 1 MB.** Keep raw HTML out of memory: write responses to a
+  saved file and stream-parse it. Layout stores only compact positioned lines.
+- **No `io`, `os`, `package`, `load`, `loadstring` or `collectgarbage`.** The
+  host runs Lua 5.5 with `ctx.gc:collect()` if GC is ever needed.
+- **`ctx.files` is rooted at `/AppFiles/<app_id>`** (`/AppFiles/inkbrowser`).
+  `ctx.storage` is the package data directory (`/XTApps/inkbrowser/files`).
+- **File reads cap at 64 KB per call**; larger reads return nil. Writes/append
+  accept up to 256 KB per call. `ctx.files:folder(name)` only accepts the nine
+  fixed public folders and does not affect this app (it stores pages and
+  images in its app sandbox).
+- **One network request at a time.** `ctx.net:request` returns `job, err`;
+  while another request is in flight or aborting it returns `nil, 'busy'`.
+  Response tables carry `ok`, `err` (`timeout`, `io_error`, `limit_exceeded`,
+  …) and `saved`. Kept response bodies cap at 131072 bytes; saved files can be
+  up to 8 MB. Pages are fetched without gzip, so a Wikipedia article is ~420 KB
+  and must use saved-file mode.
+- **Redirects are returned as responses** (`3xx` with `Location`), not followed
+  by the host. `Net.get` follows up to 8 hops and reports the final URL for
+  relative-link resolution.
+- **Runtime images:** at most 8 images (524288 bytes total) per session.
+  Ink Browser releases all page images on every navigation and caps itself at
+  6 loaded images per page.
+- **Native image decoding** handles small JPEG/PNG/BMP (the app only hands it
+  files up to 128 KB). GIF and WebP are decoded by the bundled Lua codecs to
+  BMP/PNG and then decoded natively; lossless WebP (VP8L) is not supported.
+- **Fonts:** `ctx.fonts.small/medium/large` have `measure(text)` and
+  `line_height`. Layout measures words during parsing inside sliced async
+  tasks; drawing is synchronous.
+- **Watchdog/budget:** long work is sliced through `Async` checkpoints
+  (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
+  parsing and image decoding can yield.
+- **Dark mode:** `ctx.device:display().dark` follows the host; images are drawn
+  with `invert = true` through `Canvas.proxy` so they keep their original
+  pixels while chrome/background follow the host.
