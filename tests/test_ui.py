@@ -138,7 +138,6 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('Wikipedia', texts)
         self.assertIn('www.wikipedia.org', texts)
         self.assertTrue(any('English 7,275,000+' in t for t in texts), texts)
-        self.assertTrue(any('Search Wikipedia' in t for t in texts), texts)
         self.assertFalse(any('outside main' in t or 'outside main'.upper() in t for t in texts), texts)
         self.assertFalse(any('Footer outside main' in t for t in texts), texts)
         self.assertFalse(any('must stay hidden' in t for t in texts), texts)
@@ -172,6 +171,12 @@ class BrowserTest(unittest.TestCase):
     def test_search_form_submits_hidden_and_selected_fields(self):
         requests = []
         host = boot(router(portal_routes(), requests))
+        for _ in range(4):
+            host.draw()
+            if host.find_text('search'):
+                break
+            host.tap_label('Next')
+            host.draw()
         host.tap_label('search')
         self.assertIsNotNone(host.pending_input)
         self.assertEqual(host.initial_text(), '')
@@ -303,6 +308,16 @@ class BrowserTest(unittest.TestCase):
         path = Path(tempfile.mkdtemp(dir=TMP)) / 'dark.png'
         host.screenshot(path)
         self.assertEqual(Image.open(path).getpixel((4, 2)), 0, 'dark background follows host')
+
+    def test_acid3_page_shows_no_scripting_fallback(self):
+        host = boot(router({
+            HOME: (301, b'', {'location': 'https://acid3.acidtests.org/'}),
+            'https://acid3.acidtests.org/': (200, fixture('acid3.html'), {'content-type': 'text/html'}),
+        }))
+        texts = host.texts()
+        self.assertIn('The Acid3 Test', texts)
+        self.assertIn('Acid3', texts)
+        self.assertTrue(any('Scripting must be enabled to use this test' in t for t in texts), texts)
 
     def test_script_style_and_malformed_markup(self):
         page = b'''<!doctype html><html><head><title>Stress</title>

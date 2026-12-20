@@ -15,7 +15,7 @@ PACKAGE := dist/inkbrowser.xtapp
 VERSION ?=
 VERSION_ARG := $(if $(VERSION),--version $(VERSION),)
 
-.PHONY: help setup icon version bundle minify format format-check lint test test-min test-lua55 test-lua32 check package all clean distclean
+.PHONY: help setup icon version bundle minify format format-check lint test test-min test-lua55 test-lua32 check shots flows package all clean distclean
 
 help: ## Show this help.
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -97,6 +97,12 @@ test-lua32: $(LUA32) bundle ## Run the Lua unit tests on the 32-bit Lua number m
 	$(LUA32) tests/run_tests.lua
 
 check: format-check lint test test-lua55 test-lua32 ## What CI runs.
+
+shots: bundle ## Refresh screenshots in screenshots/.
+	$(PY) tools/shot.py
+
+flows: bundle ## Refresh animated GIF tours in screenshots/flows/.
+	$(PY) tools/record.py
 
 package: test-min ## Build the installable .xtapp from the minified bundle.
 	mkdir -p build/app dist

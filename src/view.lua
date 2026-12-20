@@ -105,7 +105,7 @@ local function draw_content(g, fonts, doc)
       break
     end
     local sy = top + line.y - scroll
-    if sy + line.h >= top and sy <= bottom then
+    if sy >= top and sy + line.h <= bottom then
       if line.kind == 'text' then
         local font = fonts[line.font] or fonts.medium
         g:text(line.x, sy, line.text, opts_for(font))

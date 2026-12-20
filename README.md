@@ -8,6 +8,22 @@ inside the 1 MB InkApp heap.
 The baseline target is `https://m.wikipedia.com/` (which redirects to the
 Wikipedia portal) and Wikipedia article pages.
 
+| Portal | Article | Search |
+|---|---|---|
+| <img src="screenshots/01-portal.png" width="160" alt="Wikipedia portal in Ink Browser"> | <img src="screenshots/02-article.png" width="160" alt="Web browser article"> | <img src="screenshots/04-search.png" width="160" alt="Search results"> |
+
+<img src="screenshots/flows/00-demo.gif" width="320" alt="A tour: open the portal, follow a link, search, read and switch to dark mode">
+
+## More screens
+
+|  |  |  |
+|---|---|---|
+| <img src="screenshots/03-article-history.png" width="160" alt="Article features and links"><br>Long articles | <img src="screenshots/05-dark-mode.png" width="160" alt="Dark mode"><br>Dark mode | <img src="screenshots/06-acid3.png" width="160" alt="Acid3 test page with its scripting fallback"><br>Acid3 fallback |
+
+| Browse and read | Search |
+|---|---|
+| <img src="screenshots/flows/01-browse-and-read.gif" width="180" alt="Open the portal, follow a link, page through an article and go back"> | <img src="screenshots/flows/02-search.gif" width="180" alt="Search from the portal and open a result"> |
+
 ## What works
 
 - **Real HTTP/HTTPS over the host network API**: redirects, saved-page
@@ -38,8 +54,8 @@ Wikipedia portal) and Wikipedia article pages.
   it. Porting mquickjs to Lua is not practical inside the InkApp code/heap
   budgets; a JS VM alone would also not make Acid3 pass because it also needs a
   full DOM, CSSOM, SVG, canvas and event model. Loading the Acid3 page shows its
-  "Scripting must be enabled" fallback, which is the honest result for this
-  browser.
+  "Scripting must be enabled" fallback ([see the screenshot](screenshots/06-acid3.png)),
+  which is the honest result for this browser.
 - No linked stylesheets, full CSS box model, flex/grid, tables-as-grid or SVG.
 - No cookies/auth UI yet (the network layer supports basic auth headers).
 - No tabbed browsing; history stores URLs and scroll positions and refetches a
@@ -58,6 +74,8 @@ Wikipedia portal) and Wikipedia article pages.
 make setup     # pinned StyLua, Selene, Lua 5.5/32-bit, Python test deps
 make check     # format, lint, Lua unit tests on three number models, UI tests
 make package   # dist/inkbrowser.xtapp
+make shots     # refresh screenshots/ from the demo fixtures
+make flows     # refresh animated GIF tours in screenshots/flows/
 ```
 
 The UI tests drive the app through [tools/harness.py](tools/harness.py), a
