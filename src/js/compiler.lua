@@ -114,6 +114,12 @@ local function emit_jump(f, op)
   return pos
 end
 
+local function emit_jump_to(f, op, target)
+  local pos = emit_jump(f, op)
+  f.code[pos] = target
+  return pos
+end
+
 local function patch(f, pos, target)
   f.code[pos] = target
 end
@@ -1873,7 +1879,7 @@ function Compiler:parse_statement()
       continue_depth = depth,
     }
     self:parse_statement()
-    emit(f, Op.JUMP, top)
+    emit_jump_to(f, Op.JUMP, top)
     local loop = table.remove(f.loops)
     patch(f, j, here(f))
     for _, pos in ipairs(loop.breaks) do
@@ -2022,7 +2028,7 @@ function Compiler:compile_iter_loop(loop, base_depth, pattern_start, pattern_mod
   end
   local step_pc = here(f)
   emit(f, Op.GET_VAR, idx, Op.PUSH_NUM, 1, Op.ADD, Op.SET_VAR, idx, Op.POP)
-  emit(f, Op.JUMP, top)
+  emit_jump_to(f, Op.JUMP, top)
   table.remove(f.loops)
   local end_pc = here(f)
   patch(f, jend, end_pc)
@@ -2118,7 +2124,7 @@ function Compiler:parse_for()
     emit(f, Op.POP)
   end
   self:expect_punc(')')
-  emit(f, Op.JUMP, cond_pc)
+  emit_jump_to(f, Op.JUMP, cond_pc)
   patch(f, jbody, here(f))
   loop.continue_to = step_pc
   if per_iter then
@@ -2131,7 +2137,7 @@ function Compiler:parse_for()
   end
   f.loops[#f.loops + 1] = loop
   self:parse_statement()
-  emit(f, Op.JUMP, step_pc)
+  emit_jump_to(f, Op.JUMP, step_pc)
   table.remove(f.loops)
   if per_iter then
     f.scope_depth = f.scope_depth - 1

@@ -39,6 +39,21 @@ js(
   '4',
   'break continue'
 )
+js(
+  'function f() { function hoisted() { return 1; } var n = 0; for (var i = 0; i < 3; i++) n += i; return n + hoisted(); } result = f();',
+  '4',
+  'for loop survives hoisted function prologue shift'
+)
+js(
+  'function f() { function hoisted() { return 1; } var i = 0; while (i < 3) i++; return i + hoisted(); } result = f();',
+  '4',
+  'while loop survives hoisted function prologue shift'
+)
+js(
+  'function f() { function hoisted() { return 1; } var n = 0; for (var x of [1, 2]) n += x; return n + hoisted(); } result = f();',
+  '4',
+  'for-of loop survives hoisted function prologue shift'
+)
 js('var i=0,s=0; while (i<3) { i++; s+=i; } result=s;', '6', 'while loop')
 js('var i=0; do { i++; } while (i<4); result=i;', '4', 'do while')
 js('var k=""; for (var p in {a:1,b:2}) k += p; result=k;', 'ab', 'for in')
