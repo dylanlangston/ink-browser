@@ -282,15 +282,19 @@ corrupt/mismatched entries and indexes are removed and fall back to source
 compilation. The cache uses `ctx.files` directly rather than the standalone
 `Arena`/`Platform` modules, keeping the lazy script path smaller.
 
-External scripts/modules without charset transcoding are now scanned and
-compiled from their saved temp file through a bounded 64 KB window lexer
-(`Lexer.from_reader` / `VM.compile_stream`) and a chunked content hash, removing
-the whole-source-string read/compile peak for that path. Inline scripts,
-data-URI scripts and charset-transcoded scripts still use string-backed
-compilation, and the DOM builder still stores inline script text; full
-chunked streaming is not complete. Host-stub/package tests cover cache
-hit/persistence, corruption fallback, caps and streaming boundaries; device
-timing and QEMU execution were not re-run for this integration.
+External scripts/modules without charset transcoding are scanned and compiled
+from their saved temp file through a bounded 64 KB window lexer
+(`Lexer.from_reader` / `VM.compile_stream`) and a chunked content hash. Inline
+script text, data-URI scripts and charset-transcoded scripts are spilled to
+bounded temp files, have their DOM text released, and compile from the streamed
+file path as well; temp files are cleaned on success/failure/cancel. Remaining
+limits are that charset transcoding still decodes one whole string before
+spilling, the compiler still materializes token strings and the final flat
+chunk, and a cache hit still scans/hashes the external temp file before
+decoding packed bytecode. Host-stub/package tests cover cache hit/persistence,
+corruption fallback, caps and streaming boundaries; the final package was also
+smoke-checked in QEMU (SVG raster/cache path), while device cache timing remains
+unverified.
 
 ## Caveats and unverified items
 

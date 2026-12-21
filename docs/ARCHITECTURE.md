@@ -166,8 +166,11 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   rules, 4096 declarations, 8192 selector parts and 16384 class/attribute
   items. `css_match` applies rules through a compact streaming element and
   ancestor/sibling stack with reusable match results and no per-node style
-  tables; `parser.lua` keeps inherited style in flat per-depth frames.
-  `@media`/`@supports` blocks are skipped and later/more specific rules win.
+  tables; `parser.lua` keeps inherited style in flat per-depth frames. Simple
+  tag/class/id selector lists flatten directly into the store without a
+  transient parsed-selector tree; complex selectors still use the shared
+  selector parser transiently. `@media`/`@supports` blocks are skipped and
+  later/more specific rules win.
   Budget overflow or a parse/match/stack failure aborts the sheet and
   continues with unstyled streaming layout so the whole article renders.
 - **`src/css_values.lua`**, **`src/css_selector.lua`** and
@@ -228,7 +231,8 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   box size (capped at 480 px), handles WebP/GIF with the Lua codecs and
   rasterizes SVG through `src/image/svg.lua` into incremental grayscale BMP
   bytes for the native decoder (with SVG format sniffing after XML prologs up to
-  16 KB and cancellation cleanup for temp files); it tracks live images,
+  64 KB and cancellation cleanup for temp files; elliptical arcs are sampled
+  into bounded polyline segments); it tracks live images,
   logs/flushes each batch and releases them on navigation.
 - **`src/js/*`** is the Lua JavaScript subset: an optimized byte-scanning
   `lexer.lua`, `compiler.lua` (single-pass bytecode compiler), `values.lua`
@@ -338,19 +342,18 @@ The standalone arena/platform prototypes remain tested by `tests/` and
 `make bench`; the app cache uses `ctx.files` directly so it does not pull the
 arena/platform modules into the lazy script path.
 
-External scripts and modules whose charset needs no transcoding are compiled
-from their saved temp file through a bounded 64 KB window lexer
+External scripts and modules whose charset needs no transcoding compile from
+their saved temp file through a bounded 64 KB window lexer
 (`Lexer.from_reader` / `VM.compile_stream`), with chunked source hashing and
 `needs_extra`/trim scanning done in 64 KB reads rather than reading the whole
-script string; data-URI, windows-1252/iso-8859-1, UTF-8-with-BOM and inline
-scripts still use the text path. Inline script extraction uses the
-single-text-node fast path in `DOM.script_text` and zero-copy trimming when no
-outer whitespace is present. This is a staged streaming slice, not full
-streaming: the DOM builder still holds inline script text as a Lua string and
-the compiler still materializes token strings and the final flat chunk, so the
-remaining work is to spill inline script text to a saved file (or compile from
-the HTML tokenizer stream) and avoid the DOM text buffer peak. Charset-transcoded
-scripts also still need whole-string decoding.
+script string. Inline script text, data-URI scripts and windows-1252/iso-8859-1
+or UTF-8-with-BOM transcoded scripts are spilled to bounded temp files and
+compiled from the streamed file path too; inline nodes release their DOM text
+after spilling and all temp files are cleaned on success/failure/cancel.
+`DOM.script_text` keeps its single-text-node fast path. Remaining streaming
+limits: charset transcoding still decodes one string before spilling, the
+compiler still materializes token strings and the final flat chunk, and cache
+hits still scan/hash the external temp file before decoding packed bytecode.
 
 ## Document model
 

@@ -8,22 +8,23 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 994,288 B package (783,675 B streamed code in 21
-  files: 219,916 B entry + 179,048 B lazy JS core + 117,346 B lazy CSS/SVG/rich
+  package and the current 1,036,992 B package (826,373 B streamed code in 22
+  files: 222,060 B entry + 183,996 B lazy JS core + 126,224 B lazy CSS/SVG/rich
   draw + 56,331 B lazy codec + 28,762 B lazy UI/QR + 23,303 B lazy JS extras +
-  22,719 B lazy DOM traversal + 19,831 B lazy DOM forms + 19,605 B lazy web
-  APIs + 14,557 B lazy script host + 10,890 B lazy image loader/raster cache +
-  10,579 B lazy DOM selectors + 10,022 B lazy page store + 8,801 B lazy browser
-  actions + 8,866 B lazy DOM events + 8,173 B lazy DOM document builder +
-  5,639 B lazy English fallback + 5,308 B lazy downloads + 4,532 B lazy adblock
-  store + 3,860 B lazy DOM tables + 3,387 B lazy DOM attrs; plus 208,275 B
-  DATA) builds in the host harness; the previous 984,832 B package launched
-  and ran in QEMU on XTOS Licorice 26121904, while the flat streaming CSS slice
-  is verified in the host harness only so far. The bundle still has to fit the
-  Lua heap and per-file streamed limit. Keeping CSS/SVG, JS/DOM,
-  codec, browser actions, downloads, image loading, page-store and UI code lazy,
-  and deferring Web APIs, extra JS builtins and optional DOM libraries until
-  used, keeps the entry chunk small. On XTOS Licorice `require` caches returned
+  22,719 B lazy DOM traversal + 22,303 B lazy packed-bytecode cache + 19,831 B
+  lazy DOM forms + 19,605 B lazy web APIs + 18,553 B lazy script host + 10,957 B
+  lazy image loader/raster cache + 10,579 B lazy DOM selectors + 10,022 B lazy
+  page store + 8,866 B lazy DOM events + 8,801 B lazy browser actions + 8,431 B
+  lazy DOM document builder + 5,639 B lazy English fallback + 5,308 B lazy
+  downloads + 4,532 B lazy adblock store + 3,860 B lazy DOM tables + 3,387 B
+  lazy DOM attrs, plus 208,275 B DATA) builds in the host harness; the current
+  package also passed the QEMU local smoke with scripted/rich heap fallback,
+  PNG + SVG raster loading and SVG raster-cache reuse. The bundle still has to
+  fit the Lua heap and per-file streamed limit. Keeping CSS/SVG, JS/DOM,
+  codec, browser actions, downloads, image loading, page-store,
+  packed-bytecode cache and UI code lazy, and deferring Web APIs, extra JS
+  builtins and optional DOM libraries until used, keeps the entry chunk small.
+  On XTOS Licorice `require` caches returned
   module tables permanently and `package` is unavailable, so `Lazy.clear`
   cannot unload host modules; it drops the wrapper cache and shared
   `DOM_DOC`/`VALUES` keys (which `Lazy.doc`/`Lazy.js` republish from cached
@@ -95,7 +96,7 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   then decoded natively; lossless WebP (VP8L) is not supported. Data-URI images
   are decoded locally through the same native path without network I/O. SVG
   images (network or data URI, up to 256 KB, detected after realistic XML
-  comments/DOCTYPE prologs up to 16 KB) are rasterized by the bounded scanline
+  comments/DOCTYPE prologs up to 64 KB) are rasterized by the bounded scanline
   painter in `src/image/svg.lua` into incremental grayscale BMP rows and then
   handed to the native decoder; parsing stores flat shape records capped at 128
   shapes, 2048 points and 256 subpaths, and rendering uses fixed row bands with
