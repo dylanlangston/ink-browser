@@ -17,6 +17,16 @@ Cache.FIELDS = Index.FIELDS
 local states = setmetatable({}, { __mode = 'k' })
 local fallback_ctx = {}
 
+local function clock_ms(ctx)
+  local ms = 0
+  if ctx and ctx.clock then
+    pcall(function()
+      ms = tonumber(ctx.clock:millis()) or 0
+    end)
+  end
+  return ms
+end
+
 local function state_for(ctx)
   if type(ctx) ~= 'table' then
     ctx = fallback_ctx
@@ -96,6 +106,17 @@ function Cache.lookup(ctx, key)
   return entry
 end
 
+function Cache.fresh(ctx, key)
+  local entry = Cache.lookup(ctx, key)
+  if not entry or not entry.fresh_until then
+    return nil
+  end
+  if clock_ms(ctx) >= entry.fresh_until then
+    return nil
+  end
+  return entry
+end
+
 function Cache.conditional_headers(ctx, key)
   local entry = Cache.lookup(ctx, key)
   if not entry then
@@ -122,9 +143,11 @@ function Cache.store(ctx, key, headers, status, body_or_src, size, is_file)
     return false
   end
   local etag, last_modified, selected = Index.extract(headers)
-  if not etag and not last_modified then
+  local max_age = Index.max_age(headers)
+  if not etag and not last_modified and not (max_age and max_age > 0) then
     return false
   end
+  local fresh_until = max_age and max_age > 0 and (clock_ms(ctx) + max_age * 1000) or nil
   size = tonumber(size) or 0
   if size <= 0 or size > Cache.MAX_ENTRY_BYTES then
     return false
@@ -158,6 +181,7 @@ function Cache.store(ctx, key, headers, status, body_or_src, size, is_file)
       size = size,
       seq = state.seq,
       headers = selected,
+      fresh_until = fresh_until,
     }
     add_entry(state, ctx, entry)
     Index.persist(ctx, state)
@@ -181,6 +205,7 @@ function Cache.store(ctx, key, headers, status, body_or_src, size, is_file)
     size = size,
     seq = state.seq,
     headers = selected,
+    fresh_until = fresh_until,
   }
   add_entry(state, ctx, entry)
   return true
@@ -202,6 +227,10 @@ function Cache.refresh(ctx, entry, headers)
     if selected[name] then
       entry.headers[name] = selected[name]
     end
+  end
+  local max_age = Index.max_age(headers)
+  if max_age then
+    entry.fresh_until = max_age > 0 and (clock_ms(ctx) + max_age * 1000) or nil
   end
   Index.persist(ctx, ensure(ctx))
 end

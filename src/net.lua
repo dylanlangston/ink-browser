@@ -209,6 +209,21 @@ function Net.get(ctx, url, opts, cb)
     if settled or cancelled then
       return
     end
+    if (method == nil or method == 'GET') and opts.cache ~= false and not fixed_cond then
+      local fresh = Cache.fresh(ctx, target)
+      if fresh then
+        local rbody, rerr, rheaders, rbytes, rstatus = Cache.replay(ctx, fresh, opts.save)
+        if not rerr then
+          if not opts.save and type(rbody) == 'string' then
+            local charset = Charset.from_headers(rheaders)
+            if charset then
+              rbody = Charset.decode(rbody, charset)
+            end
+          end
+          return done(rbody, nil, rheaders, rbytes or fresh.size, rstatus or 200)
+        end
+      end
+    end
     if opts.user_agent_for and not fixed_ua then
       local ok_ua, ua = pcall(opts.user_agent_for, target)
       if ok_ua and ua then

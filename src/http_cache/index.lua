@@ -47,6 +47,15 @@ function Index.cacheable(headers)
   return true
 end
 
+function Index.max_age(headers)
+  local cc = lower_headers(headers)['cache-control']
+  if type(cc) ~= 'string' then
+    return nil
+  end
+  local _, _, value = cc:lower():find('max%-age%s*=%s*(%d+)')
+  return tonumber(value)
+end
+
 function Index.extract(headers)
   local low = lower_headers(headers)
   local selected = {}

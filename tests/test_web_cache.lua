@@ -271,3 +271,30 @@ local explicit_ctx, explicit_seen = net_ctx(function()
 end)
 fetch(explicit_ctx, 'https://site.test/x', { headers = { Cookie = 'manual=1' } })
 eq(explicit_seen[1].headers['Cookie'], 'manual=1', 'explicit Cookie header preserved')
+
+local fresh_now = 1000
+local fresh_ctx, fresh_seen = net_ctx(function()
+  return {
+    ok = true,
+    status = 200,
+    headers = { ['Cache-Control'] = 'public, max-age=60', ['Content-Type'] = 'text/plain' },
+    body = 'fresh-body',
+  }
+end, {})
+fresh_ctx.clock = {
+  millis = function()
+    return fresh_now
+  end,
+}
+eq(fetch(fresh_ctx, 'https://x.test/fresh').body, 'fresh-body', 'max-age seeds cache without validator')
+eq(fetch(fresh_ctx, 'https://x.test/fresh').body, 'fresh-body', 'max-age fresh reuse returns body')
+eq(#fresh_seen, 1, 'max-age fresh reuse skips network')
+fresh_now = fresh_now + 61000
+eq(fetch(fresh_ctx, 'https://x.test/fresh').body, 'fresh-body', 'max-age expired refetches')
+eq(#fresh_seen, 2, 'max-age expired sends request')
+local maxzero_ctx, maxzero_seen = net_ctx(function()
+  return { ok = true, status = 200, headers = { ['Cache-Control'] = 'max-age=0' }, body = 'zero' }
+end, {})
+fetch(maxzero_ctx, 'https://x.test/zero')
+fetch(maxzero_ctx, 'https://x.test/zero')
+eq(#maxzero_seen, 2, 'max-age zero is not stored without validators')
