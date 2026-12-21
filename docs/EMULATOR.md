@@ -79,7 +79,7 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 863,616 B package (688,902 B single-file streamed code
+  sleeps. The current 864,192 B package (689,488 B single-file streamed code
   section + 172,376 B DATA) launched and rendered the suite on the same
   firmware.
 - Progressive rendering was verified on the firmware with a 242-line local
@@ -91,6 +91,9 @@ On the Licorice 26121904 emulator with the network agent:
   async/await + SVG page ran 2 scripts (353 bytes) without compile/runtime
   errors, painted both a network SVG and a `data:image/svg+xml` image through
   the Lua rasterizer, and showed `MODULE ASYNC 42 42` in the screenshot.
+- Side buttons (`x4emu press left` / `press right`) scrolled the 242-line
+  progressive page down and back to the top in captured screenshots; the left
+  button maps to up and the right button to down on the firmware.
 - Diagnostics on QEMU showed the log level, line count, full log path
   `/AppFiles/inkbrowser/browser.log`, HTTP cache count/size, runtime image
   count and live `ctx.perf:info()` draw/frame figures. Tapping Export logs

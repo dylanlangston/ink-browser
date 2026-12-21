@@ -94,18 +94,50 @@ local function draw(ctx, g)
   View.draw(canvas)
 end
 
+local function scroll_step()
+  return math.max(120, (S.content_h or 736) - 80)
+end
+
+local function scroll_side(direction)
+  if S.js_gate or S.share or S.link_menu then
+    return true
+  end
+  if S.settings_open then
+    if S.adblock_open then
+      Browser.scroll_adblock(direction * scroll_step())
+    elseif not S.diag_open and not S.engines_open then
+      Browser.scroll_settings(direction * scroll_step())
+    end
+    return true
+  end
+  Browser.page(direction)
+  return true
+end
+
 local function input(ctx, ev)
   if not ev then
     return
   end
   if ev.type == 'key' then
-    if ev.key ~= 'back' then
+    if ev.key == 'back' then
+      if ev.phase == 'up' then
+        return Browser.back()
+      end
+      return true
+    end
+    local direction
+    if ev.key == 'up' or ev.key == 'left' then
+      direction = -1
+    elseif ev.key == 'down' or ev.key == 'right' then
+      direction = 1
+    else
       return
     end
-    if ev.phase == 'up' then
-      return Browser.back()
+    local pressed = ev.phase == 'up' or (ev.phase == nil and (ev.state == nil or ev.state == 'down'))
+    if not pressed then
+      return true
     end
-    return true
+    return scroll_side(direction)
   end
   if ev.type ~= 'pointer' then
     return

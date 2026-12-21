@@ -49,7 +49,9 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 ## Modules
 
 - **`src/main.lua`** owns host callbacks (`on_load`, `on_draw`, `on_input`,
-  `on_leave`) and pointer/key dispatch. Hits are tested topmost-first.
+  `on_leave`) and pointer/key dispatch. Hits are tested topmost-first;
+  side-button key events (`up`/`left` scroll up, `down`/`right` scroll down)
+  page the document or scrollable Settings/Ad blocking submenus.
 - **`src/state.lua`** is the single `S` table: current document, history, URL,
   loading/error state, scroll offset, hit regions.
 - **`src/browser.lua`** handles navigation, forward/back history, redirect

@@ -59,8 +59,8 @@ end
 
 function id(t) return t end
 
-function make_event(kind, phase, x, y, gesture, key)
-  return { type = kind, phase = phase, x = x, y = y, gesture = gesture, key = key }
+function make_event(kind, phase, x, y, gesture, key, state)
+  return { type = kind, phase = phase, x = x, y = y, gesture = gesture, key = key, state = state }
 end
 
 function make_folder(prefix)
@@ -512,9 +512,9 @@ class Host:
         self.live_images.add(key)
         return key, im.width, im.height
 
-    def fire(self, kind, phase=None, x=0, y=0, gesture=None, key=None):
+    def fire(self, kind, phase=None, x=0, y=0, gesture=None, key=None, state=None):
         enc = lambda v: v.encode() if isinstance(v, str) else v
-        return self._fire(self.g.make_event(enc(kind), enc(phase), x, y, enc(gesture), enc(key)))
+        return self._fire(self.g.make_event(enc(kind), enc(phase), x, y, enc(gesture), enc(key), enc(state)))
 
     def key(self, k):
         self.fire('key', 'down', key=k)

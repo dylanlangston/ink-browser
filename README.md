@@ -105,7 +105,9 @@ fixtures remain for deterministic unit/UI edge-case tests).
   and a scannable QR code. The address bar is an omnibar: it opens a valid URL
   directly and falls back to the configured
   search engine for ordinary words. Tap links to follow them, drag or swipe to
-  scroll, and use the host's back key or chevron for history.
+  scroll, use the side buttons to page up/down (left/up scrolls up, right/down
+  scrolls down, including scrollable Settings submenus), and use the host's
+  back key or chevron for history.
 - **Per-site zoom and desktop mode**: the menu's **Zoom** item cycles the
   current host through 100% / 125% / 150%, reflows the page, and remembers the
   choice for that host. **Desktop site** toggles a desktop User-Agent for that

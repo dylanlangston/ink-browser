@@ -908,6 +908,47 @@ class BrowserTest(unittest.TestCase):
         text2 = host.texts()
         self.assertNotEqual(text1, text2, 'drag scrolls the document')
 
+    def test_side_buttons_scroll_page_and_settings_panels(self):
+        paras = ''.join(f'<p>Paragraph number {i} with enough words to be visible.</p>' for i in range(80))
+        page = f'<html><head><title>Long page</title></head><body><main>{paras}</main></body></html>'.encode()
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        top = host.texts()
+        self.assertTrue(any('Paragraph number 0 ' in t for t in top), top)
+        host.fire('key', None, key='down', state='down')
+        down = host.texts()
+        self.assertNotEqual(down, top)
+        self.assertFalse(any('Paragraph number 0 ' in t for t in down), down)
+        host.fire('key', 'down', key='down', state='down')
+        self.assertEqual(host.texts(), down, 'key phase down does not double-scroll')
+        host.fire('key', 'up', key='down')
+        self.assertNotEqual(host.texts(), down, 'key phase up scrolls on the harness shape')
+        host.fire('key', None, key='up', state='down')
+        host.fire('key', None, key='left', state='down')
+        self.assertEqual(host.texts(), top, 'up/left side events scroll back to the top')
+
+        small_work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-side-scroll-'))
+        small = Host(ROOT, small_work, net=router(portal_routes()), height=500)
+        pump(small)
+        small.tap(*MENU)
+        small.draw()
+        small.tap_label('Settings')
+        small.draw()
+        small.tap_label('Ad blocking')
+        small.draw()
+        before = small.find_text('URL whitelist')[1]
+        small.fire('key', None, key='down', state='down')
+        small.draw()
+        after = small.find_text('URL whitelist')[1]
+        self.assertLess(after, before - 20, 'side button scrolls the adblock submenu')
+        small.fire('key', None, key='up', state='down')
+        small.draw()
+        self.assertGreater(small.find_text('URL whitelist')[1], after + 20, 'side button scrolls back up')
+        small.tap_label('Back')
+        small.draw()
+        small.tap_label('Done')
+        small.draw()
+        self.assertIsNone(small.pending_input)
+
     def test_error_and_retry(self):
         state = {'fail': True}
 
