@@ -78,11 +78,14 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   packaged keys per-key before falling back to the packaged catalog and the
   inline English catalog in `src/i18n_data/en.lua`. Catalogs are selected from
   `ctx.i18n.locale` when the saved language is `auto`; reads are pcall-guarded
-  and capped at 32 KB.
+  and capped at 32 KB. Settings row icons are loaded from bounded
+  `data/icons.tsv` package data (`Icons.MAX_BYTES` 32 KB, 32 icons, 32×32
+  glyphs) with an empty-map fallback when unavailable.
   Diagnostics can export the ring buffer to `browser.log` in `ctx.files` and
   calls `ctx.dialog:toast` (pcall-guarded) for export feedback when the host
-  provides it; on-device toast behavior has not been verified. Settings and
-  diagnostics rows fit 480x800 with a scrollable settings panel.
+  provides it; on-device toast behavior has not been verified. Settings,
+  Ad blocking, Search engine and diagnostics rows fit 480x800 with scrollable
+  panels; Diagnostics sits at the bottom of the main Settings list.
 - **Ad blocking:** bundled static rule tables (73 host suffixes, 30 path
   patterns, 26 query keys plus `utm_*`, 24 classes, 14 ids and 5 data
   attributes) remain the default fallback. Settings can download a standard

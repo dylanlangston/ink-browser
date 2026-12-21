@@ -165,6 +165,24 @@ def scroll_until(host, label, tries=10):
     raise AssertionError((label, host.texts()))
 
 
+def icon_lines(host, side='left'):
+    runs = []
+    for c in kinds(host, 'line'):
+        if tget(c[5], 'line_width', 0) != 1:
+            continue
+        x1, y1, x2, y2 = int(c[1]), int(c[2]), int(c[3]), int(c[4])
+        if y1 != y2 or y1 < 64 or y1 >= host.height - 64:
+            continue
+        left, right = min(x1, x2), max(x1, x2)
+        if right - left > 20:
+            continue
+        if side == 'left' and 16 <= left and right <= 40:
+            runs.append(c)
+        elif side == 'right' and host.width - 40 <= left and right <= host.width - 16:
+            runs.append(c)
+    return runs
+
+
 def text_position(host, line_part, word=None):
     host.draw()
     for c in text_calls(host):
@@ -1254,12 +1272,16 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.draw()
         host.tap_label('Settings')
         host.draw()
+        host.tap_label('Ad blocking')
+        host.draw()
         self.assertTrue(any('Adblock: on' in t for t in host.texts()), host.texts())
         host.tap_label('Adblock: on')
         host.draw()
         self.assertTrue(any('Adblock: off' in t for t in host.texts()), host.texts())
         cfg = (host.sandbox / 'settings.cfg').read_text()
         self.assertIn('adblock=off', cfg)
+        host.tap_label('Back')
+        host.draw()
         host.tap_label('Done')
         host.draw()
         requests.clear()
@@ -1276,12 +1298,16 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host2.draw()
         host2.tap_label('Settings')
         host2.draw()
+        host2.tap_label('Ad blocking')
+        host2.draw()
         self.assertTrue(any('Adblock: off' in t for t in host2.texts()), host2.texts())
         host2.tap_label('Adblock: off')
         host2.draw()
         self.assertTrue(any('Adblock: on' in t for t in host2.texts()), host2.texts())
         cfg = (host2.sandbox / 'settings.cfg').read_text()
         self.assertIn('adblock=on', cfg)
+        host2.tap_label('Back')
+        host2.draw()
         host2.tap_label('Done')
         host2.draw()
         requests.clear()
@@ -1326,11 +1352,16 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.tap_label('Settings')
         host.draw()
         texts = host.texts()
-        for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Diagnostics'):
+        for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Ad blocking', 'Diagnostics'):
             self.assertTrue(any(label in t for t in texts), (label, texts))
-        search_y = host.find_text('Search engine')[1]
-        diag_y = host.find_text('Diagnostics')[1]
-        self.assertLess(search_y, diag_y, 'Search engine row is above Diagnostics')
+        positions = {
+            label: host.find_text(label)[1]
+            for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Ad blocking', 'Diagnostics')
+        }
+        self.assertLess(positions['Search engine'], positions['Ad blocking'], 'Search engine row is above Ad blocking')
+        for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Ad blocking'):
+            self.assertLess(positions[label], positions['Diagnostics'], f'{label} row is above Diagnostics')
+        self.assertLess(positions['Diagnostics'], host.height - 64, 'Diagnostics row sits above the Done footer')
         self.assertTrue(any('DuckDuckGo Lite' in t for t in texts), texts)
         host.tap_label('Search engine')
         host.draw()
@@ -1345,6 +1376,82 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.tap_label('Done')
         host.draw()
         self.assertIsNone(host.pending_input)
+
+    def test_settings_icons_adblock_submenu_scroll_and_data_fallback(self):
+        host = boot(router(portal_routes()))
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Settings')
+        host.draw()
+        for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Ad blocking', 'Diagnostics'):
+            _, y = host.find_text(label)
+            band = [c for c in icon_lines(host) if y <= int(c[2]) <= y + 60]
+            self.assertTrue(band, f'{label} row has icon runs')
+        host.tap_label('Ad blocking')
+        host.draw()
+        for label in ('Adblock: on', 'Blocklist URL', 'Filter list', 'Clear filter list', 'URL blacklist', 'URL whitelist'):
+            pos = host.find_text(label)
+            self.assertIsNotNone(pos, (label, host.texts()))
+            self.assertLess(pos[1], host.height - 64, f'{label} fits above the footer')
+            band = [c for c in icon_lines(host) if pos[1] <= int(c[2]) <= pos[1] + 60]
+            self.assertTrue(band, f'{label} submenu row has icon runs')
+        self.assertIsNotNone(host.find_text('Back'))
+        self.assertIsNone(host.find_text('Done'))
+        host.tap_label('Back')
+        host.draw()
+        self.assertIsNotNone(host.find_text('Done'))
+        host.tap_label('Ad blocking')
+        host.draw()
+        host.key('back')
+        self.assertIsNotNone(host.find_text('Done'))
+
+        small_work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-adblock-scroll-'))
+        small = Host(ROOT, small_work, net=router(portal_routes()), height=500)
+        pump(small)
+        small.tap(*MENU)
+        small.draw()
+        small.tap_label('Settings')
+        small.draw()
+        small.tap_label('Ad blocking')
+        small.draw()
+        before = small.find_text('URL whitelist')[1]
+        swipe(small, -500)
+        small.draw()
+        after = small.find_text('URL whitelist')[1]
+        self.assertLess(after, before - 20, 'adblock submenu scrolls like Settings')
+
+        custom_work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-icons-custom-'))
+        custom_data = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-icons-data-'))
+        (custom_data / 'icons.tsv').write_text('home\t####\n', encoding='utf-8')
+        custom = Host(ROOT, custom_work, net=router(portal_routes()), data_dir=custom_data)
+        pump(custom)
+        custom.tap(*MENU)
+        custom.draw()
+        custom.tap_label('Settings')
+        custom.draw()
+        runs = icon_lines(custom)
+        self.assertEqual(len(runs), 1, runs)
+        self.assertEqual((int(runs[0][1]), int(runs[0][3])), (16, 19))
+
+        missing_work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-icons-missing-'))
+        missing_data = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-icons-data-'))
+        (missing_data / 'locale_en.txt').write_text(
+            (ROOT / 'data' / 'locale_en.txt').read_text(encoding='utf-8'), encoding='utf-8'
+        )
+        missing = Host(ROOT, missing_work, net=router(portal_routes()), data_dir=missing_data)
+        pump(missing)
+        missing.tap(*MENU)
+        missing.draw()
+        missing.tap_label('Settings')
+        missing.draw()
+        self.assertIsNotNone(missing.find_text('Home page'))
+        self.assertEqual(icon_lines(missing), [])
+        missing.tap_label('Ad blocking')
+        missing.draw()
+        self.assertTrue(any('Adblock: on' in t for t in missing.texts()), missing.texts())
+        missing.tap_label('Adblock: on')
+        missing.draw()
+        self.assertTrue(any('Adblock: off' in t for t in missing.texts()), missing.texts())
 
     def test_theme_setting_cycles_persists_and_overrides_host(self):
         work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-theme-'))
@@ -1425,7 +1532,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.tap_label('الإعدادات')
         host.draw()
         texts = host.texts()
-        for label in ('اللغة', 'السمة', 'التشخيص', 'محرك البحث'):
+        for label in ('اللغة', 'السمة', 'التشخيص', 'حظر الإعلانات', 'محرك البحث'):
             self.assertTrue(any(label in t for t in texts), (label, texts))
         title_pos = None
         for c in text_calls(host):
@@ -1434,6 +1541,22 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
                 break
         self.assertIsNotNone(title_pos)
         self.assertGreater(title_pos[0], host.width / 2, 'RTL settings title is right aligned')
+        self.assertTrue(icon_lines(host, 'right'), 'RTL settings icons sit on the right')
+        host.tap_label('حظر الإعلانات')
+        host.draw()
+        texts = host.texts()
+        for label in ('قائمة التصفية', 'عنوان URL لقائمة الحظر', 'مسح قائمة التصفية', 'رجوع'):
+            self.assertTrue(any(label in t for t in texts), (label, texts))
+        sub_title = None
+        for c in text_calls(host):
+            if c[3].decode('utf-8') == 'حظر الإعلانات':
+                sub_title = (int(c[1]), int(c[2]))
+                break
+        self.assertIsNotNone(sub_title)
+        self.assertGreater(sub_title[0], host.width / 2, 'RTL adblock title is right aligned')
+        host.tap_label('رجوع')
+        host.draw()
+        self.assertTrue(any('الإعدادات' in t for t in host.texts()), host.texts())
         host.tap_label('اللغة')
         host.draw()
         texts = host.texts()
@@ -1458,8 +1581,25 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.tap_label('Ayarlar')
         host.draw()
         texts = host.texts()
-        for label in ('Ayarlar', 'Dil', 'Tema', 'Tanılama'):
+        for label in ('Ayarlar', 'Dil', 'Tema', 'Reklam engelleme', 'Tanılama'):
             self.assertTrue(any(label in t for t in texts), (label, texts))
+        host.tap_label('Reklam engelleme')
+        host.draw()
+        texts = host.texts()
+        for label in (
+            'Reklam engelleme',
+            'Reklam engelleme: açık',
+            "Engelleme listesi URL'si",
+            'Filtre listesi',
+            'Filtre listesini temizle',
+            'URL kara listesi',
+            'URL beyaz listesi',
+            'Geri',
+        ):
+            self.assertTrue(any(label in t for t in texts), (label, texts))
+        host.tap_label('Geri')
+        host.draw()
+        self.assertTrue(any('Ayarlar' in t for t in host.texts()), host.texts())
         host.tap_label('Tanılama')
         host.draw()
         self.assertTrue(any('Tanılama' in t for t in host.texts()), host.texts())
@@ -1521,7 +1661,6 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertIn('Ayarlar X', texts)
         self.assertTrue(any('Dil' in t for t in texts), texts)
         self.assertTrue(any('Tema X' in t for t in texts), texts)
-
 
     def test_diagnostics_log_cycle_export_clear_and_navigation(self):
         work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-diag-'))
@@ -1637,6 +1776,8 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.draw()
         host.tap_label('Settings')
         host.draw()
+        host.tap_label('Ad blocking')
+        host.draw()
         scroll_until(host, 'Blocklist URL')
         host.tap_label('Blocklist URL')
         self.assertIsNotNone(host.pending_input)
@@ -1654,6 +1795,8 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertTrue(any('2 hosts, 1 network, 2 hidden' in t for t in host.texts()), host.texts())
         self.assertEqual((host.sandbox / 'adblock.txt').read_bytes(), list_data)
         self.assertEqual([p.name for p in host.sandbox.glob('*.tmp')], [])
+        host.tap_label('Back')
+        host.draw()
         host.tap_label('Done')
         host.draw()
         host.tap(*ADDRESS)
@@ -1687,6 +1830,8 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host2.draw()
         host2.tap_label('Settings')
         host2.draw()
+        host2.tap_label('Ad blocking')
+        host2.draw()
         scroll_until(host2, 'Filter list')
         self.assertTrue(any('2 hosts, 1 network, 2 hidden' in t for t in host2.texts()), host2.texts())
         scroll_until(host2, 'Clear filter list')
@@ -1694,6 +1839,8 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host2.draw()
         self.assertFalse((host2.sandbox / 'adblock.txt').exists())
         self.assertTrue(any('Built-in rules only' in t for t in host2.texts()), host2.texts())
+        host2.tap_label('Back')
+        host2.draw()
         host2.tap_label('Done')
         host2.draw()
         requests2.clear()
@@ -1739,6 +1886,8 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.draw()
         host.tap_label('Settings')
         host.draw()
+        host.tap_label('Ad blocking')
+        host.draw()
         scroll_until(host, 'URL blacklist')
         host.tap_label('URL blacklist')
         self.assertIsNotNone(host.pending_input)
@@ -1757,6 +1906,8 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         cfg = (host.sandbox / 'settings.cfg').read_text()
         self.assertIn('adblock_whitelist=both.example', cfg)
         self.assertIn('adblock_whitelist=doubleclick.net', cfg)
+        host.tap_label('Back')
+        host.draw()
         host.tap_label('Done')
         host.draw()
         host.tap(*ADDRESS)
@@ -1789,6 +1940,8 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host2.tap(*MENU)
         host2.draw()
         host2.tap_label('Settings')
+        host2.draw()
+        host2.tap_label('Ad blocking')
         host2.draw()
         scroll_until(host2, 'URL blacklist')
         self.assertTrue(any('blocked.example, both.example' in t for t in host2.texts()), host2.texts())
@@ -1836,9 +1989,12 @@ class PackageDataTest(unittest.TestCase):
             self.assertEqual(by_name.get(name), raw)
             self.assertEqual(rows[name][2], '0', f'{name} must not be stride-reduced')
             self.assertEqual(int(rows[name][1]), len(raw.decode('utf-8').splitlines()))
+        self.assertIn('icons.tsv', by_name)
+        self.assertEqual(rows['icons.tsv'][2], '0', 'icons.tsv must not be stride-reduced')
+        self.assertIn(b'search_engine', by_name['icons.tsv'])
         blob = xtpack.build_xtdt(files)
         got = dict(xtpack.read_xtdt(blob))
-        for name in locale_files:
+        for name in locale_files + ['icons.tsv']:
             self.assertEqual(got[name], by_name[name])
         manifest = json.loads((ROOT / 'manifest.json').read_text())
         pkg, dek = xtpack.build_container(manifest, xtpack.device_pubkey(), [('index.lua', b'return 1')], files)
@@ -1853,6 +2009,7 @@ class PackageDataTest(unittest.TestCase):
         plain = xtpack.xtapp.licorice_ctr(dek, bytes.fromhex(obj['iv_data']), pkg[off:off + length])
         unpacked = dict(xtpack.read_xtdt(plain))
         self.assertEqual(unpacked['locale_tr.txt'], by_name['locale_tr.txt'])
+        self.assertEqual(unpacked['icons.tsv'], by_name['icons.tsv'])
 
 
 if __name__ == '__main__':

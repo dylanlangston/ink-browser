@@ -101,14 +101,17 @@ fixtures remain for deterministic unit/UI edge-case tests).
   banner reports progress, success, failure or cancellation. The menu's
   **Save page** action re-fetches the current page URL as HTML.
 - **Settings**: a scrollable panel with a fixed **Done** footer keeps the home
-  page, search engine (DuckDuckGo Lite by default, plus FrogFind, Wikipedia,
-  Bing, Yandex, Baidu, Naver, Seznam and Yahoo Japan), **Adblock** toggle,
-  **Blocklist URL**, **Filter list** status/update, **Clear filter list**,
-  **URL blacklist** and **URL whitelist** fields, **Theme**, **Language** and
-  **Diagnostics** reachable on the 480x800 screen. Settings, including the
-  blocklist URL, explicit lists, per-host zoom and desktop-site preferences,
-  are saved in `/AppFiles/inkbrowser/settings.cfg` and restored on the next
-  launch; the downloaded filter cache lives in `adblock.txt`.
+  page, **Theme**, **Language**, **Search engine** submenu (DuckDuckGo Lite by
+  default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
+  Yahoo Japan), **Ad blocking** submenu and **Diagnostics** at the bottom of
+  the list on the 480x800 screen. The Ad blocking submenu holds the **Adblock**
+  toggle, **Blocklist URL**, **Filter list** status/update, **Clear filter
+  list**, **URL blacklist** and **URL whitelist** fields; each Settings and
+  Ad blocking row has a monochrome icon loaded from the package DATA file
+  `data/icons.tsv`. Settings, including the blocklist URL, explicit lists,
+  per-host zoom and desktop-site preferences, are saved in
+  `/AppFiles/inkbrowser/settings.cfg` and restored on the next launch; the
+  downloaded filter cache lives in `adblock.txt`.
 - **Localization and RTL**: all interface text comes from 24 locale catalogs
   shipped in the package DATA section (`data/locale_*.txt`, read via
   `ctx.package` with a `ctx.data` fallback) with per-key `ctx.files` overrides

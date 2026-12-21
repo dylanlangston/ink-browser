@@ -538,6 +538,8 @@ function View.draw(g)
       Diag.draw(g, fonts, View.TOP, View.M)
     elseif S.engines_open then
       Engines.draw(g, fonts, View.TOP, View.M)
+    elseif S.adblock_open then
+      SettingsPanel.draw_adblock(g, fonts, View.TOP, View.M)
     else
       SettingsPanel.draw(g, fonts, View.TOP, View.M)
     end

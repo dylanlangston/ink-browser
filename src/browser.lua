@@ -616,7 +616,10 @@ function Browser.load(url, opts)
   S.settings_open = false
   S.diag_open = false
   S.engines_open = false
+  S.adblock_open = false
   S.settings_scroll = 0
+  S.adblock_scroll = 0
+  S.adblock_scroll_max = 0
   S.download = nil
   S.share = nil
   S.link_menu = nil
@@ -840,6 +843,10 @@ function Browser.back()
     Browser.close_diag()
     return true
   end
+  if S.adblock_open then
+    Browser.close_adblock()
+    return true
+  end
   if S.settings_open then
     Browser.close_settings()
     return true
@@ -1061,7 +1068,9 @@ function Browser.open_settings()
   S.settings_open = true
   S.diag_open = false
   S.engines_open = false
+  S.adblock_open = false
   S.settings_scroll = 0
+  S.adblock_scroll = 0
   invalidate()
 end
 
@@ -1069,6 +1078,7 @@ function Browser.open_diag()
   S.settings_open = true
   S.diag_open = true
   S.engines_open = false
+  S.adblock_open = false
   invalidate()
 end
 
@@ -1083,6 +1093,7 @@ function Browser.open_engines()
   S.settings_open = true
   S.engines_open = true
   S.diag_open = false
+  S.adblock_open = false
   invalidate()
 end
 
@@ -1093,9 +1104,31 @@ function Browser.close_engines()
   end
 end
 
+function Browser.open_adblock()
+  S.settings_open = true
+  S.adblock_open = true
+  S.diag_open = false
+  S.engines_open = false
+  S.adblock_scroll = 0
+  invalidate()
+end
+
+function Browser.close_adblock()
+  if S.adblock_open then
+    S.adblock_open = false
+    invalidate()
+  end
+end
+
 function Browser.scroll_settings(delta)
   local limit = S.settings_scroll_max or 0
   S.settings_scroll = math.max(0, math.min(limit, (S.settings_scroll or 0) + delta))
+  invalidate()
+end
+
+function Browser.scroll_adblock(delta)
+  local limit = S.adblock_scroll_max or 0
+  S.adblock_scroll = math.max(0, math.min(limit, (S.adblock_scroll or 0) + delta))
   invalidate()
 end
 
@@ -1203,6 +1236,8 @@ function Browser.close_settings()
     S.settings_open = false
     S.diag_open = false
     S.engines_open = false
+    S.adblock_open = false
+    S.adblock_scroll = 0
     invalidate()
   end
 end

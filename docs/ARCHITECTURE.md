@@ -53,6 +53,11 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   `lang`, `theme`, `log`) plus bounded per-host zoom and desktop-site
   preferences. **`src/zoom.lua`** builds bounded scaled font roles for
   100/125/150% zoom, with a guarded fallback to built-in fonts.
+  **`src/ui/settings.lua`** renders Settings and its Search engine, Ad
+  blocking and Diagnostics submenus with a fixed footer and scrollable rows;
+  **`src/ui/icons.lua`** loads bounded 1-bpp glyph definitions from
+  `data/icons.tsv` via `src/data.lua` and draws them as one-pixel line runs,
+  falling back to no icons when the data file is unavailable.
 - **`src/data.lua`** reads bounded package data files through `ctx.package:read`
   (with a `ctx.data:read_text` fallback for older host APIs) and optional
   `ctx.files` overrides; **`src/i18n.lua`** and `data/locale_*.txt` provide 24
