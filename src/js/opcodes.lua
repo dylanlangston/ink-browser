@@ -79,6 +79,18 @@ local names = {
   'GET_METHOD',
   'PUSH_SCOPE',
   'POP_SCOPE',
+  'DECL_CONST',
+  'ARRAY_SPREAD',
+  'CALL_SPREAD',
+  'NEW_SPREAD',
+  'SET_PROTO',
+  'INIT_GETTER',
+  'INIT_SETTER',
+  'ARRAY_REST',
+  'OBJECT_SPREAD',
+  'CALL_SUPER',
+  'GET_PROP_RECEIVER',
+  'SET_PARENT_VAR',
 }
 for i, name in ipairs(names) do
   Op[name] = i

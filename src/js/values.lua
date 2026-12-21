@@ -46,8 +46,10 @@ function V.new_function(rt, chunk, env)
   local f = V.new_object(rt, rt.Function_proto, 'Function')
   f.chunk = chunk
   f.closure_env = env
+  f.is_arrow = chunk.is_arrow == true
+  f.is_class = chunk.is_class == true
   f.props.name = chunk.name or ''
-  f.props.length = #(chunk.params or {})
+  f.props.length = chunk.length or #(chunk.params or {})
   f.order = { 'name', 'length' }
   local proto = V.new_object(rt, rt.Object_proto, 'Object')
   proto.props.constructor = f
@@ -143,6 +145,8 @@ V.to_key = function(rt, key)
     return 'null'
   elseif key == UNDEF then
     return 'undefined'
+  elseif type(key) == 'table' and key.__js_symbol then
+    return key.key
   elseif V.is_object(key) then
     return V.to_string(rt, key)
   end
@@ -161,6 +165,8 @@ function V.to_string(rt, v)
     return 'undefined'
   elseif v == NULL then
     return 'null'
+  elseif type(v) == 'table' and v.__js_symbol then
+    return 'Symbol(' .. tostring(v.description or '') .. ')'
   end
   if V.is_object(v) then
     if v.host and v.host.to_string then
@@ -190,8 +196,8 @@ function V.to_string(rt, v)
       end
       return V.to_string(rt, name) .. ': ' .. V.to_string(rt, msg)
     end
-    local fn = rawget(v.props, 'toString')
-    if fn and rt.invoke then
+    local okfn, fn = pcall(V.get, rt, v, 'toString')
+    if okfn and V.is_function(fn) and rt.invoke then
       local ok, res = pcall(rt.invoke, fn, v, {})
       if ok and not V.is_object(res) then
         return V.to_string(rt, res)
@@ -287,6 +293,8 @@ function V.typeof(v)
     return 'undefined'
   elseif v == NULL then
     return 'object'
+  elseif t == 'table' and v.__js_symbol then
+    return 'symbol'
   elseif t == 'boolean' then
     return 'boolean'
   elseif t == 'number' then
@@ -346,7 +354,7 @@ function V.equals(rt, a, b, depth)
   return false
 end
 
-function V.get(rt, obj, key)
+function V.get(rt, obj, key, receiver)
   if obj == NULL or obj == UNDEF then
     V.throw(rt, V.type_error(rt, 'Cannot read properties of ' .. V.to_string(rt, obj)))
   end
@@ -370,6 +378,8 @@ function V.get(rt, obj, key)
     obj = rt.Number_proto
   elseif t == 'boolean' then
     obj = rt.Boolean_proto
+  elseif t == 'table' and obj.__js_symbol then
+    obj = rt.Symbol_proto or rt.Object_proto
   elseif not V.is_object(obj) then
     return UNDEF
   end
@@ -386,9 +396,16 @@ function V.get(rt, obj, key)
   if obj.class == 'Array' and key == 'length' then
     return obj.array_len or 0
   end
+  receiver = receiver or obj
   local seen = 0
   local cur = obj
   while cur and seen < 32 do
+    if cur.getters and rawget(cur.getters, key) ~= nil then
+      local getter = cur.getters[key]
+      if rt.invoke then
+        return rt.invoke(getter, receiver, {})
+      end
+    end
     if cur.props and rawget(cur.props, key) ~= nil then
       return cur.props[key]
     end
@@ -420,6 +437,21 @@ function V.set(rt, obj, key, val)
     if handled then
       return val
     end
+  end
+  local cur = obj
+  local seen = 0
+  while cur and seen < 32 do
+    if cur.setters and rawget(cur.setters, key) ~= nil then
+      local setter = cur.setters[key]
+      if rt.invoke then
+        rt.invoke(setter, obj, { val })
+        return val
+      end
+    elseif cur.getters and rawget(cur.getters, key) ~= nil then
+      return val
+    end
+    cur = cur.proto
+    seen = seen + 1
   end
   if obj.class == 'Array' then
     if key == 'length' then
@@ -506,7 +538,85 @@ function V.values(rt, obj)
 end
 
 function V.has_own(obj, key)
-  return V.is_object(obj) and rawget(obj.props, key) ~= nil
+  if not V.is_object(obj) then
+    return false
+  end
+  return rawget(obj.props, key) ~= nil
+    or (obj.getters and rawget(obj.getters, key) ~= nil)
+    or (obj.setters and rawget(obj.setters, key) ~= nil)
+end
+
+function V.iter_values(rt, obj, max)
+  max = max or 4096
+  local out = {}
+  if type(obj) == 'string' then
+    local pos = 1
+    while pos <= #obj and #out < max do
+      local at = utf8.offset(obj, 2, pos)
+      out[#out + 1] = obj:sub(pos, (at or (#obj + 1)) - 1)
+      pos = at or (#obj + 1)
+    end
+    return out
+  end
+  if type(obj) ~= 'table' then
+    return out
+  end
+  if obj._iter_list then
+    local list = obj._iter_list
+    local pos = obj._iter_pos or 1
+    for i = pos, #list do
+      if #out >= max then
+        break
+      end
+      out[#out + 1] = list[i]
+    end
+    obj._iter_pos = #list + 1
+    return out
+  end
+  if obj._map_entries then
+    for i = 1, #obj._map_entries do
+      if #out >= max then
+        break
+      end
+      local e = obj._map_entries[i]
+      out[#out + 1] = V.new_array(rt, { e[1], e[2] })
+    end
+    return out
+  end
+  if obj._set_entries then
+    for i = 1, #obj._set_entries do
+      if #out >= max then
+        break
+      end
+      out[#out + 1] = obj._set_entries[i]
+    end
+    return out
+  end
+  if obj._search_pairs then
+    for i = 1, #obj._search_pairs do
+      if #out >= max then
+        break
+      end
+      local p = obj._search_pairs[i]
+      out[#out + 1] = V.new_array(rt, { p[1], p[2] })
+    end
+    return out
+  end
+  if V.is_object(obj) then
+    local n = V.get(rt, obj, 'length')
+    if type(n) == 'number' and n == n and n >= 0 then
+      n = math.min(math.floor(n), max)
+      for i = 0, n - 1 do
+        out[#out + 1] = V.get(rt, obj, i)
+      end
+      return out
+    end
+  end
+  local vals = V.values(rt, obj)
+  for i = 1, math.min(#vals, max) do
+    out[#out + 1] = vals[i]
+  end
+  return out
 end
 
 function V.make_error(rt, name, message)

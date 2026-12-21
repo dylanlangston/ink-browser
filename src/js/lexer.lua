@@ -10,6 +10,7 @@ local KEYWORDS = {
   ['break'] = true,
   ['case'] = true,
   ['catch'] = true,
+  ['class'] = true,
   ['const'] = true,
   ['continue'] = true,
   ['debugger'] = true,
@@ -17,6 +18,7 @@ local KEYWORDS = {
   ['delete'] = true,
   ['do'] = true,
   ['else'] = true,
+  ['extends'] = true,
   ['finally'] = true,
   ['for'] = true,
   ['function'] = true,
@@ -27,6 +29,7 @@ local KEYWORDS = {
   ['new'] = true,
   ['of'] = true,
   ['return'] = true,
+  ['super'] = true,
   ['switch'] = true,
   ['this'] = true,
   ['throw'] = true,
@@ -55,7 +58,8 @@ local REGEX_AFTER_KW = {
   ['do'] = true,
 }
 
-local PUNC3 = { '===', '!==', '>>>', '<<=', '>>=', '**=' }
+local PUNC4 = { '>>>=' }
+local PUNC3 = { '===', '!==', '>>>', '<<=', '>>=', '**=', '...' }
 local PUNC2 = {
   '==',
   '!=',
@@ -184,8 +188,24 @@ local function scan_string(self)
         out[#out + 1] = '\f'
       elseif e == 'v' then
         out[#out + 1] = '\v'
-      elseif e == '0' then
-        out[#out + 1] = '\0'
+      elseif e >= '0' and e <= '7' then
+        local digits = e
+        local j = i + 1
+        while #digits < 3 do
+          local d = s:sub(j, j)
+          if d >= '0' and d <= '7' then
+            digits = digits .. d
+            j = j + 1
+          else
+            break
+          end
+        end
+        local code = tonumber(digits, 8) or 0
+        if code > 255 then
+          code = code % 256
+        end
+        out[#out + 1] = string.char(code)
+        i = i + #digits - 1
       elseif e == '\n' then
         self.line = self.line + 1
       elseif e == '\r' then
@@ -232,6 +252,63 @@ local function scan_string(self)
   self:fail('unterminated string')
 end
 
+local function append_escape(out, self, i)
+  local s = self.src
+  local e = s:sub(i, i)
+  if e == 'n' then
+    out[#out + 1] = '\n'
+  elseif e == 'r' then
+    out[#out + 1] = '\r'
+  elseif e == 't' then
+    out[#out + 1] = '\t'
+  elseif e == 'b' then
+    out[#out + 1] = '\b'
+  elseif e == 'f' then
+    out[#out + 1] = '\f'
+  elseif e == 'v' then
+    out[#out + 1] = '\v'
+  elseif e == '0' then
+    out[#out + 1] = '\0'
+  elseif e == '\n' then
+    self.line = self.line + 1
+  elseif e == '\r' then
+    if s:sub(i + 1, i + 1) == '\n' then
+      i = i + 1
+    end
+    self.line = self.line + 1
+  elseif e == 'x' then
+    local hex = s:sub(i + 1, i + 2)
+    if not hex:match('^%x%x$') then
+      self:fail('bad hex escape')
+    end
+    out[#out + 1] = string.char(tonumber(hex, 16))
+    i = i + 2
+  elseif e == 'u' then
+    if s:sub(i + 1, i + 1) == '{' then
+      local close = s:find('}', i + 2, true)
+      if not close then
+        self:fail('bad unicode escape')
+      end
+      local cp = tonumber(s:sub(i + 2, close - 1), 16)
+      if not cp then
+        self:fail('bad unicode escape')
+      end
+      out[#out + 1] = utf8_char(cp)
+      i = close
+    else
+      local hex = s:sub(i + 1, i + 4)
+      if not hex:match('^%x%x%x%x$') then
+        self:fail('bad unicode escape')
+      end
+      out[#out + 1] = utf8_char(tonumber(hex, 16))
+      i = i + 4
+    end
+  else
+    out[#out + 1] = e
+  end
+  return i + 1
+end
+
 local function scan_regex(self)
   local s = self.src
   local i, in_class, out = self.pos + 1, false, {}
@@ -243,9 +320,6 @@ local function scan_regex(self)
       out[#out + 1] = c .. s:sub(i + 1, i + 1)
       i = i + 2
     elseif c == '[' then
-      if s:sub(i + 1, i + 1) == ']' then
-        self:fail('empty regexp class')
-      end
       in_class = true
       out[#out + 1] = c
       i = i + 1
@@ -263,6 +337,35 @@ local function scan_regex(self)
     end
   end
   self:fail('unterminated regexp')
+end
+
+function Lexer:template_chunk()
+  local s, out = self.src, {}
+  while self.pos <= self.len do
+    local c = s:sub(self.pos, self.pos)
+    if c == '`' then
+      self.pos = self.pos + 1
+      return table.concat(out), false
+    elseif c == '$' and s:sub(self.pos + 1, self.pos + 1) == '{' then
+      self.pos = self.pos + 2
+      return table.concat(out), true
+    elseif c == '\\' then
+      self.pos = append_escape(out, self, self.pos + 1)
+    else
+      if c == '\n' then
+        self.line = self.line + 1
+      elseif c == '\r' then
+        if s:sub(self.pos + 1, self.pos + 1) == '\n' then
+          self.pos = self.pos + 1
+        end
+        c = '\n'
+        self.line = self.line + 1
+      end
+      out[#out + 1] = c
+      self.pos = self.pos + 1
+    end
+  end
+  self:fail('unterminated template')
 end
 
 function Lexer:next()
@@ -329,11 +432,21 @@ function Lexer:next()
   if b == 34 or b == 39 then
     return finish('str', scan_string(self))
   end
+  if b == 96 then
+    self.pos = self.pos + 1
+    return finish('tmpl', '`')
+  end
   if b == 47 and regex_ok and s:byte(self.pos + 1) ~= 47 and s:byte(self.pos + 1) ~= 42 then
     local pattern, flags = scan_regex(self)
     return finish('regex', pattern, flags)
   end
   local rest = s:sub(self.pos, self.pos + 3)
+  for _, p in ipairs(PUNC4) do
+    if rest == p then
+      self.pos = self.pos + 4
+      return finish('punc', p)
+    end
+  end
   for _, p in ipairs(PUNC3) do
     if rest:sub(1, 3) == p then
       self.pos = self.pos + 3

@@ -1152,6 +1152,24 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertIn('https://m.wikipedia.com/s.js', requests)
         self.assertIn('from external + timer', host.texts())
 
+    def test_promise_microtasks_and_timer_update_dom(self):
+        page = (
+            b'<html><head><title>P</title></head><body><main><p id="out">before</p></main>'
+            b'<script>'
+            b'Promise.resolve(1).then(function (v) {'
+            b'  document.getElementById("out").textContent = "micro " + v;'
+            b'  setTimeout(function () {'
+            b'    Promise.resolve(2).then(function (w) {'
+            b'      document.getElementById("out").textContent = "timer " + w;'
+            b'    });'
+            b'  }, 50);'
+            b'});'
+            b'</script></body></html>'
+        )
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        pump(host, 1000)
+        self.assertIn('timer 2', host.texts())
+
     def test_script_error_does_not_break_page(self):
         page = (b'<html><body><main><p id="ok">Still here</p></main>'
                 b'<script>document.getElementById("missing").textContent = "boom";</script></body></html>')

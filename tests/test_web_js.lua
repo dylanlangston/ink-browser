@@ -166,12 +166,7 @@ eq(
   'web globals exposed'
 )
 
-local queue = {}
-local prt = VM.new({
-  schedule = function(fn)
-    queue[#queue + 1] = fn
-  end,
-})
+local prt = VM.new()
 local function p_run(src)
   local ok, res = pcall(VM.run, prt, src)
   if not ok then
@@ -179,43 +174,31 @@ local function p_run(src)
   end
   return V.to_string(prt, rawget(prt.global.props, 'result')), nil
 end
-local function drain()
-  while #queue > 0 do
-    local fn = table.remove(queue, 1)
-    fn()
-  end
-end
 local po, pe = p_run([[
 result = 'pending';
 Promise.resolve(1).then(function(v) { return v + 1; }).then(function(v) { result = String(v); });
 ]])
 eq(pe, nil, 'promise chain runs')
-eq(po, 'pending', 'promise callbacks deferred')
-drain()
-eq(p_run('result = result;'), '2', 'promise chain resolves')
+eq(po, '2', 'promise chain resolves')
 p_run([[
 result = 'none';
 new Promise(function(resolve, reject) { resolve(5); }).then(function(v) { return v * 2; }).then(function(v) { result = String(v); });
 ]])
-drain()
 eq(p_run('result = result;'), '10', 'promise executor resolve')
 p_run([[
 result = 'none';
 new Promise(function(resolve, reject) { reject('bad'); }).catch(function(e) { result = 'caught ' + e; });
 ]])
-drain()
 eq(p_run('result = result;'), 'caught bad', 'promise catch')
 p_run([[
 result = 'none';
 Promise.reject('err').then(function() { result = 'ok'; }, function(e) { result = 'handled ' + e; });
 ]])
-drain()
 eq(p_run('result = result;'), 'handled err', 'promise then rejection handler')
 p_run([[
 result = 'none';
 Promise.all([Promise.resolve('a'), 'b']).then(function(v) { result = v.join('-'); });
 ]])
-drain()
 eq(p_run('result = result;'), 'a-b', 'promise all')
 eq(p_run('result = typeof Promise;'), 'function', 'Promise global exposed')
 

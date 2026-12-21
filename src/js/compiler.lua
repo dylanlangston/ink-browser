@@ -10,6 +10,7 @@ local Compiler = {}
 Compiler.__index = Compiler
 
 local BINARY = {
+  ['??'] = { 0, Op.JNULLISH, 'nullish' },
   ['||'] = { 1, Op.JTRUE, 'and' },
   ['&&'] = { 2, Op.JFALSE, 'and' },
   ['|'] = { 3, Op.BOR },
@@ -71,6 +72,8 @@ local function new_func(parent, name, params, is_global)
     temp = 0,
     is_global = is_global == true,
     loops = {},
+    scope_depth = 0,
+    class_ctx = nil,
   }
 end
 
@@ -213,12 +216,386 @@ function Compiler:restore(c0, j0, p0, l0, t0, v0, fl0, ro0)
   lx.pos, lx.line, lx.type, lx.value, lx.flags, lx.regex_ok = p0, l0, t0, v0, fl0, ro0
 end
 
-function Compiler:temp_var()
+function Compiler:new_temp_name()
   local f = self.f
   f.temp = f.temp + 1
   local name = '$t' .. tostring(f.temp)
   add_var(f, name)
-  return str_const(f, name)
+  return name
+end
+
+function Compiler:temp_var()
+  return str_const(self.f, self:new_temp_name())
+end
+
+local function save_lex(lx)
+  return lx.pos, lx.line, lx.type, lx.value, lx.flags, lx.regex_ok
+end
+
+local function restore_lex(lx, pos, line, typ, val, flags, regex_ok)
+  lx.pos, lx.line, lx.type, lx.value, lx.flags, lx.regex_ok = pos, line, typ, val, flags, regex_ok
+end
+
+function Compiler:push_scope()
+  emit(self.f, Op.PUSH_SCOPE)
+  self.f.scope_depth = self.f.scope_depth + 1
+end
+
+function Compiler:pop_scope()
+  emit(self.f, Op.POP_SCOPE)
+  self.f.scope_depth = self.f.scope_depth - 1
+end
+
+function Compiler:pop_scopes(target)
+  local f = self.f
+  local n = f.scope_depth - target
+  for _ = 1, n do
+    emit(f, Op.POP_SCOPE)
+  end
+end
+
+local function skip_quoted(s, i, n, quote)
+  i = i + 1
+  while i <= n do
+    local c = s:sub(i, i)
+    if c == '\\' then
+      i = i + 2
+    elseif c == quote then
+      return i + 1
+    else
+      i = i + 1
+    end
+  end
+  return i
+end
+
+function Compiler:raw_after_paren_is_arrow()
+  local lx = self.lx
+  local s, n = lx.src, lx.len
+  local i, depth = lx.pos, 1
+  while i <= n do
+    local c = s:sub(i, i)
+    if c == '"' or c == "'" then
+      i = skip_quoted(s, i, n, c)
+    elseif c == '`' then
+      i = skip_quoted(s, i, n, '`')
+    elseif c == '/' and s:sub(i + 1, i + 1) == '/' then
+      local nl = s:find('\n', i + 2, true)
+      i = nl or (n + 1)
+    elseif c == '/' and s:sub(i + 1, i + 1) == '*' then
+      local close = s:find('*/', i + 2, true)
+      i = close and (close + 2) or (n + 1)
+    elseif c == '(' then
+      depth = depth + 1
+      i = i + 1
+    elseif c == ')' then
+      depth = depth - 1
+      i = i + 1
+      if depth == 0 then
+        while i <= n and s:sub(i, i):match('%s') do
+          i = i + 1
+        end
+        return s:sub(i, i + 1) == '=>'
+      end
+    else
+      i = i + 1
+    end
+  end
+  return false
+end
+
+function Compiler:args_have_spread()
+  local lx = self.lx
+  local s, n = lx.src, lx.len
+  local i, p, b, c = lx.pos, 1, 0, 0
+  while i <= n do
+    local ch = s:sub(i, i)
+    if ch == '"' or ch == "'" then
+      i = skip_quoted(s, i, n, ch)
+    elseif ch == '`' then
+      i = skip_quoted(s, i, n, '`')
+    elseif ch == '/' and s:sub(i + 1, i + 1) == '/' then
+      local nl = s:find('\n', i + 2, true)
+      i = nl or (n + 1)
+    elseif ch == '/' and s:sub(i + 1, i + 1) == '*' then
+      local close = s:find('*/', i + 2, true)
+      i = close and (close + 2) or (n + 1)
+    elseif p == 1 and b == 0 and c == 0 and s:sub(i, i + 2) == '...' then
+      return true
+    elseif ch == '(' then
+      p = p + 1
+      i = i + 1
+    elseif ch == ')' then
+      p = p - 1
+      if p == 0 then
+        return false
+      end
+      i = i + 1
+    elseif ch == '[' then
+      b = b + 1
+      i = i + 1
+    elseif ch == ']' then
+      b = math.max(0, b - 1)
+      i = i + 1
+    elseif ch == '{' then
+      c = c + 1
+      i = i + 1
+    elseif ch == '}' then
+      c = math.max(0, c - 1)
+      i = i + 1
+    else
+      i = i + 1
+    end
+  end
+  return false
+end
+
+function Compiler:looks_like_arrow()
+  if self.lx.type == 'ident' then
+    local p0, l0, t0, v0, fl0, ro0 = save_lex(self.lx)
+    self:advance()
+    local ok = self:is_punc('=>')
+    restore_lex(self.lx, p0, l0, t0, v0, fl0, ro0)
+    return ok
+  elseif self:is_punc('(') then
+    return self:raw_after_paren_is_arrow()
+  end
+  return false
+end
+
+function Compiler:parse_template_literal()
+  local f = self.f
+  emit(f, Op.PUSH_STR, str_const(f, ''))
+  local text, more = self.lx:template_chunk()
+  if text ~= '' then
+    emit(f, Op.PUSH_STR, str_const(f, text), Op.ADD)
+  end
+  while more do
+    self:advance()
+    self:parse_expression()
+    emit(f, Op.ADD)
+    if not self:is_punc('}') then
+      self:fail('expected } in template literal')
+    end
+    text, more = self.lx:template_chunk()
+    if text ~= '' then
+      emit(f, Op.PUSH_STR, str_const(f, text), Op.ADD)
+    end
+  end
+  self.lx.regex_ok = false
+  self:advance()
+end
+
+function Compiler:skip_template_tokens()
+  while true do
+    local _, more = self.lx:template_chunk()
+    if not more then
+      break
+    end
+    self:advance()
+    local depth = 1
+    while depth > 0 do
+      if self.lx.type == 'eof' then
+        self:fail('unterminated template literal')
+      end
+      if self.lx.type == 'tmpl' then
+        self:skip_template_tokens()
+      else
+        if self:is_punc('{') then
+          depth = depth + 1
+        elseif self:is_punc('}') then
+          depth = depth - 1
+        end
+        if depth > 0 then
+          self:advance()
+        end
+      end
+    end
+  end
+  self.lx.regex_ok = false
+  self:advance()
+end
+
+function Compiler:skip_default_expr()
+  local depth = 0
+  while self.lx.type ~= 'eof' do
+    if self.lx.type == 'tmpl' then
+      self:skip_template_tokens()
+    else
+      local t, v = self.lx.type, self.lx.value
+      if t == 'punc' then
+        if v == '(' or v == '[' or v == '{' then
+          depth = depth + 1
+        elseif v == ')' or v == ']' or v == '}' then
+          if depth == 0 then
+            return
+          end
+          depth = depth - 1
+        elseif v == ',' and depth == 0 then
+          return
+        end
+      end
+      self:advance()
+    end
+  end
+end
+
+function Compiler:skip_pattern()
+  if self:is_punc('[') then
+    self:advance()
+    while not self:is_punc(']') do
+      if self.lx.type == 'eof' then
+        self:fail('unterminated array pattern')
+      end
+      if not self:accept_punc(',') then
+        if self:accept_punc('...') then
+          self:skip_pattern()
+        else
+          self:skip_pattern()
+          if self:accept_punc('=') then
+            self:skip_default_expr()
+          end
+        end
+        if not self:accept_punc(',') and not self:is_punc(']') then
+          self:fail('bad array pattern')
+        end
+      end
+    end
+    self:expect_punc(']')
+  elseif self:is_punc('{') then
+    self:advance()
+    while not self:is_punc('}') do
+      if self.lx.type == 'eof' then
+        self:fail('unterminated object pattern')
+      end
+      if self:accept_punc('...') then
+        self:skip_pattern()
+      else
+        local key_type = self.lx.type
+        if key_type == 'ident' or key_type == 'kw' or key_type == 'str' or key_type == 'num' then
+          self:advance()
+        else
+          self:fail('bad object pattern key')
+        end
+        if self:accept_punc(':') then
+          self:skip_pattern()
+        end
+        if self:accept_punc('=') then
+          self:skip_default_expr()
+        end
+      end
+      if not self:accept_punc(',') and not self:is_punc('}') then
+        self:fail('bad object pattern')
+      end
+    end
+    self:expect_punc('}')
+  else
+    self:expect_ident()
+  end
+end
+
+function Compiler:apply_pattern_default()
+  if self:accept_punc('=') then
+    local f = self.f
+    emit(f, Op.DUP, Op.PUSH_UNDEF, Op.SEQ)
+    local j = emit_jump(f, Op.JFALSE)
+    emit(f, Op.POP)
+    self:parse_assignment()
+    patch(f, j, here(f))
+  end
+end
+
+function Compiler:emit_bind_ident(name, mode)
+  local f = self.f
+  if mode == 'var' then
+    add_var(f, name)
+    emit(f, Op.SET_VAR, self:var_ref(name), Op.POP)
+  elseif mode == 'let' then
+    emit(f, Op.DECL_VAR, self:var_ref(name), Op.POP)
+  elseif mode == 'const' then
+    emit(f, Op.DECL_CONST, self:var_ref(name), Op.POP)
+  else
+    emit(f, Op.SET_VAR, self:var_ref(name), Op.POP)
+  end
+end
+
+function Compiler:parse_pattern_bind(mode)
+  local f = self.f
+  if self:is_punc('[') then
+    self:advance()
+    local index = 0
+    while not self:is_punc(']') do
+      if self.lx.type == 'eof' then
+        self:fail('unterminated array pattern')
+      end
+      if self:accept_punc(',') then
+        index = index + 1
+      elseif self:accept_punc('...') then
+        emit(f, Op.DUP, Op.PUSH_NUM, index, Op.ARRAY_REST)
+        self:parse_pattern_bind(mode)
+        self:accept_punc(',')
+        break
+      else
+        emit(f, Op.DUP, Op.PUSH_NUM, index, Op.GET_PROP)
+        self:parse_pattern_bind(mode)
+        index = index + 1
+        if self:accept_punc(',') then
+          if self:is_punc(']') then
+            break
+          end
+        else
+          break
+        end
+      end
+    end
+    self:expect_punc(']')
+    emit(f, Op.POP)
+  elseif self:is_punc('{') then
+    self:advance()
+    while not self:is_punc('}') do
+      if self.lx.type == 'eof' then
+        self:fail('unterminated object pattern')
+      end
+      if self:accept_punc('...') then
+        self:fail('object rest is not supported')
+      end
+      local key_is_ident = self.lx.type == 'ident'
+      local key
+      if self.lx.type == 'ident' or self.lx.type == 'kw' or self.lx.type == 'str' then
+        key = self.lx.value
+        self:advance()
+      elseif self.lx.type == 'num' then
+        key = tostring(self.lx.value)
+        self:advance()
+      else
+        self:fail('bad object pattern key')
+      end
+      if self:accept_punc(':') then
+        emit(f, Op.DUP, Op.PUSH_STR, str_const(f, key), Op.GET_PROP)
+        self:parse_pattern_bind(mode)
+      else
+        if not key_is_ident then
+          self:fail('bad shorthand pattern')
+        end
+        emit(f, Op.DUP, Op.PUSH_STR, str_const(f, key), Op.GET_PROP)
+        self:apply_pattern_default()
+        self:emit_bind_ident(key, mode)
+      end
+      if self:accept_punc(',') then
+        if self:is_punc('}') then
+          break
+        end
+      else
+        break
+      end
+    end
+    self:expect_punc('}')
+    emit(f, Op.POP)
+  else
+    local name = self:expect_ident()
+    self:apply_pattern_default()
+    self:emit_bind_ident(name, mode)
+  end
 end
 
 function Compiler:emit_binary_op(op)
@@ -234,13 +611,41 @@ function Compiler:parse_expression()
 end
 
 function Compiler:parse_args()
-  local argc = 0
+  local f = self.f
+  local spread = self:args_have_spread()
   self:expect_punc('(')
+  if spread then
+    emit(f, Op.NEW_ARRAY)
+    if not self:is_punc(')') then
+      while true do
+        if self:accept_punc('...') then
+          self:parse_assignment()
+          emit(f, Op.ARRAY_SPREAD)
+        else
+          emit(f, Op.DUP, Op.DUP, Op.PUSH_STR, str_const(f, 'length'), Op.GET_PROP)
+          self:parse_assignment()
+          emit(f, Op.SET_PROP, Op.POP)
+        end
+        if not self:accept_punc(',') then
+          break
+        end
+        if self:is_punc(')') then
+          break
+        end
+      end
+    end
+    self:expect_punc(')')
+    return -1
+  end
+  local argc = 0
   if not self:is_punc(')') then
     while true do
       self:parse_assignment()
       argc = argc + 1
       if not self:accept_punc(',') then
+        break
+      end
+      if self:is_punc(')') then
         break
       end
     end
@@ -285,7 +690,11 @@ function Compiler:parse_lvalue_ref()
       end
       stack_has_this = false
       local argc = self:parse_args()
-      emit(f, Op.CALL, argc)
+      if argc < 0 then
+        emit(f, Op.CALL_SPREAD)
+      else
+        emit(f, Op.CALL, argc)
+      end
     elseif self:is_punc('.') then
       self:advance()
       local name = self:prop_name()
@@ -344,12 +753,173 @@ function Compiler:emit_assign(ref, op, rhs_fn)
   end
 end
 
+function Compiler:parse_params(child)
+  local f = self.f
+  if self:is_punc(')') then
+    child.length = 0
+    return
+  end
+  local function synthetic_param()
+    child.temp = child.temp + 1
+    local synth = '$arg' .. tostring(child.temp)
+    child.params[#child.params + 1] = synth
+    if child.length == nil then
+      child.length = #child.params
+    end
+    return synth
+  end
+  while true do
+    if self:accept_punc('...') then
+      local synth
+      if self:is_punc('[') or self:is_punc('{') then
+        synth = synthetic_param()
+        add_var(child, synth)
+        child.rest_name = synth
+        child.rest_index = #child.params
+        emit(f, Op.GET_VAR, self:var_ref(synth))
+        self:parse_pattern_bind('var')
+      else
+        synth = self:expect_ident()
+        child.rest_name = synth
+        child.rest_index = #child.params + 1
+        add_var(child, synth)
+      end
+      if child.length == nil then
+        child.length = #child.params
+      end
+      break
+    end
+    if self:is_punc('[') or self:is_punc('{') then
+      local synth = synthetic_param()
+      local p0, l0, t0, v0, fl0, ro0 = save_lex(self.lx)
+      self:skip_pattern()
+      if self:accept_punc('=') then
+        if child.length == #child.params then
+          child.length = child.length - 1
+        end
+        emit(f, Op.GET_VAR, self:var_ref(synth), Op.DUP, Op.PUSH_UNDEF, Op.SEQ)
+        local j = emit_jump(f, Op.JFALSE)
+        emit(f, Op.POP)
+        self:parse_assignment()
+        patch(f, j, here(f))
+      else
+        emit(f, Op.GET_VAR, self:var_ref(synth))
+      end
+      local p1, l1, t1, v1, fl1, ro1 = save_lex(self.lx)
+      restore_lex(self.lx, p0, l0, t0, v0, fl0, ro0)
+      self:parse_pattern_bind('var')
+      restore_lex(self.lx, p1, l1, t1, v1, fl1, ro1)
+    else
+      local name = self:expect_ident()
+      child.params[#child.params + 1] = name
+      if child.length == nil then
+        child.length = #child.params
+      end
+      if self:accept_punc('=') then
+        if child.length == #child.params then
+          child.length = child.length - 1
+        end
+        emit(f, Op.GET_VAR, self:var_ref(name), Op.PUSH_UNDEF, Op.SEQ)
+        local j = emit_jump(f, Op.JFALSE)
+        self:parse_assignment()
+        emit(f, Op.SET_VAR, self:var_ref(name), Op.POP)
+        patch(f, j, here(f))
+      end
+    end
+    if not self:accept_punc(',') then
+      break
+    end
+    if self:is_punc(')') then
+      break
+    end
+  end
+  if child.length == nil then
+    child.length = #child.params
+  end
+end
+
+function Compiler:parse_body_statements()
+  self:expect_punc('{')
+  while not self:is_punc('}') and self.lx.type ~= 'eof' do
+    self:parse_statement()
+  end
+  self:expect_punc('}')
+end
+
+function Compiler:parse_method_chunk(name, class_ctx)
+  local parent = self.f
+  local child = new_func(parent, name or '', {}, false)
+  child.class_ctx = class_ctx
+  self.f = child
+  self:expect_punc('(')
+  if not self:is_punc(')') then
+    self:parse_params(child)
+  end
+  self:expect_punc(')')
+  self:parse_body_statements()
+  self.f = parent
+  return self:finish_function(child)
+end
+
+function Compiler:parse_arrow()
+  local parent = self.f
+  local child = new_func(parent, '', {}, false)
+  child.is_arrow = true
+  child.class_ctx = parent.class_ctx
+  self.f = child
+  if self.lx.type == 'ident' then
+    local name = self:expect_ident()
+    child.params[1] = name
+    child.length = 1
+  else
+    self:expect_punc('(')
+    self:parse_params(child)
+    self:expect_punc(')')
+  end
+  self:expect_punc('=>')
+  if self:is_punc('{') then
+    self:parse_body_statements()
+  else
+    self:parse_assignment()
+    emit(child, Op.RETURN)
+  end
+  self.f = parent
+  local chunk = self:finish_function(child)
+  local idx = add_const(parent, chunk)
+  emit(parent, Op.MAKE_FUNCTION, idx)
+end
+
+function Compiler:parse_pattern_assignment()
+  local f = self.f
+  local p0, l0, t0, v0, fl0, ro0 = save_lex(self.lx)
+  self:skip_pattern()
+  if not (self.lx.type == 'punc' and self.lx.value == '=') then
+    self:fail('invalid pattern assignment')
+  end
+  self:advance()
+  self:parse_assignment()
+  local p1, l1, t1, v1, fl1, ro1 = save_lex(self.lx)
+  restore_lex(self.lx, p0, l0, t0, v0, fl0, ro0)
+  self:parse_pattern_bind('assign')
+  self:expect_punc('=')
+  restore_lex(self.lx, p1, l1, t1, v1, fl1, ro1)
+  local _ = f
+end
+
 function Compiler:parse_assignment()
+  if self:looks_like_arrow() then
+    self:parse_arrow()
+    return
+  end
   local c0, j0, p0, l0, t0, v0, fl0, ro0 = self:snapshot()
   self:parse_conditional()
   if self.lx.type == 'punc' and ASSIGN_OPS[self.lx.value] then
     local op = self.lx.value
     self:restore(c0, j0, p0, l0, t0, v0, fl0, ro0)
+    if (self:is_punc('[') or self:is_punc('{')) and op == '=' then
+      self:parse_pattern_assignment()
+      return
+    end
     local ref = self:parse_lvalue_ref()
     if self.lx.type ~= 'punc' or not ASSIGN_OPS[self.lx.value] then
       self:fail('invalid assignment target')
@@ -362,7 +932,7 @@ function Compiler:parse_assignment()
 end
 
 function Compiler:parse_conditional()
-  self:parse_binary(1)
+  self:parse_binary(0)
   if self:accept_punc('?') then
     local f = self.f
     local jfalse = emit_jump(f, Op.JFALSE)
@@ -402,6 +972,14 @@ function Compiler:parse_binary(min_prec)
       emit(f, Op.POP)
       self:parse_binary(prec + 1)
       patch(f, j, here(f))
+    elseif kind == 'nullish' then
+      emit(f, Op.DUP)
+      local jnull = emit_jump(f, Op.JNULLISH)
+      local jend = emit_jump(f, Op.JUMP)
+      patch(f, jnull, here(f))
+      emit(f, Op.POP)
+      self:parse_binary(prec + 1)
+      patch(f, jend, here(f))
     else
       local next_prec = op == '**' and prec or prec + 1
       self:parse_binary(next_prec)
@@ -480,37 +1058,84 @@ end
 function Compiler:parse_postfix()
   local f = self.f
   local c0, j0, p0, l0, t0, v0, fl0, ro0 = self:snapshot()
+  local opt_ends = {}
   if self:is_kw('new') then
     self:parse_new_expr()
   else
     self:parse_primary_core()
   end
+  local function property_tail()
+    if self:is_punc('(') then
+      emit(f, Op.SWAP)
+      local argc = self:parse_args()
+      if argc < 0 then
+        emit(f, Op.CALL_SPREAD)
+      else
+        emit(f, Op.CALL, argc)
+      end
+    else
+      emit(f, Op.SWAP, Op.POP)
+    end
+  end
+  local function normal_property()
+    emit(f, Op.DUP)
+    if self:accept_punc('.') then
+      local name = self:prop_name()
+      emit(f, Op.PUSH_STR, str_const(f, name), Op.GET_PROP)
+    else
+      self:expect_punc('[')
+      self:parse_expression()
+      self:expect_punc(']')
+      emit(f, Op.GET_PROP)
+    end
+    property_tail()
+  end
   while true do
     if self:is_punc('.') or self:is_punc('[') then
+      normal_property()
+    elseif self:is_punc('?.') then
+      self:advance()
       emit(f, Op.DUP)
-      if self:accept_punc('.') then
-        local name = self:prop_name()
-        emit(f, Op.PUSH_STR, str_const(f, name), Op.GET_PROP)
-      else
+      local jnull = emit_jump(f, Op.JNULLISH)
+      local jok = emit_jump(f, Op.JUMP)
+      patch(f, jnull, here(f))
+      emit(f, Op.POP, Op.PUSH_UNDEF)
+      opt_ends[#opt_ends + 1] = emit_jump(f, Op.JUMP)
+      patch(f, jok, here(f))
+      if self:is_punc('(') then
+        emit(f, Op.PUSH_UNDEF)
+        local argc = self:parse_args()
+        if argc < 0 then
+          emit(f, Op.CALL_SPREAD)
+        else
+          emit(f, Op.CALL, argc)
+        end
+      elseif self:is_punc('[') then
+        emit(f, Op.DUP)
         self:expect_punc('[')
         self:parse_expression()
         self:expect_punc(']')
         emit(f, Op.GET_PROP)
-      end
-      if self:is_punc('(') then
-        emit(f, Op.SWAP)
-        local argc = self:parse_args()
-        emit(f, Op.CALL, argc)
+        property_tail()
       else
-        emit(f, Op.SWAP, Op.POP)
+        local name = self:prop_name()
+        emit(f, Op.DUP, Op.PUSH_STR, str_const(f, name), Op.GET_PROP)
+        property_tail()
       end
     elseif self:is_punc('(') then
       emit(f, Op.PUSH_UNDEF)
       local argc = self:parse_args()
-      emit(f, Op.CALL, argc)
+      if argc < 0 then
+        emit(f, Op.CALL_SPREAD)
+      else
+        emit(f, Op.CALL, argc)
+      end
     else
       break
     end
+  end
+  for _, pos in ipairs(opt_ends) do
+    patch(f, pos, here(f))
   end
   if self:is_punc('++') or self:is_punc('--') then
     self:restore(c0, j0, p0, l0, t0, v0, fl0, ro0)
@@ -567,25 +1192,16 @@ function Compiler:parse_new_expr()
       emit(f, Op.GET_PROP)
     end
   end
-  local argc = 0
   if self:is_punc('(') then
-    argc = self:parse_args()
+    local argc = self:parse_args()
+    if argc < 0 then
+      emit(f, Op.NEW_SPREAD)
+    else
+      emit(f, Op.NEW, argc)
+    end
+  else
+    emit(f, Op.NEW, 0)
   end
-  emit(f, Op.NEW, argc)
-end
-
-function Compiler:parse_function_body(name, params)
-  local parent = self.f
-  local child = new_func(parent, name, params, false)
-  self.f = child
-  self:expect_punc('{')
-  while not self:is_punc('}') and self.lx.type ~= 'eof' do
-    self:parse_statement()
-  end
-  self:expect_punc('}')
-  local chunk = self:finish_function(child)
-  self.f = parent
-  return chunk
 end
 
 function Compiler:parse_function_expr()
@@ -596,21 +1212,71 @@ function Compiler:parse_function_expr()
     name = self.lx.value
     self:advance()
   end
-  local params = {}
+  local child = new_func(f, name, {}, false)
+  self.f = child
   self:expect_punc('(')
   if not self:is_punc(')') then
-    while true do
-      local pname = self:expect_ident()
-      params[#params + 1] = pname
-      if not self:accept_punc(',') then
-        break
-      end
-    end
+    self:parse_params(child)
   end
   self:expect_punc(')')
-  local chunk = self:parse_function_body(name, params)
+  self:parse_body_statements()
+  self.f = f
+  local chunk = self:finish_function(child)
   local idx = add_const(f, chunk)
   emit(f, Op.MAKE_FUNCTION, idx)
+end
+
+function Compiler:parse_super()
+  local ctx = self.f.class_ctx
+  if not ctx or not ctx.super_name then
+    self:fail('super is only valid in a derived class')
+  end
+  self:advance()
+  local f = self.f
+  local super_name = ctx.super_name
+  if self:is_punc('(') then
+    emit(f, Op.GET_VAR, self:var_ref(super_name), Op.GET_THIS)
+    local argc = self:parse_args()
+    emit(f, Op.CALL_SUPER, argc)
+    emit(f, Op.POP, Op.GET_THIS)
+  elseif self:accept_punc('.') then
+    local name = self:prop_name()
+    if ctx.is_static then
+      emit(f, Op.GET_VAR, self:var_ref(super_name))
+    else
+      emit(f, Op.GET_VAR, self:var_ref(super_name), Op.PUSH_STR, str_const(f, 'prototype'), Op.GET_PROP)
+    end
+    emit(f, Op.PUSH_STR, str_const(f, name), Op.GET_THIS, Op.GET_PROP_RECEIVER)
+    if self:is_punc('(') then
+      emit(f, Op.GET_THIS)
+      local argc = self:parse_args()
+      if argc < 0 then
+        emit(f, Op.CALL_SPREAD)
+      else
+        emit(f, Op.CALL, argc)
+      end
+    end
+  elseif self:accept_punc('[') then
+    if ctx.is_static then
+      emit(f, Op.GET_VAR, self:var_ref(super_name))
+    else
+      emit(f, Op.GET_VAR, self:var_ref(super_name), Op.PUSH_STR, str_const(f, 'prototype'), Op.GET_PROP)
+    end
+    self:parse_expression()
+    self:expect_punc(']')
+    emit(f, Op.GET_THIS, Op.GET_PROP_RECEIVER)
+    if self:is_punc('(') then
+      emit(f, Op.GET_THIS)
+      local argc = self:parse_args()
+      if argc < 0 then
+        emit(f, Op.CALL_SPREAD)
+      else
+        emit(f, Op.CALL, argc)
+      end
+    end
+  else
+    self:fail('bad super expression')
+  end
 end
 
 function Compiler:parse_primary_core()
@@ -621,6 +1287,8 @@ function Compiler:parse_primary_core()
   elseif lx.type == 'str' then
     emit(f, Op.PUSH_STR, str_const(f, lx.value))
     self:advance()
+  elseif lx.type == 'tmpl' then
+    self:parse_template_literal()
   elseif lx.type == 'regex' then
     local idx = add_const(f, { __regex = true, pattern = lx.value, flags = lx.flags or '' })
     emit(f, Op.PUSH_REGEX, idx)
@@ -643,6 +1311,10 @@ function Compiler:parse_primary_core()
     emit(f, Op.PUSH_NULL)
   elseif self:is_kw('function') then
     self:parse_function_expr()
+  elseif self:is_kw('class') then
+    self:parse_class(false)
+  elseif self:is_kw('super') then
+    self:parse_super()
   elseif self:is_punc('(') then
     self:advance()
     self:parse_expression()
@@ -660,17 +1332,29 @@ function Compiler:parse_array_literal()
   local f = self.f
   self:expect_punc('[')
   emit(f, Op.NEW_ARRAY)
-  local index = 0
   if not self:is_punc(']') then
     while true do
-      if self:is_punc(',') then
-        emit(f, Op.DUP, Op.PUSH_STR, str_const(f, 'length'), Op.PUSH_NUM, index + 1, Op.SET_PROP, Op.POP)
+      if self:accept_punc('...') then
+        self:parse_assignment()
+        emit(f, Op.ARRAY_SPREAD)
+      elseif self:is_punc(',') then
+        emit(
+          f,
+          Op.DUP,
+          Op.PUSH_STR,
+          str_const(f, 'length'),
+          Op.GET_PROP_KEEP,
+          Op.PUSH_NUM,
+          1,
+          Op.ADD,
+          Op.SET_PROP,
+          Op.POP
+        )
       else
-        emit(f, Op.DUP, Op.PUSH_NUM, index)
+        emit(f, Op.DUP, Op.DUP, Op.PUSH_STR, str_const(f, 'length'), Op.GET_PROP)
         self:parse_assignment()
         emit(f, Op.SET_PROP, Op.POP)
       end
-      index = index + 1
       if not self:accept_punc(',') then
         break
       end
@@ -688,20 +1372,69 @@ function Compiler:parse_object_literal()
   emit(f, Op.NEW_OBJECT)
   if not self:is_punc('}') then
     while true do
-      local key
-      if self.lx.type == 'ident' or self.lx.type == 'kw' or self.lx.type == 'str' then
-        key = self.lx.value
-        self:advance()
-      elseif self.lx.type == 'num' then
-        key = tostring(self.lx.value)
-        self:advance()
+      if self:accept_punc('...') then
+        self:parse_assignment()
+        emit(f, Op.OBJECT_SPREAD)
       else
-        self:fail('bad object literal key')
+        local key, key_type, computed = nil, nil, false
+        if self:accept_punc('[') then
+          computed = true
+          self:parse_expression()
+          self:expect_punc(']')
+        else
+          if self.lx.type == 'ident' or self.lx.type == 'kw' or self.lx.type == 'str' then
+            key = self.lx.value
+            key_type = self.lx.type
+            self:advance()
+          elseif self.lx.type == 'num' then
+            key = tostring(self.lx.value)
+            key_type = 'num'
+            self:advance()
+          else
+            self:fail('bad object literal key')
+          end
+        end
+        local accessor = nil
+        if not computed and key_type == 'ident' and (key == 'get' or key == 'set') then
+          local nxt = self.lx.type
+          if nxt == 'ident' or nxt == 'kw' or nxt == 'str' or nxt == 'num' then
+            accessor = key
+            key = self:prop_name()
+            key_type = 'accessor'
+          end
+        end
+        if accessor then
+          local chunk = self:parse_method_chunk(accessor .. ' ' .. key, nil)
+          local idx = add_const(f, chunk)
+          emit(f, Op.PUSH_STR, str_const(f, key), Op.MAKE_FUNCTION, idx)
+          if accessor == 'get' then
+            emit(f, Op.INIT_GETTER)
+          else
+            emit(f, Op.INIT_SETTER)
+          end
+        elseif self:is_punc('(') then
+          local chunk = self:parse_method_chunk(key or '', nil)
+          local idx = add_const(f, chunk)
+          if computed then
+            emit(f, Op.MAKE_FUNCTION, idx, Op.INIT_PROP)
+          else
+            emit(f, Op.PUSH_STR, str_const(f, key), Op.MAKE_FUNCTION, idx, Op.INIT_PROP)
+          end
+        else
+          if self:accept_punc(':') then
+            if not computed then
+              emit(f, Op.PUSH_STR, str_const(f, key))
+            end
+            self:parse_assignment()
+            emit(f, Op.INIT_PROP)
+          else
+            if computed or key_type ~= 'ident' then
+              self:fail('bad object shorthand')
+            end
+            emit(f, Op.PUSH_STR, str_const(f, key), Op.GET_VAR, self:var_ref(key), Op.INIT_PROP)
+          end
+        end
       end
-      self:expect_punc(':')
-      emit(f, Op.PUSH_STR, str_const(f, key))
-      self:parse_assignment()
-      emit(f, Op.INIT_PROP)
       if not self:accept_punc(',') then
         break
       end
@@ -719,18 +1452,48 @@ function Compiler:parse_var_decl(no_semi)
   self:advance()
   local names = {}
   while true do
-    local name = self:expect_ident()
-    add_var(f, name)
-    names[#names + 1] = name
-    if self:accept_punc('=') then
+    if self:is_punc('[') or self:is_punc('{') then
+      local p0, l0, t0, v0, fl0, ro0 = save_lex(self.lx)
+      self:skip_pattern()
+      if not (self.lx.type == 'punc' and self.lx.value == '=') then
+        self:fail('destructuring declaration requires initializer')
+      end
+      self:advance()
       self:parse_assignment()
-      emit(f, Op.SET_VAR, self:var_ref(name), Op.POP)
+      local p1, l1, t1, v1, fl1, ro1 = save_lex(self.lx)
+      restore_lex(self.lx, p0, l0, t0, v0, fl0, ro0)
+      self:parse_pattern_bind(kind)
+      if not (self.lx.type == 'punc' and self.lx.value == '=') then
+        self:fail('bad destructuring declaration')
+      end
+      self:advance()
+      restore_lex(self.lx, p1, l1, t1, v1, fl1, ro1)
+    else
+      local name = self:expect_ident()
+      names[#names + 1] = name
+      if kind == 'var' then
+        add_var(f, name)
+      end
+      if self:accept_punc('=') then
+        self:parse_assignment()
+        if kind == 'var' then
+          emit(f, Op.SET_VAR, self:var_ref(name), Op.POP)
+        elseif kind == 'const' then
+          emit(f, Op.DECL_CONST, self:var_ref(name), Op.POP)
+        else
+          emit(f, Op.DECL_VAR, self:var_ref(name), Op.POP)
+        end
+      elseif kind ~= 'var' then
+        if kind == 'const' then
+          self:fail('const declaration requires initializer')
+        end
+        emit(f, Op.PUSH_UNDEF, Op.DECL_VAR, self:var_ref(name), Op.POP)
+      end
     end
     if not self:accept_punc(',') then
       break
     end
   end
-  local _ = kind
   if not no_semi then
     self:accept_punc(';')
   end
@@ -739,10 +1502,12 @@ end
 
 function Compiler:parse_block()
   self:expect_punc('{')
+  self:push_scope()
   while not self:is_punc('}') and self.lx.type ~= 'eof' do
     self:parse_statement()
   end
   self:expect_punc('}')
+  self:pop_scope()
 end
 
 function Compiler:parse_statement()
@@ -757,20 +1522,20 @@ function Compiler:parse_statement()
     self:advance()
     local name = self:expect_ident()
     add_var(f, name)
-    local params = {}
+    local child = new_func(f, name, {}, false)
+    self.f = child
     self:expect_punc('(')
     if not self:is_punc(')') then
-      while true do
-        params[#params + 1] = self:expect_ident()
-        if not self:accept_punc(',') then
-          break
-        end
-      end
+      self:parse_params(child)
     end
     self:expect_punc(')')
-    local chunk = self:parse_function_body(name, params)
+    self:parse_body_statements()
+    self.f = f
+    local chunk = self:finish_function(child)
     local idx = add_const(f, chunk)
     f.hoisted[#f.hoisted + 1] = { name = name, const_idx = idx }
+  elseif self:is_kw('class') then
+    self:parse_class(true)
   elseif self:is_kw('if') then
     self:advance()
     self:expect_punc('(')
@@ -793,7 +1558,15 @@ function Compiler:parse_statement()
     self:parse_expression()
     self:expect_punc(')')
     local j = emit_jump(f, Op.JFALSE)
-    f.loops[#f.loops + 1] = { breaks = {}, continues = {}, continue_to = top, is_loop = true }
+    local depth = f.scope_depth
+    f.loops[#f.loops + 1] = {
+      breaks = {},
+      continues = {},
+      continue_to = top,
+      is_loop = true,
+      break_depth = depth,
+      continue_depth = depth,
+    }
     self:parse_statement()
     emit(f, Op.JUMP, top)
     local loop = table.remove(f.loops)
@@ -807,7 +1580,14 @@ function Compiler:parse_statement()
   elseif self:is_kw('do') then
     self:advance()
     local top = here(f)
-    f.loops[#f.loops + 1] = { breaks = {}, continues = {}, is_loop = true }
+    local depth = f.scope_depth
+    f.loops[#f.loops + 1] = {
+      breaks = {},
+      continues = {},
+      is_loop = true,
+      break_depth = depth,
+      continue_depth = depth,
+    }
     self:parse_statement()
     local loop = table.remove(f.loops)
     self:expect_kw('while')
@@ -854,6 +1634,9 @@ function Compiler:parse_statement()
     if not target then
       self:fail('nothing to ' .. (is_break and 'break' or 'continue') .. ' to')
     end
+    local target_depth = is_break and (target.break_depth or f.scope_depth)
+      or (target.continue_depth or f.scope_depth)
+    self:pop_scopes(target_depth)
     if is_break then
       target.breaks[#target.breaks + 1] = emit_jump(f, Op.JUMP)
     else
@@ -891,75 +1674,125 @@ function Compiler:parse_statement()
   end
 end
 
+function Compiler:compile_iter_loop(loop, base_depth, pattern_start, pattern_mode, iter_of)
+  local f = self.f
+  if iter_of then
+    emit(f, Op.ENUM_VALUES)
+  else
+    emit(f, Op.ENUM_KEYS)
+  end
+  local keys = self:temp_var()
+  local idx = self:temp_var()
+  emit(f, Op.SET_VAR, keys, Op.POP, Op.PUSH_NUM, 0, Op.SET_VAR, idx, Op.POP)
+  local top = here(f)
+  emit(f, Op.GET_VAR, idx, Op.GET_VAR, keys, Op.PUSH_STR, str_const(f, 'length'), Op.GET_PROP)
+  emit(f, Op.LT)
+  local jend = emit_jump(f, Op.JFALSE)
+  local lexical = pattern_mode == 'let' or pattern_mode == 'const'
+  if lexical then
+    self:push_scope()
+  end
+  emit(f, Op.GET_VAR, keys, Op.GET_VAR, idx, Op.GET_PROP)
+  local s_after = { save_lex(self.lx) }
+  restore_lex(
+    self.lx,
+    pattern_start[1],
+    pattern_start[2],
+    pattern_start[3],
+    pattern_start[4],
+    pattern_start[5],
+    pattern_start[6]
+  )
+  self:parse_pattern_bind(pattern_mode)
+  if not (self:is_kw(iter_of and 'of' or 'in')) then
+    self:fail('bad for loop header')
+  end
+  self:advance()
+  restore_lex(self.lx, s_after[1], s_after[2], s_after[3], s_after[4], s_after[5], s_after[6])
+  loop.break_depth = base_depth
+  loop.continue_depth = base_depth
+  self:expect_punc(')')
+  f.loops[#f.loops + 1] = loop
+  self:parse_statement()
+  if lexical then
+    self:pop_scope()
+  end
+  local step_pc = here(f)
+  emit(f, Op.GET_VAR, idx, Op.PUSH_NUM, 1, Op.ADD, Op.SET_VAR, idx, Op.POP)
+  emit(f, Op.JUMP, top)
+  table.remove(f.loops)
+  local end_pc = here(f)
+  patch(f, jend, end_pc)
+  for _, pos in ipairs(loop.breaks) do
+    patch(f, pos, end_pc)
+  end
+  for _, pos in ipairs(loop.continues) do
+    patch(f, pos, step_pc)
+  end
+end
+
 function Compiler:parse_for()
   local f = self.f
   self:expect_kw('for')
   self:expect_punc('(')
   local loop = { breaks = {}, continues = {}, is_loop = true }
-  local iter_name, iter_of = nil, false
+  local base_depth = f.scope_depth
+  local kind = nil
+  local lexical_names = nil
   if self:is_kw('var') or self:is_kw('let') or self:is_kw('const') then
-    local c0, j0, p0, l0, t0, v0, fl0, ro0 = self:snapshot()
+    kind = self.lx.value
+    local p0 = { save_lex(self.lx) }
     self:advance()
-    local first = self:expect_ident()
-    if self:is_kw('in') or self:is_kw('of') then
-      iter_of = self.lx.value == 'of'
-      self:advance()
-      add_var(f, first)
-      iter_name = first
-    else
-      self:restore(c0, j0, p0, l0, t0, v0, fl0, ro0)
-      self:parse_var_decl(true)
-      self:expect_punc(';')
-    end
-  elseif not self:is_punc(';') then
-    local c0, j0, p0, l0, t0, v0, fl0, ro0 = self:snapshot()
-    local ok, ref = pcall(function()
-      return self:parse_lvalue_ref()
+    local pstart = { save_lex(self.lx) }
+    local ok = pcall(function()
+      self:skip_pattern()
     end)
-    if ok and ref and ref.kind == 'var' and (self:is_kw('in') or self:is_kw('of')) then
-      iter_of = self.lx.value == 'of'
+    if ok and (self:is_kw('in') or self:is_kw('of')) then
+      local iter_of = self.lx.value == 'of'
       self:advance()
-      iter_name = ref.name
-      add_var(f, iter_name)
-    else
-      self:restore(c0, j0, p0, l0, t0, v0, fl0, ro0)
       self:parse_expression()
-      self:expect_punc(';')
+      self:compile_iter_loop(loop, base_depth, pstart, kind, iter_of)
+      return
     end
+    restore_lex(self.lx, p0[1], p0[2], p0[3], p0[4], p0[5], p0[6])
+    if kind == 'let' or kind == 'const' then
+      loop.break_depth = base_depth
+      self:push_scope()
+      loop.continue_depth = f.scope_depth
+      loop.lexical = true
+      lexical_names = self:parse_var_decl(true)
+    else
+      loop.break_depth = base_depth
+      loop.continue_depth = base_depth
+      self:parse_var_decl(true)
+    end
+    self:expect_punc(';')
+  elseif not self:is_punc(';') then
+    local p0 = { save_lex(self.lx) }
+    local ok = pcall(function()
+      if self:is_punc('[') or self:is_punc('{') then
+        self:skip_pattern()
+      else
+        self:expect_ident()
+      end
+    end)
+    if ok and (self:is_kw('in') or self:is_kw('of')) then
+      local pstart = { save_lex(self.lx) }
+      local iter_of = self.lx.value == 'of'
+      self:advance()
+      self:parse_expression()
+      local _ = pstart
+      self:fail('for-in/of without declaration is not supported')
+    end
+    restore_lex(self.lx, p0[1], p0[2], p0[3], p0[4], p0[5], p0[6])
+    loop.break_depth = base_depth
+    loop.continue_depth = base_depth
+    self:parse_expression()
+    self:expect_punc(';')
   else
     self:expect_punc(';')
-  end
-  if iter_name then
-    self:parse_expression()
-    if iter_of then
-      emit(f, Op.ENUM_VALUES)
-    else
-      emit(f, Op.ENUM_KEYS)
-    end
-    local keys = self:temp_var()
-    local idx = self:temp_var()
-    emit(f, Op.SET_VAR, keys, Op.POP, Op.PUSH_NUM, 0, Op.SET_VAR, idx, Op.POP)
-    local top = here(f)
-    emit(f, Op.GET_VAR, idx, Op.GET_VAR, keys, Op.PUSH_STR, str_const(f, 'length'), Op.GET_PROP)
-    emit(f, Op.LT)
-    local jend = emit_jump(f, Op.JFALSE)
-    emit(f, Op.GET_VAR, keys, Op.GET_VAR, idx, Op.GET_PROP)
-    emit(f, Op.SET_VAR, self:var_ref(iter_name), Op.POP)
-    loop.continue_to = top
-    self:expect_punc(')')
-    f.loops[#f.loops + 1] = loop
-    self:parse_statement()
-    emit(f, Op.GET_VAR, idx, Op.PUSH_NUM, 1, Op.ADD, Op.SET_VAR, idx, Op.POP)
-    emit(f, Op.JUMP, top)
-    table.remove(f.loops)
-    patch(f, jend, here(f))
-    for _, pos in ipairs(loop.breaks) do
-      patch(f, pos, here(f))
-    end
-    for _, pos in ipairs(loop.continues) do
-      patch(f, pos, top)
-    end
-    return
+    loop.break_depth = base_depth
+    loop.continue_depth = base_depth
   end
   local cond_pc = here(f)
   local jfalse = nil
@@ -970,6 +1803,13 @@ function Compiler:parse_for()
   self:expect_punc(';')
   local jbody = emit_jump(f, Op.JUMP)
   local step_pc = here(f)
+  local per_iter = loop.lexical and lexical_names and #lexical_names > 0
+  if per_iter then
+    for _, name in ipairs(lexical_names) do
+      emit(f, Op.GET_VAR, self:var_ref(name), Op.SET_PARENT_VAR, self:var_ref(name))
+    end
+    emit(f, Op.POP_SCOPE)
+  end
   if not self:is_punc(')') then
     self:parse_expression()
     emit(f, Op.POP)
@@ -978,12 +1818,28 @@ function Compiler:parse_for()
   emit(f, Op.JUMP, cond_pc)
   patch(f, jbody, here(f))
   loop.continue_to = step_pc
+  if per_iter then
+    self:push_scope()
+    for _, name in ipairs(lexical_names) do
+      emit(f, Op.GET_VAR, self:var_ref(name), Op.DECL_VAR, self:var_ref(name), Op.POP)
+    end
+    loop.continue_depth = f.scope_depth
+    loop.break_depth = base_depth
+  end
   f.loops[#f.loops + 1] = loop
   self:parse_statement()
   emit(f, Op.JUMP, step_pc)
+  table.remove(f.loops)
+  if per_iter then
+    f.scope_depth = f.scope_depth - 1
+  end
+  local end_cleanup = here(f)
+  if loop.lexical then
+    self:pop_scope()
+  end
   local end_pc = here(f)
   if jfalse then
-    patch(f, jfalse, end_pc)
+    patch(f, jfalse, end_cleanup)
   end
   for _, pos in ipairs(loop.breaks) do
     patch(f, pos, end_pc)
@@ -991,7 +1847,6 @@ function Compiler:parse_for()
   for _, pos in ipairs(loop.continues) do
     patch(f, pos, step_pc)
   end
-  table.remove(f.loops)
 end
 
 function Compiler:parse_try()
@@ -1009,14 +1864,14 @@ function Compiler:parse_try()
       name = self:expect_ident()
       self:expect_punc(')')
     end
-    emit(f, Op.PUSH_SCOPE)
+    self:push_scope()
     if name then
       emit(f, Op.CATCH_STORE, str_const(f, name))
     else
       emit(f, Op.POP)
     end
     self:parse_block()
-    emit(f, Op.POP_SCOPE)
+    self:pop_scope()
   end
   if self:is_kw('finally') then
     self:advance()
@@ -1034,7 +1889,8 @@ function Compiler:parse_switch()
   local disc = self:temp_var()
   emit(f, Op.SET_VAR, disc, Op.POP)
   self:expect_punc('{')
-  local loop = { breaks = {}, continues = {}, is_loop = false }
+  local loop = { breaks = {}, continues = {}, is_loop = false, break_depth = f.scope_depth }
+  self:push_scope()
   f.loops[#f.loops + 1] = loop
   local default_pos, last_fail, fallthrough = nil, nil, nil
   while not self:is_punc('}') and self.lx.type ~= 'eof' do
@@ -1078,17 +1934,178 @@ function Compiler:parse_switch()
     end
   end
   self:expect_punc('}')
+  local end_cleanup = here(f)
+  self:pop_scope()
   local end_pc = here(f)
   if last_fail then
-    patch(f, last_fail, default_pos or end_pc)
+    patch(f, last_fail, default_pos or end_cleanup)
   end
   if fallthrough then
-    patch(f, fallthrough, end_pc)
+    patch(f, fallthrough, end_cleanup)
   end
   for _, pos in ipairs(loop.breaks) do
     patch(f, pos, end_pc)
   end
   table.remove(f.loops)
+end
+
+function Compiler:parse_class(is_decl)
+  local f = self.f
+  self:expect_kw('class')
+  local name = ''
+  if self.lx.type == 'ident' then
+    name = self.lx.value
+    self:advance()
+  end
+  if is_decl and name == '' then
+    self:fail('class declaration requires a name')
+  end
+  local ctx = {}
+  if self:accept_kw('extends') then
+    local super_name = self:new_temp_name()
+    self:parse_assignment()
+    emit(f, Op.SET_VAR, self:var_ref(super_name), Op.POP)
+    ctx.super_name = super_name
+  end
+  local expr_named = not is_decl and name ~= ''
+  if expr_named then
+    self:push_scope()
+  end
+  self:expect_punc('{')
+  local descs = {}
+  local ctor_chunk = nil
+  while not self:is_punc('}') and self.lx.type ~= 'eof' do
+    local is_static = false
+    if self.lx.type == 'ident' and self.lx.value == 'static' then
+      local p0, l0, t0, v0, fl0, ro0 = save_lex(self.lx)
+      self:advance()
+      if self:is_punc('(') then
+        restore_lex(self.lx, p0, l0, t0, v0, fl0, ro0)
+      else
+        is_static = true
+      end
+    end
+    local kind = 'method'
+    if self.lx.type == 'ident' and (self.lx.value == 'get' or self.lx.value == 'set') then
+      local p0, l0, t0, v0, fl0, ro0 = save_lex(self.lx)
+      local word = self.lx.value
+      self:advance()
+      if
+        self.lx.type == 'ident'
+        or self.lx.type == 'kw'
+        or self.lx.type == 'str'
+        or self.lx.type == 'num'
+      then
+        kind = word
+      else
+        restore_lex(self.lx, p0, l0, t0, v0, fl0, ro0)
+      end
+    end
+    local mname = self:prop_name()
+    local mctx = { super_name = ctx.super_name, is_static = is_static }
+    local chunk = self:parse_method_chunk(mname, mctx)
+    if not is_static and kind == 'method' and mname == 'constructor' then
+      ctor_chunk = chunk
+      chunk.is_class = true
+    else
+      descs[#descs + 1] = { kind = kind, static = is_static, name = mname, chunk = chunk }
+    end
+    self:accept_punc(';')
+  end
+  self:expect_punc('}')
+  if not ctor_chunk then
+    if ctx.super_name then
+      ctor_chunk = {
+        code = {
+          Op.GET_VAR,
+          1,
+          Op.GET_THIS,
+          Op.GET_VAR,
+          2,
+          Op.CALL_SUPER,
+          -1,
+          Op.POP,
+          Op.GET_THIS,
+          Op.RETURN,
+        },
+        consts = { ctx.super_name, 'arguments' },
+        vars = {},
+        params = {},
+        name = name,
+        is_class = true,
+      }
+    else
+      ctor_chunk = {
+        code = { Op.PUSH_UNDEF, Op.RETURN },
+        consts = {},
+        vars = {},
+        params = {},
+        name = name,
+        is_class = true,
+      }
+    end
+  else
+    ctor_chunk.is_class = true
+    if name ~= '' then
+      ctor_chunk.name = name
+    end
+  end
+  local ctor_idx = add_const(f, ctor_chunk)
+  emit(f, Op.MAKE_FUNCTION, ctor_idx)
+  if is_decl or expr_named then
+    emit(f, Op.DUP, Op.DECL_VAR, self:var_ref(name), Op.POP)
+  end
+  local cls_name = self:new_temp_name()
+  emit(f, Op.SET_VAR, self:var_ref(cls_name), Op.POP)
+  if ctx.super_name then
+    emit(
+      f,
+      Op.GET_VAR,
+      self:var_ref(cls_name),
+      Op.GET_VAR,
+      self:var_ref(ctx.super_name),
+      Op.SET_PROTO,
+      Op.POP
+    )
+    emit(
+      f,
+      Op.GET_VAR,
+      self:var_ref(cls_name),
+      Op.PUSH_STR,
+      str_const(f, 'prototype'),
+      Op.GET_PROP,
+      Op.GET_VAR,
+      self:var_ref(ctx.super_name),
+      Op.PUSH_STR,
+      str_const(f, 'prototype'),
+      Op.GET_PROP,
+      Op.SET_PROTO,
+      Op.POP
+    )
+  end
+  for _, d in ipairs(descs) do
+    local idx = add_const(f, d.chunk)
+    emit(f, Op.GET_VAR, self:var_ref(cls_name))
+    if not d.static then
+      emit(f, Op.PUSH_STR, str_const(f, 'prototype'), Op.GET_PROP)
+    end
+    emit(f, Op.PUSH_STR, str_const(f, d.name), Op.MAKE_FUNCTION, idx)
+    if d.kind == 'method' then
+      emit(f, Op.INIT_PROP)
+    elseif d.kind == 'get' then
+      emit(f, Op.INIT_GETTER)
+    else
+      emit(f, Op.INIT_SETTER)
+    end
+    emit(f, Op.POP)
+  end
+  if is_decl then
+    return
+  end
+  emit(f, Op.GET_VAR, self:var_ref(cls_name))
+  if expr_named then
+    self:pop_scope()
+  end
 end
 
 function Compiler:finish_function(f)
@@ -1126,6 +2143,11 @@ function Compiler:finish_function(f)
     params = f.params,
     name = f.name,
     is_global = f.is_global,
+    is_arrow = f.is_arrow == true,
+    is_class = f.is_class == true,
+    length = f.length,
+    rest_name = f.rest_name,
+    rest_index = f.rest_index,
   }
 end
 

@@ -57,13 +57,24 @@ local function make_frame(rt, fn, this, args, construct)
   for i, p in ipairs(chunk.params or {}) do
     env.vars[p] = args[i] or V.UNDEF
   end
-  env.vars.arguments = make_arguments(rt, args)
+  if chunk.rest_name then
+    local rest = {}
+    for i = chunk.rest_index or (#chunk.params + 1), #args do
+      rest[#rest + 1] = args[i]
+    end
+    env.vars[chunk.rest_name] = V.new_array(rt, rest)
+  end
+  if not chunk.is_arrow then
+    env.vars.arguments = make_arguments(rt, args)
+  end
   if chunk.name and chunk.name ~= '' then
     env.vars[chunk.name] = fn
     env.immutable = { [chunk.name] = true }
   end
   local frame_this = this
-  if not construct and (frame_this == V.UNDEF or frame_this == V.NULL or frame_this == nil) then
+  if chunk.is_arrow then
+    frame_this = fn.arrow_this
+  elseif not construct and (frame_this == V.UNDEF or frame_this == V.NULL or frame_this == nil) then
     frame_this = rt.global
   end
   return {
@@ -74,6 +85,42 @@ local function make_frame(rt, fn, this, args, construct)
     handlers = {},
     pc = 1,
   }
+end
+
+local function perform_call(state, callee, this, args, construct, allow_class)
+  local rt = state.rt
+  if not V.is_function(callee) then
+    V.throw(rt, V.type_error(rt, V.to_string(rt, callee) .. ' is not a function'))
+  end
+  if construct and callee.is_arrow then
+    V.throw(rt, V.type_error(rt, 'Arrow function is not a constructor'))
+  end
+  if not construct and callee.is_class and not allow_class then
+    V.throw(rt, V.type_error(rt, "Class constructor cannot be invoked without 'new'"))
+  end
+  if callee.native then
+    if construct then
+      local proto = rawget(callee.props, 'prototype')
+      if not V.is_object(proto) then
+        proto = rt.Object_proto
+      end
+      local instance = V.new_object(rt, proto, 'Object')
+      local res = call_native(rt, callee, instance, args)
+      return V.is_object(res) and res or instance
+    end
+    return call_native(rt, callee, this, args)
+  end
+  if construct then
+    local proto = rawget(callee.props, 'prototype')
+    if not V.is_object(proto) then
+      proto = rt.Object_proto
+    end
+    local instance = V.new_object(rt, proto, 'Object')
+    state.frames[#state.frames + 1] = make_frame(rt, callee, instance, args, true)
+    return nil, true
+  end
+  state.frames[#state.frames + 1] = make_frame(rt, callee, this, args, false)
+  return nil, true
 end
 
 local function invoke(rt, fn, this, args, construct)
@@ -140,6 +187,9 @@ local function set_var(rt, env, name, val)
   while e do
     if rawget(e.vars, name) ~= nil or (e.is_global and rawget(e.vars, name) ~= nil) then
       if e.immutable and e.immutable[name] then
+        if e.immutable[name] == 'const' then
+          V.throw(rt, V.type_error(rt, 'Assignment to constant variable.'))
+        end
         return val
       end
       e.vars[name] = val
@@ -242,6 +292,15 @@ local function execute(state, fr)
     local val = pop(stack)
     set_var(rt, fr.env, consts[operand()], val)
     push(stack, val)
+  elseif op == Op.DECL_VAR or op == Op.DECL_CONST then
+    local val = pop(stack)
+    local name = consts[operand()]
+    fr.env.vars[name] = val
+    if op == Op.DECL_CONST then
+      fr.env.immutable = fr.env.immutable or {}
+      fr.env.immutable[name] = 'const'
+    end
+    push(stack, val)
   elseif op == Op.TYPEOF_VAR then
     local v = lookup_var(rt, fr.env, consts[operand()], true)
     push(stack, V.typeof(v))
@@ -249,6 +308,16 @@ local function execute(state, fr)
     local key = pop(stack)
     local obj = pop(stack)
     push(stack, V.get(rt, obj, key))
+  elseif op == Op.GET_PROP_RECEIVER then
+    local receiver = pop(stack)
+    local key = pop(stack)
+    local obj = pop(stack)
+    push(stack, V.get(rt, obj, key, receiver))
+  elseif op == Op.SET_PARENT_VAR then
+    local val = pop(stack)
+    local name = consts[operand()]
+    local parent = fr.env.parent or fr.env
+    parent.vars[name] = val
   elseif op == Op.GET_METHOD then
     local key = pop(stack)
     local obj = pop(stack)
@@ -283,11 +352,66 @@ local function execute(state, fr)
     local arr = pop(stack)
     V.array_push(arr, val)
     push(stack, arr)
+  elseif op == Op.ARRAY_SPREAD then
+    local iterable = pop(stack)
+    local arr = pop(stack)
+    local vals = V.iter_values(rt, iterable, 4096)
+    for i = 1, #vals do
+      V.array_push(arr, vals[i])
+    end
+    push(stack, arr)
+  elseif op == Op.ARRAY_REST then
+    local start = pop(stack)
+    local src = pop(stack)
+    local vals = V.iter_values(rt, src, 4096)
+    local out = V.new_array(rt)
+    for i = math.floor(V.to_number(rt, start)) + 1, #vals do
+      V.array_push(out, vals[i])
+    end
+    push(stack, out)
+  elseif op == Op.OBJECT_SPREAD then
+    local src = pop(stack)
+    local obj = pop(stack)
+    if V.is_object(src) then
+      for _, k in ipairs(V.keys(rt, src)) do
+        V.set(rt, obj, k, V.get(rt, src, k))
+      end
+    end
+    push(stack, obj)
+  elseif op == Op.SET_PROTO then
+    local proto = pop(stack)
+    local obj = pop(stack)
+    if V.is_object(obj) then
+      if proto == V.NULL or proto == V.UNDEF then
+        obj.proto = nil
+      else
+        obj.proto = proto
+      end
+    end
+    push(stack, obj)
+  elseif op == Op.INIT_GETTER or op == Op.INIT_SETTER then
+    local fn = pop(stack)
+    local key = V.to_key(rt, pop(stack))
+    local obj = pop(stack)
+    if V.is_object(obj) then
+      if op == Op.INIT_GETTER then
+        obj.getters = obj.getters or {}
+        obj.getters[key] = fn
+      else
+        obj.setters = obj.setters or {}
+        obj.setters[key] = fn
+      end
+    end
+    push(stack, obj)
   elseif op == Op.GET_THIS then
     push(stack, fr.this)
   elseif op == Op.MAKE_FUNCTION then
     local chunk = consts[operand()]
-    push(stack, V.new_function(rt, chunk, fr.env))
+    local fn = V.new_function(rt, chunk, fr.env)
+    if chunk.is_arrow then
+      fn.arrow_this = fr.this
+    end
+    push(stack, fn)
   elseif op == Op.CALL then
     local argc = operand()
     local n = #stack
@@ -300,13 +424,43 @@ local function execute(state, fr)
     for i = n, n - argc - 1, -1 do
       stack[i] = nil
     end
-    if not V.is_function(callee) then
-      V.throw(rt, V.type_error(rt, V.to_string(rt, callee) .. ' is not a function'))
+    local res, pushed = perform_call(state, callee, this, args, false)
+    if not pushed then
+      push(stack, res)
     end
-    if callee.native then
-      push(stack, call_native(rt, callee, this, args))
+  elseif op == Op.CALL_SPREAD then
+    local args_arr = pop(stack)
+    local this = pop(stack)
+    local callee = pop(stack)
+    local args = V.iter_values(rt, args_arr, 4096)
+    local res, pushed = perform_call(state, callee, this, args, false)
+    if not pushed then
+      push(stack, res)
+    end
+  elseif op == Op.CALL_SUPER then
+    local argc = operand()
+    local args
+    local callee, this
+    if argc < 0 then
+      local args_arr = pop(stack)
+      this = pop(stack)
+      callee = pop(stack)
+      args = V.iter_values(rt, args_arr, 4096)
     else
-      state.frames[#state.frames + 1] = make_frame(rt, callee, this, args, false)
+      local n = #stack
+      callee = stack[n - argc - 1]
+      this = stack[n - argc]
+      args = {}
+      for i = 1, argc do
+        args[i] = stack[n - argc + i]
+      end
+      for i = n, n - argc - 1, -1 do
+        stack[i] = nil
+      end
+    end
+    local res, pushed = perform_call(state, callee, this, args, false, true)
+    if not pushed then
+      push(stack, res)
     end
   elseif op == Op.NEW then
     local argc = operand()
@@ -322,21 +476,20 @@ local function execute(state, fr)
     if not V.is_function(callee) then
       V.throw(rt, V.type_error(rt, V.to_string(rt, callee) .. ' is not a constructor'))
     end
-    if callee.native then
-      local proto = rawget(callee.props, 'prototype')
-      if not V.is_object(proto) then
-        proto = rt.Object_proto
-      end
-      local instance = V.new_object(rt, proto, 'Object')
-      local res = call_native(rt, callee, instance, args)
-      push(stack, V.is_object(res) and res or instance)
-    else
-      local proto = rawget(callee.props, 'prototype')
-      if not V.is_object(proto) then
-        proto = rt.Object_proto
-      end
-      local instance = V.new_object(rt, proto, 'Object')
-      state.frames[#state.frames + 1] = make_frame(rt, callee, instance, args, true)
+    local res, pushed = perform_call(state, callee, nil, args, true)
+    if not pushed then
+      push(stack, res)
+    end
+  elseif op == Op.NEW_SPREAD then
+    local args_arr = pop(stack)
+    local callee = pop(stack)
+    if not V.is_function(callee) then
+      V.throw(rt, V.type_error(rt, V.to_string(rt, callee) .. ' is not a constructor'))
+    end
+    local args = V.iter_values(rt, args_arr, 4096)
+    local res, pushed = perform_call(state, callee, nil, args, true)
+    if not pushed then
+      push(stack, res)
     end
   elseif op == Op.RETURN then
     local ret = pop(stack)
@@ -365,11 +518,9 @@ local function execute(state, fr)
     fr.pc = operand()
   elseif op == Op.JNULLISH then
     local target = operand()
-    local v = stack[#stack]
+    local v = pop(stack)
     if v == V.UNDEF or v == V.NULL then
       fr.pc = target
-    else
-      pop(stack)
     end
   elseif op == Op.ADD then
     local b, a = pop(stack), pop(stack)
@@ -488,19 +639,19 @@ local function execute(state, fr)
     }
   elseif op == Op.END_TRY then
     fr.handlers[#fr.handlers] = nil
-  elseif op == Op.PUSH_SCOPE then
-    fr.env = { vars = {}, parent = fr.env }
-  elseif op == Op.POP_SCOPE then
-    fr.env = fr.env.parent
   elseif op == Op.CATCH_STORE then
     local idx = operand()
     fr.env.vars[consts[idx]] = pop(stack)
+  elseif op == Op.PUSH_SCOPE then
+    fr.env = { vars = {}, parent = fr.env }
+  elseif op == Op.POP_SCOPE then
+    fr.env = fr.env.parent or fr.env
   elseif op == Op.ENUM_KEYS then
     local obj = pop(stack)
     push(stack, V.new_array(rt, V.keys(rt, obj)))
   elseif op == Op.ENUM_VALUES then
     local obj = pop(stack)
-    push(stack, V.new_array(rt, V.values(rt, obj)))
+    push(stack, V.new_array(rt, V.iter_values(rt, obj, 4096)))
   else
     error('unknown opcode ' .. tostring(op))
   end
@@ -611,6 +762,53 @@ function VM.compile(source, opts)
   return chunk
 end
 
+function VM.drain_microtasks(rt, limit)
+  local q = rt.microtasks
+  if not q then
+    return 0
+  end
+  limit = limit or 2048
+  local ran = 0
+  if not q.tail then
+    q.tail = #q.list
+  end
+  while ran < limit do
+    if q.head > q.tail then
+      q.list = {}
+      q.head = 1
+      q.tail = 0
+      break
+    end
+    local job = q.list[q.head]
+    q.list[q.head] = nil
+    q.head = q.head + 1
+    ran = ran + 1
+    local ok, err = pcall(job)
+    if not ok and rt.hooks and rt.hooks.console then
+      pcall(rt.hooks.console, 'error', 'microtask error ' .. tostring(err))
+    end
+    if q.head > 256 and q.head > q.tail / 2 then
+      local rest = {}
+      local tail = 0
+      for i = q.head, q.tail do
+        if q.list[i] ~= nil then
+          tail = tail + 1
+          rest[tail] = q.list[i]
+        end
+      end
+      q.list = rest
+      q.head = 1
+      q.tail = tail
+    end
+  end
+  if q.head > q.tail then
+    q.list = {}
+    q.head = 1
+    q.tail = 0
+  end
+  return ran
+end
+
 function VM.new(opts)
   opts = opts or {}
   local rt = {
@@ -626,6 +824,9 @@ function VM.new(opts)
   rt.global_env = { vars = rt.global.props, is_global = true }
   rt.call = function(fn, this, args, construct)
     return invoke(rt, fn, this, args, construct)
+  end
+  rt.invoke = function(fn, this, args)
+    return invoke(rt, fn, this, args)
   end
   rt.eval_hook = function(source)
     local chunk, err = VM.compile('return (' .. source .. ');')
@@ -668,6 +869,7 @@ function VM.run(rt, chunk, opts)
   elseif status ~= 'done' then
     return nil, 'Execution limit exceeded'
   end
+  VM.drain_microtasks(rt)
   return val
 end
 

@@ -373,6 +373,7 @@ local function prepare_js(dom, base, page_gen)
         return
       end
       pcall(fn)
+      pcall(JSVM.drain_microtasks, page.rt)
       if page.dom and page.dom.dirty then
         schedule_rerender(page)
       end
@@ -403,6 +404,7 @@ local function prepare_js(dom, base, page_gen)
         local ev = type(err) == 'table' and err.__js_error and err.value or err
         LOG.warn('js', 'timer error ' .. JSV.to_string(pg.rt, ev))
       end
+      pcall(JSVM.drain_microtasks, pg.rt)
       if timer.every and timer.runs < Browser.MAX_TIMER_FIRES and pg.timers[timer.id] == timer then
         schedule_timer(pg, timer)
       end
@@ -612,6 +614,7 @@ local function run_page_scripts(page)
                   'runtime error ' .. tostring(label) .. ' ' .. JSV.to_string(page.rt, state.error)
                 )
               end
+              pcall(JSVM.drain_microtasks, page.rt)
             end
           end
         end
@@ -635,6 +638,7 @@ local function run_page_scripts(page)
         LOG.warn('js', 'window.onload error ' .. JSV.to_string(page.rt, ev))
       end
     end
+    pcall(JSVM.drain_microtasks, page.rt)
   end
   LOG.debug('js', 'ran ' .. tostring(executed) .. ' script(s), ' .. total .. ' bytes')
   return ran

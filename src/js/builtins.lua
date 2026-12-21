@@ -4,70 +4,13 @@ end
 
 -- Built-in JavaScript objects and methods for the Lua VM.
 local V = dofile('src/js/values.lua')
-local Promise = dofile('src/js/promise.lua')
+local Regex = dofile('src/js/regex.lua')
+local Extra = dofile('src/js/builtins_extra.lua')
 local UNDEF, NULL = V.UNDEF, V.NULL
 
 local Builtins = {}
 
-local function js_regex_pattern(pattern)
-  local out, i, n = {}, 1, #pattern
-  while i <= n do
-    local c = pattern:sub(i, i)
-    if c == '\\' then
-      local e = pattern:sub(i + 1, i + 1)
-      i = i + 1
-      if e == 'd' then
-        out[#out + 1] = '%d'
-      elseif e == 'D' then
-        out[#out + 1] = '%D'
-      elseif e == 's' then
-        out[#out + 1] = '%s'
-      elseif e == 'S' then
-        out[#out + 1] = '%S'
-      elseif e == 'w' then
-        out[#out + 1] = '%w'
-      elseif e == 'W' then
-        out[#out + 1] = '%W'
-      elseif e == 'n' then
-        out[#out + 1] = '\n'
-      elseif e == 't' then
-        out[#out + 1] = '\t'
-      else
-        out[#out + 1] = '%' .. e
-      end
-    elseif c == '.' then
-      out[#out + 1] = '[^\n]'
-    elseif c == '(' then
-      if pattern:sub(i + 1, i + 2) == '?:' then
-        i = i + 2
-      else
-        out[#out + 1] = '('
-      end
-    elseif c == '|' then
-      return nil
-    elseif c == '{' or c == '}' then
-      return nil
-    elseif c == '[' then
-      local close = pattern:find(']', i + 1, true)
-      if not close then
-        return nil
-      end
-      local body =
-        pattern:sub(i + 1, close - 1):gsub('\\d', '0-9'):gsub('\\s', ' \t\r\n'):gsub('\\w', 'A-Za-z0-9_')
-      out[#out + 1] = '[' .. body .. ']'
-      i = close
-    elseif c == '-' or c == '%' or c == '.' or c == '(' or c == ')' or c == ']' then
-      out[#out + 1] = '%' .. c
-    else
-      out[#out + 1] = c
-    end
-    i = i + 1
-  end
-  return table.concat(out)
-end
-
 function Builtins.install(rt)
-  local regex_run
   local function native(name, fn, length)
     return V.native(rt, fn, name, length or 0)
   end
@@ -114,18 +57,146 @@ function Builtins.install(rt)
   end
 
   local function make_regexp(pattern, flags)
-    local obj = V.new_object(rt, rt.RegExp_proto, 'RegExp')
+    pattern = pattern or ''
     flags = flags or ''
-    obj._pattern = pattern or ''
+    local compiled, cerr = Regex.compile(pattern, flags)
+    if not compiled then
+      V.throw(rt, V.make_error(rt, 'SyntaxError', tostring(cerr)))
+    end
+    local obj = V.new_object(rt, rt.RegExp_proto, 'RegExp')
+    obj._pattern = pattern
     obj._flags = flags
-    put(obj, 'source', pattern or '')
+    obj._compiled = compiled
+    put(obj, 'source', pattern == '' and '(?:)' or pattern)
     put(obj, 'global', flags:find('g', 1, true) ~= nil)
     put(obj, 'ignoreCase', flags:find('i', 1, true) ~= nil)
     put(obj, 'multiline', flags:find('m', 1, true) ~= nil)
+    put(obj, 'dotAll', flags:find('s', 1, true) ~= nil)
+    put(obj, 'sticky', flags:find('y', 1, true) ~= nil)
+    put(obj, 'unicode', flags:find('u', 1, true) ~= nil)
+    put(obj, 'flags', flags)
     put(obj, 'lastIndex', 0)
     return obj
   end
   rt.make_regexp = make_regexp
+
+  local function regex_flags(rx)
+    return rx._compiled and rx._compiled.flags
+      or {
+        g = V.truthy(V.get(rt, rx, 'global')),
+        i = V.truthy(V.get(rt, rx, 'ignoreCase')),
+        m = V.truthy(V.get(rt, rx, 'multiline')),
+        s = V.truthy(V.get(rt, rx, 'dotAll')),
+        y = V.truthy(V.get(rt, rx, 'sticky')),
+      }
+  end
+
+  local function regex_result_array(rx, m, s)
+    local compiled = rx._compiled
+    local items = { s:sub(m.a, m.b - 1) }
+    for i = 1, compiled.groups do
+      local c = m.caps[i]
+      items[#items + 1] = c and s:sub(c[1], c[2] - 1) or UNDEF
+    end
+    local arr = V.new_array(rt, items)
+    put(arr, 'index', m.a - 1)
+    put(arr, 'input', s)
+    if next(compiled.names) then
+      local groups = V.new_object(rt, rt.Object_proto, 'Object')
+      for name, idx in pairs(compiled.names) do
+        local c = m.caps[idx]
+        put(groups, name, c and s:sub(c[1], c[2] - 1) or UNDEF)
+      end
+      put(arr, 'groups', groups)
+    end
+    return arr
+  end
+
+  local function regexp_exec_match(rx, s, use_last)
+    local flags = regex_flags(rx)
+    local start = 1
+    if use_last and (flags.g or flags.y) then
+      start = math.max(0, math.floor(V.to_number(rt, V.get(rt, rx, 'lastIndex')))) + 1
+    end
+    local m = Regex.exec(rx._compiled, s, start)
+    if not m then
+      if flags.g or flags.y then
+        V.set(rt, rx, 'lastIndex', 0)
+      end
+      return nil
+    end
+    if flags.g or flags.y then
+      V.set(rt, rx, 'lastIndex', m.b - 1)
+    end
+    return m
+  end
+
+  local function expand_replacement(repl, s, m, compiled)
+    local out = {}
+    local i = 1
+    while i <= #repl do
+      local c = repl:sub(i, i)
+      if c == '$' and i < #repl then
+        local n = repl:sub(i + 1, i + 1)
+        if n == '$' then
+          out[#out + 1] = '$'
+          i = i + 2
+        elseif n == '&' then
+          out[#out + 1] = s:sub(m.a, m.b - 1)
+          i = i + 2
+        elseif n == '`' then
+          out[#out + 1] = s:sub(1, m.a - 1)
+          i = i + 2
+        elseif n == "'" then
+          out[#out + 1] = s:sub(m.b)
+          i = i + 2
+        elseif n:match('%d') then
+          local idx = tonumber(n)
+          local j = i + 2
+          if j <= #repl and repl:sub(j, j):match('%d') then
+            local two = tonumber(repl:sub(i + 1, j))
+            if two <= compiled.groups then
+              idx = two
+              i = i + 3
+            else
+              i = i + 2
+            end
+          else
+            i = i + 2
+          end
+          if idx == 0 then
+            out[#out + 1] = s:sub(m.a, m.b - 1)
+          else
+            local cap = m.caps[idx]
+            if cap then
+              out[#out + 1] = s:sub(cap[1], cap[2] - 1)
+            end
+          end
+        elseif n == '<' then
+          local close = repl:find('>', i + 2, true)
+          if close then
+            local name = repl:sub(i + 2, close - 1)
+            local idx = compiled.names[name]
+            local cap = idx and m.caps[idx]
+            if cap then
+              out[#out + 1] = s:sub(cap[1], cap[2] - 1)
+            end
+            i = close + 1
+          else
+            out[#out + 1] = c
+            i = i + 1
+          end
+        else
+          out[#out + 1] = c
+          i = i + 1
+        end
+      else
+        out[#out + 1] = c
+        i = i + 1
+      end
+    end
+    return table.concat(out)
+  end
 
   -- Object
   local function Object_ctor(_, this, args)
@@ -207,14 +278,39 @@ function Builtins.install(rt)
     'defineProperty',
     native('defineProperty', function(_, _, args)
       local obj, key, desc = args[1], args[2], args[3]
-      if V.is_object(desc) then
-        local val = V.get(rt, desc, 'value')
-        if val ~= UNDEF then
-          V.set(rt, obj, key, val)
+      if V.is_object(obj) and V.is_object(desc) then
+        local k = V.to_key(rt, key)
+        local get = V.get(rt, desc, 'get')
+        local set = V.get(rt, desc, 'set')
+        if V.is_function(get) then
+          obj.getters = obj.getters or {}
+          obj.getters[k] = get
+        end
+        if V.is_function(set) then
+          obj.setters = obj.setters or {}
+          obj.setters[k] = set
+        end
+        if not V.is_function(get) and not V.is_function(set) then
+          local ok, val = pcall(V.get, rt, desc, 'value')
+          if ok and val ~= UNDEF then
+            V.set(rt, obj, key, val)
+          end
         end
       end
       return obj
     end, 3)
+  )
+  put(
+    Object_fn,
+    'entries',
+    native('entries', function(_, _, args)
+      local src = args[1]
+      local out = V.new_array(rt)
+      for _, k in ipairs(V.keys(rt, src)) do
+        V.array_push(out, V.new_array(rt, { k, V.get(rt, src, k) }))
+      end
+      return out
+    end, 1)
   )
   method(rt.Object_proto, 'hasOwnProperty', function(_, this, args)
     return V.has_own(this, V.to_key(rt, args[1]))
@@ -317,6 +413,23 @@ function Builtins.install(rt)
     'isArray',
     native('isArray', function(_, _, args)
       return V.is_object(args[1]) and args[1].class == 'Array'
+    end, 1)
+  )
+  put(
+    Array_fn,
+    'from',
+    native('from', function(_, _, args)
+      local out = V.new_array(rt)
+      local items = V.iter_values(rt, args[1], 4096)
+      local mapfn = args[2]
+      for i = 1, #items do
+        local v = items[i]
+        if V.is_function(mapfn) then
+          v = rt.call(mapfn, args[3], { v, i - 1 })
+        end
+        V.array_push(out, v)
+      end
+      return out
     end, 1)
   )
   method(rt.Array_proto, 'push', function(_, this, args)
@@ -548,6 +661,37 @@ function Builtins.install(rt)
     end
     return this
   end, 1)
+  method(rt.Array_proto, 'includes', function(_, this, args)
+    local items, n = array_items(this)
+    local from = args[2] ~= nil and math.floor(V.to_number(rt, args[2])) or 0
+    if from < 0 then
+      from = math.max(0, n + from)
+    end
+    for i = from + 1, n do
+      if V.strict_eq(items[i], args[1]) or (items[i] ~= items[i] and args[1] ~= args[1]) then
+        return true
+      end
+    end
+    return false
+  end, 1)
+  method(rt.Array_proto, 'find', function(_, this, args)
+    local items, n = array_items(this)
+    for i = 1, n do
+      if V.truthy(rt.call(args[1], args[2], { items[i], i - 1, this })) then
+        return items[i]
+      end
+    end
+    return V.UNDEF
+  end, 1)
+  method(rt.Array_proto, 'findIndex', function(_, this, args)
+    local items, n = array_items(this)
+    for i = 1, n do
+      if V.truthy(rt.call(args[1], args[2], { items[i], i - 1, this })) then
+        return i - 1
+      end
+    end
+    return -1
+  end, 1)
 
   -- String
   local function String_ctor(_, _, args)
@@ -652,13 +796,44 @@ function Builtins.install(rt)
       V.array_push(out, s)
       return out
     end
-    local plain = type(sep) == 'string' and sep or nil
-    if sep ~= nil and V.is_object(sep) and sep.class == 'RegExp' then
-      plain = sep._pattern
-    end
-    if plain == nil then
+    if V.is_object(sep) and sep.class == 'RegExp' then
+      local compiled = sep._compiled
+      local search, cursor, count = 1, 1, 0
+      while search <= #s + 1 and count < 1024 do
+        local m = Regex.exec(compiled, s, search)
+        if not m then
+          break
+        end
+        if m.a > #s + 1 then
+          break
+        end
+        if m.b == m.a then
+          if m.a >= #s + 1 then
+            break
+          end
+          V.array_push(out, s:sub(cursor, m.a - 1))
+          for i = 1, compiled.groups do
+            local c = m.caps[i]
+            V.array_push(out, c and s:sub(c[1], c[2] - 1) or UNDEF)
+          end
+          V.array_push(out, s:sub(m.a, m.a))
+          cursor = m.a + 1
+          search = m.a + 1
+        else
+          V.array_push(out, s:sub(cursor, m.a - 1))
+          for i = 1, compiled.groups do
+            local c = m.caps[i]
+            V.array_push(out, c and s:sub(c[1], c[2] - 1) or UNDEF)
+          end
+          cursor = m.b
+          search = m.b
+        end
+        count = count + 1
+      end
+      V.array_push(out, s:sub(cursor))
       return out
     end
+    local plain = V.to_string(rt, sep)
     if plain == '' then
       for i = 1, #s do
         V.array_push(out, s:sub(i, i))
@@ -680,50 +855,105 @@ function Builtins.install(rt)
   method(rt.String_proto, 'match', function(_, this, args)
     local s = str_this(this)
     local pat = args[1]
+    local rx
     if V.is_object(pat) and pat.class == 'RegExp' then
-      local a, b = regex_run(pat, s)
-      if not a then
+      rx = pat
+    else
+      rx = make_regexp(V.to_string(rt, pat), '')
+    end
+    local flags = regex_flags(rx)
+    if flags.g then
+      local out = V.new_array(rt)
+      local pos, count = 1, 0
+      while pos <= #s + 1 and count < 1024 do
+        local m = Regex.exec(rx._compiled, s, pos)
+        if not m then
+          break
+        end
+        V.array_push(out, s:sub(m.a, m.b - 1))
+        count = count + 1
+        if m.b == m.a then
+          pos = m.a + 1
+        else
+          pos = m.b
+        end
+      end
+      V.set(rt, rx, 'lastIndex', 0)
+      if (out.array_len or 0) == 0 then
         return NULL
       end
-      return V.new_array(rt, { s:sub(a, b) })
+      return out
     end
-    local pattern = js_regex_pattern(V.to_string(rt, pat))
-    if not pattern then
+    local m = Regex.exec(rx._compiled, s, 1)
+    if not m then
       return NULL
     end
-    local a, b = s:find(pattern)
-    if not a then
-      return NULL
-    end
-    return V.new_array(rt, { s:sub(a, b) })
+    return regex_result_array(rx, m, s)
   end, 1)
   method(rt.String_proto, 'replace', function(_, this, args)
     local s = str_this(this)
     local pat = args[1]
-    local repl = V.to_string(rt, args[2] == nil and 'undefined' or args[2])
-    local pattern, global, plain = nil, false, nil
+    local repl = args[2]
     if V.is_object(pat) and pat.class == 'RegExp' then
-      pattern = js_regex_pattern(pat._pattern or '')
-      global = V.truthy(V.get(rt, pat, 'global'))
-    else
-      plain = V.to_string(rt, pat)
-    end
-    if plain then
-      local a, b = s:find(plain, 1, true)
-      if not a then
-        return s
+      local compiled = pat._compiled
+      local global = regex_flags(pat).g
+      local parts = {}
+      local search, cursor, count = 1, 1, 0
+      while search <= #s + 1 and count < 2048 do
+        local m = Regex.exec(compiled, s, search)
+        if not m then
+          break
+        end
+        parts[#parts + 1] = s:sub(cursor, m.a - 1)
+        local matched = s:sub(m.a, m.b - 1)
+        local rep
+        if V.is_function(repl) then
+          local call_args = { matched }
+          for i = 1, compiled.groups do
+            local c = m.caps[i]
+            call_args[#call_args + 1] = c and s:sub(c[1], c[2] - 1) or UNDEF
+          end
+          call_args[#call_args + 1] = m.a - 1
+          call_args[#call_args + 1] = s
+          rep = V.to_string(rt, rt.call(repl, UNDEF, call_args))
+        else
+          rep = expand_replacement(V.to_string(rt, repl == nil and 'undefined' or repl), s, m, compiled)
+        end
+        parts[#parts + 1] = rep
+        if not global then
+          cursor = m.b
+          break
+        end
+        if m.b == m.a then
+          if m.a > #s then
+            cursor = #s + 1
+            break
+          end
+          parts[#parts + 1] = s:sub(m.a, m.a)
+          cursor = m.a + 1
+          search = m.a + 1
+        else
+          cursor = m.b
+          search = m.b
+        end
+        count = count + 1
       end
-      return s:sub(1, a - 1) .. repl .. s:sub(b + 1)
+      parts[#parts + 1] = s:sub(cursor)
+      return table.concat(parts)
     end
-    if not pattern then
+    local plain = V.to_string(rt, pat)
+    local a, b = s:find(plain, 1, true)
+    if not a then
       return s
     end
-    if global then
-      return (s:gsub(pattern, function()
-        return repl
-      end))
+    local matched = s:sub(a, b)
+    local rep
+    if V.is_function(repl) then
+      rep = V.to_string(rt, rt.call(repl, UNDEF, { matched, a - 1, s }))
+    else
+      rep = V.to_string(rt, repl == nil and 'undefined' or repl)
     end
-    return (s:gsub(pattern, repl, 1))
+    return s:sub(1, a - 1) .. rep .. s:sub(b + 1)
   end, 2)
   method(rt.String_proto, 'toLowerCase', function(_, this)
     return str_this(this):lower()
@@ -1114,50 +1344,39 @@ function Builtins.install(rt)
 
   -- RegExp
   local function RegExp_ctor(_, _, args)
+    if V.is_object(args[1]) and args[1].class == 'RegExp' then
+      local flags = args[2] == nil and args[1]._flags or V.to_string(rt, args[2])
+      return make_regexp(args[1]._pattern, flags)
+    end
     local pat = args[1] == nil and '' or V.to_string(rt, args[1])
     local flags = args[2] == nil and '' or V.to_string(rt, args[2])
     return make_regexp(pat, flags)
   end
   local RegExp_fn = ctor_with_proto(rt.RegExp_proto, RegExp_ctor, 'RegExp', 2)
   put(rt.global, 'RegExp', RegExp_fn)
-  regex_run = function(rx, s)
-    local pattern = js_regex_pattern(rx._pattern or '')
-    if not pattern then
-      return nil
-    end
-    local ic = V.truthy(V.get(rt, rx, 'ignoreCase'))
-    local target = ic and s:lower() or s
-    local pat = ic and pattern:lower() or pattern
-    local start = 1
-    if V.truthy(V.get(rt, rx, 'global')) then
-      start = math.floor(V.to_number(rt, V.get(rt, rx, 'lastIndex'))) + 1
-    end
-    local a, b = target:find(pat, start)
-    if not a then
-      if V.truthy(V.get(rt, rx, 'global')) then
-        V.set(rt, rx, 'lastIndex', 0)
-      end
-      return nil
-    end
-    if V.truthy(V.get(rt, rx, 'global')) then
-      V.set(rt, rx, 'lastIndex', b)
-    end
-    return a, b
-  end
   method(rt.RegExp_proto, 'test', function(_, this, args)
-    return regex_run(this, V.to_string(rt, args[1])) ~= nil
+    return regexp_exec_match(this, V.to_string(rt, args[1]), true) ~= nil
   end, 1)
   method(rt.RegExp_proto, 'exec', function(_, this, args)
     local s = V.to_string(rt, args[1])
-    local a, b = regex_run(this, s)
-    if not a then
+    local m = regexp_exec_match(this, s, true)
+    if not m then
       return NULL
     end
-    local out = V.new_array(rt, { s:sub(a, b) })
-    put(out, 'index', a - 1)
-    put(out, 'input', s)
-    return out
+    return regex_result_array(this, m, s)
   end, 1)
+  method(rt.RegExp_proto, 'compile', function(_, this, args)
+    local pat = args[1] == nil and '' or V.to_string(rt, args[1])
+    local flags = args[2] == nil and '' or V.to_string(rt, args[2])
+    local fresh = make_regexp(pat, flags)
+    for k, v in pairs(fresh.props) do
+      put(this, k, v)
+    end
+    this._pattern = fresh._pattern
+    this._flags = fresh._flags
+    this._compiled = fresh._compiled
+    return this
+  end, 2)
   method(rt.RegExp_proto, 'toString', function(_, this)
     return '/' .. tostring(this._pattern or '') .. '/' .. tostring(this._flags or '')
   end, 0)
@@ -1520,7 +1739,7 @@ function Builtins.install(rt)
     end, 1)
   )
   put(rt.global, 'clearInterval', rt.global.props.clearTimeout)
-  Promise.install(rt)
+  Extra.install(rt)
 end
 
 if package and package.loaded then

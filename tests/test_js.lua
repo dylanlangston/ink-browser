@@ -123,10 +123,236 @@ js(
 )
 js('result=1+"2"+(3+4);', '127', 'string concatenation')
 js('result="" + 5/2 + "," + (1/0);', '2.5,Infinity', 'number division')
+js('let x=1; { let x=2; result=x; } result=result+","+x;', '2,1', 'let block scoping')
+js(
+  'const x=3; var e=""; try { x=9; } catch (err) { e=err instanceof TypeError; } result=x+","+e;',
+  '3,true',
+  'const binding'
+)
+js('const f=(a,b=2)=>a+b; result=f(3);', '5', 'arrow default parameter')
+js('var o={n:5,f:function(){return (x=>x+this.n)(2);}}; result=o.f();', '7', 'arrow lexical this')
+js('function f(){return (()=>arguments[0])();} result=f(8);', '8', 'arrow lexical arguments')
+js('var a=1,b=2; var t=`${a}+${b}=${a+b}`; result=t;', '1+2=3', 'template literal')
+js('var t=`a${`b${2}`}c`; result=t;', 'ab2c', 'nested template literal')
+js(
+  'function f(a=2,b=a+1,...r){return a+","+b+","+r.join(":");} result=f(undefined,undefined,7,8);',
+  '2,3,7:8',
+  'default and rest parameters'
+)
+js('function f({a,b=4},[c=5]){return a+b+c;} result=f({a:1},[]);', '10', 'destructuring parameters')
+js('const f=({x})=>x*2; result=f({x:6});', '12', 'arrow destructuring parameter')
+js('var a=[1,2]; var b=[0,...a,3]; result=b.join(",");', '0,1,2,3', 'array spread')
+js('function s(a,b,c){return a+b+c;} var a=[1,2]; result=s(...a,3);', '6', 'call spread')
+js('var o={x:5,m:function(...a){return this.x+a.length;}}; result=o.m(...[1,2]);', '7', 'method spread this')
+js('function C(a,b){this.v=a+b;} var p=[3,4]; result=new C(...p).v;', '7', 'new spread')
+js('var a=1,b=2; result=JSON.stringify({a,b});', '{"a":1,"b":2}', 'object shorthand')
+js('var o={x:1,f(y){return this.x+y;}}; result=o.f(2);', '3', 'object method shorthand')
+js('var o={get x(){return 4;},set x(v){this._x=v;}}; o.x=9; result=o.x+","+o._x;', '4,9', 'object accessors')
+js('var [a,b=5]=[1]; var {x,y:z=9}={x:4}; result=a+","+b+","+x+","+z;', '1,5,4,9', 'destructuring defaults')
+js('var o={a:{b:3}}; var {a:{b}}=o; result=b;', '3', 'nested destructuring')
+js('var a=[1,2,3]; var [h,...t]=a; result=h+":"+t.join(",");', '1:2,3', 'array rest destructuring')
+js('var a=1,b=2; [a,b]=[b,a]; result=a+","+b;', '2,1', 'destructuring assignment')
+js('var a,b; ({a,b}={a:5,b:6}); result=a+b;', '11', 'object destructuring assignment')
+js('var out=[]; for (const v of "abc") out.push(v); result=out.join("-");', 'a-b-c', 'for of string')
+js(
+  'var out=[]; for (const [k,v] of new Map([["x",1],["y",2]])) out.push(k+v); result=out.join(",");',
+  'x1,y2',
+  'for of map destructuring'
+)
+js(
+  'var fs=[]; for (let i=0;i<3;i++) fs.push(()=>i); result=fs.map(f=>f()).join(",");',
+  '0,1,2',
+  'for let per iteration'
+)
+js('var o={x:{y:4}}; result=o?.x?.y ?? 0;', '4', 'optional chaining')
+js('var o=null; result=o?.a.b ?? "none";', 'none', 'optional chaining short circuit')
+js('var o={x:5,f:function(a){return this.x+a;}}; result=o?.f(2) ?? 0;', '7', 'optional method call')
+js('var f=null; result=f?.(1) ?? "no";', 'no', 'optional call')
+js(
+  'var n=0; var a=null; var v=a ?? (n=5); var b=1; var w=b ?? (n=9); result=v+","+w+","+n;',
+  '5,1,5',
+  'nullish coalescing short circuit'
+)
+js(
+  'class A{constructor(x){this.x=x;} get v(){return this.x;} set v(n){this.x=n;} m(){return this.x+1;} static s(){return 42;}} var a=new A(5); a.v=7; result=a.v+","+a.m()+","+A.s();',
+  '7,8,42',
+  'class methods accessors static'
+)
+js(
+  'class A{constructor(x){this.x=x;} m(){return "A"+this.x;}} class B extends A{constructor(x){super(x);} m(){return super.m()+"B";}} result=new B(2).m();',
+  'A2B',
+  'class inheritance super'
+)
+js(
+  'class A{constructor(x){this.x=x;} get v(){return this.x;}} class B extends A{get v(){return super.v+1;}} result=new B(4).v;',
+  '5',
+  'super getter receiver'
+)
+js('class A{static m(){return 3;}} class B extends A{} result=B.m();', '3', 'static method inheritance')
+js(
+  'class A{constructor(x){this.x=x;}} class B extends A{} result=new B(9).x;',
+  '9',
+  'default derived constructor'
+)
+js('var C=class D{m(){return D;}}; result=new C().m()===C;', 'true', 'named class expression')
+js(
+  'try{ new (()=>1)(); result="no"; }catch(e){ result=e instanceof TypeError; }',
+  'true',
+  'arrow not constructor'
+)
+js(
+  'try{ class C{}; C(); result="no"; }catch(e){ result=e instanceof TypeError; }',
+  'true',
+  'class requires new'
+)
+js(
+  'var m=new Map([["a",1],["b",2]]); var out=[]; for (var [k,v] of m) out.push(k+v); result=m.size+","+m.get("a")+","+m.has("b")+","+m.delete("a")+","+out.join(",");',
+  '2,1,true,true,a1,b2',
+  'map basics'
+)
+js(
+  'var m=new Map([["a",1],["b",2]]); result=[...m.keys()].join(",")+"|"+m.values().next().value+"|"+m.entries().next().value.join(":");',
+  'a,b|1|a:1',
+  'map iterators'
+)
+js(
+  'var s=new Set([1,2,2,3]); s.add(4); s.delete(2); result=s.size+","+[...s].join("-")+","+s.has(3);',
+  '3,1-3-4,true',
+  'set basics'
+)
+js(
+  'var w=new WeakMap(); var k={}; w.set(k,7); var a=w.get(k)+","+w.has(k); w.delete(k); result=a+","+w.has(k);',
+  '7,true,false',
+  'weakmap basics'
+)
+js(
+  'var a=Symbol("x"); var b=Symbol("x"); result=(typeof a)+","+(a===b)+","+(Symbol.for("q")===Symbol.for("q"))+","+String(a)+","+Symbol.keyFor(Symbol.for("q"));',
+  'symbol,false,true,Symbol(x),q',
+  'symbol basics'
+)
+js(
+  'var s=Symbol("k"); var o={}; o[s]=42; result=o[s]+","+Object.keys(o).length;',
+  '42,1',
+  'symbol property key'
+)
+js(
+  'var log=[]; Promise.resolve().then(function(){log.push("micro"); result=log.join(",");}); log.push("sync");',
+  'sync,micro',
+  'promise microtask ordering'
+)
+js(
+  'var log=[]; Promise.resolve(1).then(function(v){log.push(v); return v+1;}).then(function(v){log.push(v); result=log.join(",");});',
+  '1,2',
+  'promise chaining'
+)
+js(
+  'Promise.all([Promise.resolve(1),2,Promise.resolve(3)]).then(function(a){result=a.join(",");});',
+  '1,2,3',
+  'promise all'
+)
+js(
+  'new Promise(function(res,rej){rej("bad");}).catch(function(e){result="caught:"+e;});',
+  'caught:bad',
+  'promise reject catch'
+)
+js(
+  'new Promise(function(res){throw new Error("boom");}).catch(function(e){result=e.message;});',
+  'boom',
+  'promise executor throw'
+)
+js(
+  'Promise.resolve(1).then(function(){throw "x";}).catch(function(e){return "ok:"+e;}).then(function(v){result=v;});',
+  'ok:x',
+  'promise handler throw'
+)
+js(
+  'var u=new URL("https://user:pass@Example.com:8080/a/b?x=1&y=a+b#frag"); result=[u.protocol,u.username,u.password,u.hostname,u.port,u.host,u.pathname,u.search,u.hash,u.origin].join("|");',
+  'https:|user|pass|example.com|8080|example.com:8080|/a/b|?x=1&y=a+b|#frag|https://example.com:8080',
+  'url parsing'
+)
+js(
+  'var u=new URL("/path?q=2","https://example.com/a/b"); result=u.href;',
+  'https://example.com/path?q=2',
+  'url relative resolve'
+)
+js(
+  'var u=new URL("https://example.com/?a=1"); var sp=u.searchParams; sp.set("a","9"); sp.append("c","hi there"); result=sp.get("a")+","+u.search+","+sp.toString();',
+  '9,?a=9&c=hi+there,a=9&c=hi+there',
+  'url search params sync'
+)
+js(
+  'var sp=new URLSearchParams("x=1&x=2&y=hello+world"); var out=[]; sp.forEach(function(v,k){out.push(k+v);}); result=sp.getAll("x").join(",")+"|"+sp.get("y")+"|"+out.join(",");',
+  '1,2|hello world|x1,x2,yhello world',
+  'urlsearchparams api'
+)
+js(
+  'result=/foo(?=bar)/.test("foobar")+","+/foo(?!bar)/.test("foobar")+","+/foo(?!bar)/.test("foobaz");',
+  'true,false,true',
+  'regex lookahead'
+)
+js(
+  'var m=/([a-z]+)([0-9]+)/.exec("abc123def"); result=m[0]+","+m[1]+","+m[2]+","+m.index;',
+  'abc123,abc,123,0',
+  'regex captures exec'
+)
+js(
+  'var m=/(?:^|,)(\\w+)/g; var out=[]; var x; while((x=m.exec("a,b,c"))) out.push(x[1]); result=out.join("");',
+  'abc',
+  'regex global exec lastIndex'
+)
+js('result=/(?<word>[a-z]+)-\\k<word>/.exec("hi-hi").groups.word;', 'hi', 'regex named group')
+js('result=/(\\3)(\\1)(a)/.exec("cat").join("|");', 'a|||a', 'regex future backreference')
+js(
+  'result=/a{2,3}/.exec("aaaa")[0]+","+/a+?/.exec("aaa")[0]+","+/(?:a|ab)+/.exec("xabab")[0];',
+  'aaa,a,a',
+  'regex quantifiers alternation'
+)
+js(
+  'result=/\\bword\\b/.test("a word!")+","+/^x$/m.test("a\\nx\\nb")+","+/a.b/s.test("a\\nb");',
+  'true,true,true',
+  'regex flags and boundaries'
+)
+js('result="a1b2c3".replace(/([a-z])([0-9])/g,"$2$1");', '1a2b3c', 'regex replace captures')
+js(
+  'result="one two".replace(/(\\w+)/g,function(w,cap,off){return w.toUpperCase()+off;});',
+  'ONE0 TWO4',
+  'regex replace callback'
+)
+js(
+  'result="a1b2".split(/\\d/).join(",")+"|"+"a1b2c".match(/\\d/g).join("");',
+  'a,b,|12',
+  'regex split and match'
+)
+js(
+  'try{ new RegExp("("); result="no"; }catch(e){ result=e instanceof SyntaxError; }',
+  'true',
+  'regex syntax error'
+)
+js('result=/[]/.test("")+","+/[^]/.test("a");', 'false,true', 'regex empty classes')
 
 local rt = VM.new()
 local v, err = VM.run(rt, 'result = 1 +;')
 check(v == nil and err ~= nil, 'syntax errors are reported')
+
+local timer_fns = {}
+local timer_rt = VM.new({
+  hooks = {
+    set_timer = function(fn)
+      timer_fns[#timer_fns + 1] = fn
+      return #timer_fns
+    end,
+    clear_timer = function() end,
+  },
+})
+local timer_res = VM.run(
+  timer_rt,
+  'new Promise(function(res){ setTimeout(function(){ res(5); }, 10); }).then(function(v){ result=v; });'
+)
+check(timer_res ~= nil, 'promise timer setup')
+eq(rawget(timer_rt.global.props, 'result'), nil, 'promise waits for timer')
+timer_rt.call(timer_fns[1], timer_rt.global, {})
+VM.drain_microtasks(timer_rt)
+eq(V.to_string(timer_rt, rawget(timer_rt.global.props, 'result')), '5', 'promise resolves from timer')
 
 local steps_rt = VM.new()
 local chunk = assert(VM.compile('var x = 0; x = 5; x + 3;'))
