@@ -81,6 +81,10 @@ fixtures remain for deterministic unit/UI edge-case tests).
   (`display`, `visibility`, `font-size`, `text-align`, `white-space`,
   validated `color`). Linked stylesheets are not fetched; the Acid2 appendix
   stylesheet uses an inline `data:text/css` URI.
+- **Web platform state**: origin-scoped `localStorage`/`sessionStorage` with
+  persistence and `StorageEvent` notifications, `document.cookie` parsing and
+  request headers, async `fetch`/`XMLHttpRequest` over the host network API,
+  HTTP cache revalidation/freshness, and charset-aware response decoding.
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
   URL pill with an in-pill stop/reload control, and a menu with
   Home, Reload, Save page, Zoom, Desktop site, Share, Settings and a
@@ -215,7 +219,8 @@ fixtures remain for deterministic unit/UI edge-case tests).
   attempted; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#rich-css-layout).
 - Single-step JS mode pauses before each bytecode instruction and advances one
   instruction per tap (menu → Step JS); it is meant for debugging small pages.
-- No cookies/auth UI yet (the network layer supports basic auth headers).
+- No cookie/auth management UI yet (cookies and persisted Web Storage work in
+  page scripts; the network layer supports basic auth headers).
 - **Ad blocking is a bounded filter engine, not a full EasyList
   implementation.** It filters images and external scripts (not `fetch`/XHR
   subresources), parses basic global cosmetic class/id rules and bundled data
