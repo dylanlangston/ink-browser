@@ -16,6 +16,9 @@ ARTICLE = 'https://en.wikipedia.org/wiki/Web_browser'
 LOGO = 'https://www.wikipedia.org/portal/logo.png'
 SAFARI = 'https://upload.example.org/safari.jpg'
 ACID3 = 'https://acid3.acidtests.org/'
+HN = 'https://news.ycombinator.com/'
+DDG = 'https://lite.duckduckgo.com/lite/'
+DDG_QUERY = DDG + '?q=web+browser'
 JS_DEMO = 'https://demo.example/js'
 JS_DEMO_SCRIPT = 'https://demo.example/demo.js'
 
@@ -133,6 +136,9 @@ def routes(query='web browser'):
             200, simple_page('More', 'A linked page loaded from the article.'), {'content-type': 'text/html'}),
         SAFARI: (200, browser, {'content-type': 'image/jpeg'}),
         ACID3: (200, fixture('acid3.html'), {'content-type': 'text/html'}),
+        HN: (200, fixture('hackernews.html'), {'content-type': 'text/html; charset=utf-8'}),
+        HN + 'hn.js': (200, b'', {'content-type': 'application/javascript'}),
+        DDG: (200, fixture('duckduckgo.html'), {'content-type': 'text/html; charset=utf-8'}),
         'https://acid3.acidtests.org': (200, fixture('acid3.html'), {'content-type': 'text/html'}),
         'http://acid3.acidtests.org/': (200, fixture('acid3.html'), {'content-type': 'text/html'}),
         JS_DEMO: (

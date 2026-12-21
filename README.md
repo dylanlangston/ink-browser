@@ -19,7 +19,9 @@ Wikipedia portal) and Wikipedia article pages.
 |  |  |  |
 |---|---|---|
 | <img src="screenshots/03-article-history.png" width="160" alt="Article features and links"><br>Long articles | <img src="screenshots/05-dark-mode.png" width="160" alt="Dark mode"><br>Dark mode | <img src="screenshots/06-acid3.png" width="160" alt="Acid3 test page running in Ink Browser with a 60/100 score"><br>Acid3 (60/100) |
-| <img src="screenshots/07-javascript.png" width="160" alt="A scripted page changed by inline and external JavaScript"><br>Scripted page | | |
+| <img src="screenshots/07-javascript.png" width="160" alt="A scripted page changed by inline and external JavaScript"><br>Scripted page | <img src="screenshots/08-menu.png" width="160" alt="Open browser menu with Home, Reload and Step JS"><br>Menu | <img src="screenshots/09-menu-step-js-on.png" width="160" alt="Menu with Step JS enabled"><br>Step JS enabled |
+| <img src="screenshots/10-js-step.png" width="160" alt="JavaScript single-step overlay"><br>JS stepping | <img src="screenshots/11-hackernews.png" width="160" alt="Hacker News front page"><br>Hacker News | <img src="screenshots/12-duckduckgo.png" width="160" alt="DuckDuckGo Lite search results"><br>DuckDuckGo Lite |
+| <img src="screenshots/13-settings.png" width="160" alt="Settings view with home page and search engine choices"><br>Settings | | |
 
 | Browse and read | Search |
 |---|---|
@@ -41,17 +43,26 @@ Wikipedia portal) and Wikipedia article pages.
   in order, with timers, event listeners and `document.write`; DOM changes
   re-render the page. Script size, instruction and timer caps keep runaway
   scripts inside the heap and watchdog budget.
-- **A small CSS subset**: compound selectors (`tag`, `.class`, `#id`) and
-  `display`, `visibility`, `font-size`, `text-align` and `white-space` rules
-  from inline styles and `<style>` blocks. Linked stylesheets and full CSS
-  layout are not implemented.
+- **A small CSS subset**: compound selectors (`tag`, `.class`, `#id`, with CSS
+  escapes) and `display`, `visibility`, `font-size`, `text-align`,
+  `white-space` and validated `color` rules from inline styles and `<style>`
+  blocks. Linked stylesheets and full CSS layout are not implemented.
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
-  URL pill with a globe and an in-pill stop/reload control, and a menu with
-  Home, Reload and a **Step JS** debug toggle. Tap links to follow them, drag
-  or swipe to scroll, and use the host's back key or chevron for history.
-- **Lightweight forms**: single-line text/search inputs submit GET forms with
-  hidden fields and selected `<select>` defaults — enough for the Wikipedia
-  portal search.
+  URL pill with an in-pill stop/reload control, and a menu with
+  Home, Reload, Settings and a **Step JS** debug toggle. The address bar is an
+  omnibar: it opens a valid URL directly and falls back to the configured
+  search engine for ordinary words. Tap links to follow them, drag or swipe to
+  scroll, and use the host's back key or chevron for history.
+- **Settings**: choose the home page and search engine (DuckDuckGo Lite by
+  default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
+  Yahoo Japan). Settings are saved in `/AppFiles/inkbrowser/settings.cfg` and
+  restored on the next launch.
+- **Lightweight forms**: text/search inputs and `<textarea>` fields submit GET
+  or POST forms with hidden fields and selected `<select>` defaults — enough
+  for the Wikipedia portal search and simple HTML search engines. Real
+  captured sites Hacker News and DuckDuckGo Lite are covered by UI tests and
+  screenshots; Google's current JS-only SERP is not supported, and old Reddit
+  returned HTTP 403 from this network.
 - **Images**: JPEG/PNG/BMP through the host decoder when small; GIF/WebP via
   the Lua codecs. Images are loaded in the background, capped per page and
   released on navigation to stay inside the host's 8-image limit.
@@ -67,9 +78,14 @@ Wikipedia portal) and Wikipedia article pages.
   `NodeIterator`/`TreeWalker`/`Range`, no SVG/canvas, and external scripts are
   limited to 192 KB each / 12 scripts per page.
 - **Acid3 runs** with the built-in suite and currently scores **60/100** in the
-  host test harness ([screenshot](screenshots/06-acid3.png)). It needs the
-  remaining DOM/CSSOM/SVG/RegExp features above to go higher; the score is
-  shown honestly rather than hidden.
+  host test harness ([screenshot](screenshots/06-acid3.png)) and **43/100** on
+  the XTOS 26121904 firmware under QEMU. It needs the remaining
+  DOM/CSSOM/SVG/RegExp features above to go higher; the score is shown honestly
+  rather than hidden.
+- **Acid1 and Acid2 are not supported**: both are pixel-perfect visual CSS
+  layout tests (CSS1 box/float/clear and CSS2.1 positioning/generated
+  content/backgrounds). This text-first renderer has no box model, floats,
+  borders or CSS backgrounds, so it does not pass either test.
 - No linked stylesheets, full CSS box model, flex/grid, tables-as-grid or SVG.
 - Single-step JS mode pauses before each bytecode instruction and advances one
   instruction per tap (menu → Step JS); it is meant for debugging small pages.

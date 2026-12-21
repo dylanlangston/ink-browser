@@ -25,7 +25,6 @@ local SKIP_TAGS = {
   audio = true,
   video = true,
   map = true,
-  textarea = true,
   math = true,
 }
 local CONTAINERS = {
@@ -237,7 +236,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local in_main, after_main = not only_main, false
   local stack = {}
   local overflow = 0
-  local st = { hidden = 0, href = nil, align = 'left', font = nil, quote = 0, list = {} }
+  local st = { hidden = 0, href = nil, align = 'left', font = nil, quote = 0, list = {}, transparent = false }
   local parser = { base = base, block_depth = 0, title = '' }
   local form = nil
   local sel = nil
@@ -350,6 +349,9 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if entry.font_changed then
       st.font = entry.prev_font
     end
+    if entry.transparent_changed then
+      st.transparent = entry.prev_transparent
+    end
     if entry.quote_changed then
       st.quote = st.quote - 1
     end
@@ -427,7 +429,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if raw or after_main then
       return
     end
-    if not in_main or st.hidden > 0 then
+    if not in_main or st.hidden > 0 or st.transparent then
       return
     end
     if pre_current then
@@ -449,6 +451,14 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local function apply_style(entry, props)
     if not props then
       return
+    end
+    if props.color ~= nil then
+      local transparent = props.color == 'transparent'
+      if transparent ~= st.transparent then
+        entry.transparent_changed = true
+        entry.prev_transparent = st.transparent
+        st.transparent = transparent
+      end
     end
     local align = props['text-align']
     if align == 'center' or align == 'right' or align == 'left' then
@@ -502,6 +512,16 @@ function Parser.parse(ctx, filename, base, layout, opts)
     layout:image(rec)
   end
 
+  local function add_field(attrs, fallback)
+    ensure_block()
+    layout:field({
+      name = attrs.name,
+      label = attrs.placeholder or attrs['aria-label'] or attrs.name or fallback,
+      value = attrs.value or '',
+      form = form,
+    })
+  end
+
   local function add_input(attrs)
     local kind = (attrs.type or 'text'):lower()
     if kind == 'hidden' then
@@ -523,13 +543,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if not TEXT_INPUTS[kind] then
       return
     end
-    ensure_block()
-    layout:field({
-      name = attrs.name,
-      label = attrs.placeholder or attrs['aria-label'] or attrs.name or 'Search',
-      value = attrs.value or '',
-      form = form,
-    })
+    add_field(attrs, 'Search')
   end
 
   function handlers.open(tag, attrs, selfclose)
@@ -654,6 +668,16 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if tag == 'input' then
       if attrs.hidden == nil and not display_hidden then
         add_input(attrs)
+      end
+      return
+    end
+    if tag == 'textarea' then
+      if attrs.hidden == nil and not display_hidden then
+        add_field(attrs, 'Text')
+      end
+      local entry = push(tag, { hidden_added = true })
+      if entry then
+        st.hidden = st.hidden + 1
       end
       return
     end

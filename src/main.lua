@@ -6,6 +6,7 @@ local GUARD = dofile('src/guard.lua')
 local Canvas = dofile('src/ui/canvas.lua')
 local View = dofile('src/view.lua')
 local Browser = dofile('src/browser.lua')
+local Settings = dofile('src/settings.lua')
 
 local function host_dark(ctx)
   local dark = false
@@ -34,6 +35,9 @@ function on_load(ctx)
   S.hits, S.history, S.forward = {}, {}, {}
   S.scroll, S.doc, S.loading, S.error = 0, nil, false, nil
   S.menu, S.js_step, S.js_page, S.js_gate, S.js_debug = false, false, nil, nil, nil
+  S.settings_open = false
+  S.settings_engines = Settings.ENGINES
+  S.settings = Settings.load(ctx)
   local sw, sh = 480, 800
   pcall(function()
     if ctx.screen then

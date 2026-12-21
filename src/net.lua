@@ -87,6 +87,7 @@ function Net.get(ctx, url, opts, cb)
     headers['Authorization'] = auth
   end
   local settled, hops, cancelled, job, busies = false, 0, false, nil, 0
+  local method, payload = opts.method, opts.body
   local final_url = url
   local function done(body, err, resp_headers, nbytes, status, at_url)
     if settled or cancelled then
@@ -129,6 +130,10 @@ function Net.get(ctx, url, opts, cb)
         headers['Authorization'] = nil
         headers['Cookie'] = nil
       end
+      if st == 303 or (method == 'POST' and st ~= 307 and st ~= 308) then
+        method, payload = nil, nil
+        headers['Content-Type'] = nil
+      end
       return send(next_url)
     end
     if st == 401 or st == 403 then
@@ -152,11 +157,11 @@ function Net.get(ctx, url, opts, cb)
       return
     end
     local req = { url = target, headers = headers, timeout_ms = opts.timeout_ms or 30000 }
-    if opts.method then
-      req.method = opts.method
+    if method then
+      req.method = method
     end
-    if opts.body then
-      req.body = opts.body
+    if payload then
+      req.body = payload
     end
     if opts.save then
       req.save = opts.save

@@ -48,11 +48,25 @@ On the Licorice 26121904 emulator with the network agent:
 - The portal's external JavaScript files were downloaded via the saved-file
   path; modern bundle syntax failed to compile and was logged/skipped, and the
   page still rendered. The JavaScript subset, DOM bridge, timers, external
-  scripts, single-step mode and Acid3 (60/100) are covered by the host-stub UI
-  and Lua tests.
+  scripts, single-step mode and Acid3 (60/100 in the host harness) are covered
+  by the host-stub UI and Lua tests.
+- Acid3 fetched from a local HTTP server through slirp's `10.0.2.2` gateway
+  runs on the device firmware and settled at **43/100** with no visible FAIL.
+  The timer-driven re-render race during initial layout was found and fixed on
+  this run; `setTimeout` timers and DOM re-renders were also verified with a
+  small local timer page.
+- Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
+  table-based story list, links, points/comments and search form on the device.
+- The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot
+  to override the home page and search engine; the Settings view showed the
+  persisted home page and selected FrogFind engine.
+- Google's current pages are JS-only (or an unsupported-browser page for old
+  user agents) and old Reddit returned HTTP 403 from this network, so neither
+  was validated as working.
 
 The host's `ctx.input:text` keyboard has not been exercised through QEMU yet;
-address/form editing is covered by the host-stub UI suite.
+address/form editing is covered by the host-stub UI suite. Acid1 and Acid2 are
+visual CSS layout tests and are not supported by the text-first renderer.
 
 ## Browser emulator / site
 

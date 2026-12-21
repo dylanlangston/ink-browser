@@ -437,7 +437,7 @@ function DOM.serialize(doc)
     elseif node.type == 'doctype' then
       add('<!DOCTYPE ' .. tostring(node.name or 'html') .. '>')
     elseif node.type == 'element' then
-      if node.tag == 'script' or (node.attrs.id and node.attrs.id:match('^%s+$')) then
+      if node.tag == 'script' then
         return
       end
       add('<' .. node.tag)

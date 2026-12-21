@@ -99,6 +99,42 @@ fetch(cctx, 'https://x.org/a', { user = 'u', pass = 'p' })
 eq(cseen[1].headers.Authorization, 'Basic B64(u:p)', 'auth on first hop')
 eq(cseen[2].headers.Authorization, nil, 'auth dropped across origins')
 
+local post_ctx, post_seen = host({ ok = true, status = 200, body = 'ok', headers = {} })
+local pb, pe = fetch(post_ctx, 'https://x.org/form', { method = 'POST', body = 'q=hi' })
+eq(pb, 'ok', 'post response returned')
+eq(pe, nil, 'post has no error')
+eq(post_seen[1].method, 'POST', 'post method sent')
+eq(post_seen[1].body, 'q=hi', 'post body sent')
+
+local post_redirect = {
+  ['https://x.org/p'] = { ok = true, status = 303, headers = { Location = '/done' }, body = '' },
+  ['https://x.org/done'] = { ok = true, status = 200, body = 'done', headers = {} },
+}
+local prctx, prseen = host(function(opts)
+  return post_redirect[opts.url]
+end)
+local prb = fetch(prctx, 'https://x.org/p', {
+  method = 'POST',
+  body = 'a=1',
+  headers = { ['Content-Type'] = 'application/x-www-form-urlencoded' },
+})
+eq(prb, 'done', 'post redirect followed')
+eq(prseen[1].method, 'POST', 'first post hop uses POST')
+eq(prseen[2].method, nil, '303 redirect drops POST method')
+eq(prseen[2].body, nil, '303 redirect drops POST body')
+eq(prseen[2].headers['Content-Type'], nil, '303 redirect drops content type')
+
+local keep_redirect = {
+  ['https://x.org/p'] = { ok = true, status = 307, headers = { Location = '/done' }, body = '' },
+  ['https://x.org/done'] = { ok = true, status = 200, body = 'done', headers = {} },
+}
+local krctx, krseen = host(function(opts)
+  return keep_redirect[opts.url]
+end)
+fetch(krctx, 'https://x.org/p', { method = 'POST', body = 'a=1' })
+eq(krseen[2].method, 'POST', '307 preserves POST method')
+eq(krseen[2].body, 'a=1', '307 preserves POST body')
+
 local loop = {}
 for i = 1, 12 do
   loop['https://x.org/' .. i] =

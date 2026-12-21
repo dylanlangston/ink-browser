@@ -24,13 +24,20 @@ eq(URL.normalize_input('  m.wikipedia.com  '), 'https://m.wikipedia.com', 'host 
 eq(URL.normalize_input('https://x.org/a#top'), 'https://x.org/a', 'fragment removed from input')
 eq(URL.normalize_input('//x.org/a'), 'https://x.org/a', 'scheme-relative input')
 eq(
-  URL.normalize_input('hello world'),
-  'https://en.wikipedia.org/w/index.php?search=hello%20world',
-  'plain words search'
+  URL.normalize_input('hello world', function(s)
+    return 'https://search/?q=' .. URL.urlencode(s)
+  end),
+  'https://search/?q=hello%20world',
+  'plain words use supplied search'
 )
 eq(URL.normalize_input('   '), nil, 'blank input ignored')
+eq(URL.normalize_url('localhost:8000/x'), 'http://localhost:8000/x', 'localhost defaults to http')
+eq(URL.normalize_url('mailto:a@b'), nil, 'non-web scheme is not a URL')
+eq(URL.normalize_url('just words'), nil, 'words are not a URL')
+eq(URL.normalize_url('https://'), nil, 'missing host is not a URL')
 eq(URL.urlencode('a b&c'), 'a%20b%26c', 'urlencode escapes')
 eq(URL.query({ { 'a', '1' }, { 'b', 'x y' } }), 'a=1&b=x%20y', 'query builder')
 eq(URL.query({ { '', 'ignored' }, { 'a', '' } }), 'a=', 'empty query name skipped')
+eq(URL.query({ { 'q', 'a&b=c' } }), 'q=a%26b%3Dc', 'query escapes reserved characters')
 eq(URL.is_web('https://x.org'), true, 'https is web')
 eq(URL.is_web('ftp://x.org'), false, 'ftp is not web')

@@ -3,6 +3,7 @@ local S = dofile('src/state.lua')
 local Async = dofile('src/async.lua')
 local NET = dofile('src/net.lua')
 local URL = dofile('src/url.lua')
+local Settings = dofile('src/settings.lua')
 local Stream = dofile('src/stream.lua')
 local Layout = dofile('src/layout.lua')
 local Parser = dofile('src/html/parser.lua')
@@ -144,7 +145,7 @@ end
 local schedule_timer
 
 local function schedule_rerender(page)
-  if page.rerender_scheduled or page.rerenders >= Browser.MAX_RERENDERS then
+  if page.rerender_scheduled or page.rerenders >= Browser.MAX_RERENDERS or not page.ready then
     return
   end
   page.rerender_scheduled = true
@@ -157,13 +158,24 @@ local function schedule_rerender(page)
       return
     end
     page.rerenders = page.rerenders + 1
-    local html = DOM.serialize(page.dom)
     render_counter = render_counter + 1
     local rtmp = 'r' .. tostring(render_counter % 1000) .. '.tmp'
-    write_file(rtmp, html)
-    local layout = Layout.new(S.fonts, { width = S.width or 480 })
-    local doc = Parser.parse(S.ctx, rtmp, page.base, layout, { max_images = 12 })
+    local ok, result = pcall(function()
+      local html = DOM.serialize(page.dom)
+      write_file(rtmp, html)
+      html = nil
+      local layout = Layout.new(S.fonts, { width = S.width or 480 })
+      local doc = Parser.parse(S.ctx, rtmp, page.base, layout, { max_images = 12 })
+      remove(rtmp)
+      return doc
+    end)
     remove(rtmp)
+    if not ok then
+      LOG.warn('js', 'rerender error ' .. tostring(result))
+      LOG.flush()
+      return
+    end
+    local doc = result
     if S.js_page ~= page or page.gen ~= gen or page.cancelled then
       return
     end
@@ -191,6 +203,7 @@ local function prepare_js(dom, base, page_gen)
     rerenders = 0,
     rerender_scheduled = false,
     cancelled = false,
+    ready = false,
   }
   schedule_timer = function(pg, timer)
     local delay = math.max(0, tonumber(timer.delay) or 0)
@@ -442,7 +455,9 @@ end
 
 function Browser.load(url, opts)
   opts = opts or {}
-  local target = URL.normalize_input(url)
+  local target = URL.normalize_input(url, function(query)
+    return Settings.search_url(S.settings, query)
+  end)
   if not target then
     return
   end
@@ -474,6 +489,7 @@ function Browser.load(url, opts)
   S.loading_url = target
   S.scroll = 0
   S.menu = false
+  S.settings_open = false
   invalidate()
   LOG.info('page', 'open ' .. target)
   counter = counter + 1
@@ -497,25 +513,31 @@ function Browser.load(url, opts)
   end
   local task = Async.spawn(function()
     Async.on_cancel(cleanup)
+    local req_headers = { ['Accept'] = NET.ACCEPT }
+    if opts.body ~= nil then
+      req_headers['Content-Type'] = opts.content_type or 'application/x-www-form-urlencoded'
+    end
     local result = Async.await(function(resolve)
       return NET.get(S.ctx, target, {
-        headers = { ['Accept'] = NET.ACCEPT },
+        headers = req_headers,
+        method = opts.method,
+        body = opts.body,
         save = { to = 'files', name = temp, keep = true, max_bytes = Browser.MAX_PAGE_BYTES },
         timeout_ms = 30000,
-      }, function(body, err, headers, nbytes, status, final_url)
-        resolve({ body, err, headers, nbytes, status, final_url })
+      }, function(body, err, resp_headers, nbytes, status, final_url)
+        resolve({ body, err, resp_headers, nbytes, status, final_url })
       end)
     end)
     if Async.cancelled() or mygen ~= gen then
       cleanup()
       return
     end
-    local err, headers, final_url = result[2], result[3], result[6]
+    local err, resp_headers, final_url = result[2], result[3], result[6]
     if err then
       return fail(err)
     end
     local base = final_url or target
-    local ctype = (NET.header(headers, 'content-type') or ''):lower()
+    local ctype = (NET.header(resp_headers, 'content-type') or ''):lower()
     if ctype:match('^image/') or ctype:find('pdf', 1, true) or ctype:find('octet%-stream', 1, true) then
       return fail('not_html')
     end
@@ -535,6 +557,7 @@ function Browser.load(url, opts)
         return cleanup()
       end
       page = prepare_js(dom, base, mygen)
+      S.js_page = page
       ran = run_page_scripts(page)
       if Async.cancelled() or mygen ~= gen then
         cleanup()
@@ -542,7 +565,10 @@ function Browser.load(url, opts)
       end
       if ran then
         write_file(temp, DOM.serialize(dom))
+        page.dom.dirty = false
       else
+        page.cancelled = true
+        S.js_page = nil
         page = nil
       end
     end
@@ -564,8 +590,11 @@ function Browser.load(url, opts)
     S.error = nil
     S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
     if page then
-      page.dom.dirty = false
+      page.ready = true
       S.js_page = page
+      if page.dom.dirty then
+        schedule_rerender(page)
+      end
     end
     job = nil
     LOG.info('page', 'ready ' .. base .. ' ' .. #doc.lines .. ' lines')
@@ -591,12 +620,16 @@ function Browser.load(url, opts)
   end
 end
 
+local function home_url()
+  return (S.settings and S.settings.home) or Browser.HOME
+end
+
 function Browser.start()
-  Browser.load(Browser.HOME, { record = false })
+  Browser.load(home_url(), { record = false })
 end
 
 function Browser.home()
-  Browser.load(Browser.HOME, { record = true })
+  Browser.load(home_url(), { record = true })
 end
 
 function Browser.follow(href)
@@ -665,7 +698,9 @@ end
 function Browser.edit_url()
   local current = S.loading and S.loading_url or S.url
   edit_text('Open address or search', current, function(value)
-    local next_url = URL.normalize_input(value)
+    local next_url = URL.normalize_input(value, function(query)
+      return Settings.search_url(S.settings, query)
+    end)
     if next_url then
       Browser.load(next_url, { record = true })
     end
@@ -691,6 +726,10 @@ function Browser.submit_form(field, value)
     return
   end
   local query = URL.query(fields)
+  if form and form.method == 'POST' then
+    Browser.load(action, { record = true, method = 'POST', body = query })
+    return
+  end
   local sep = action:find('?', 1, true) and '&' or '?'
   local target = action .. (query ~= '' and (sep .. query) or '')
   Browser.load(target, { record = true })
@@ -732,6 +771,54 @@ end
 function Browser.toggle_js_step()
   S.js_step = not S.js_step
   S.menu = false
+  invalidate()
+end
+
+function Browser.open_settings()
+  S.menu = false
+  S.settings_open = true
+  invalidate()
+end
+
+function Browser.close_settings()
+  if S.settings_open then
+    S.settings_open = false
+    invalidate()
+  end
+end
+
+function Browser.set_home(url)
+  local target = URL.normalize_url(url)
+  if not target then
+    return
+  end
+  S.settings = S.settings or Settings.default()
+  S.settings.home = target
+  Settings.save(S.ctx, S.settings)
+  invalidate()
+end
+
+function Browser.edit_home()
+  local current = (S.settings and S.settings.home) or Settings.DEFAULT_HOME
+  edit_text('Home page', current, function(value)
+    if URL.trim(value) == '' then
+      Browser.set_home(Settings.DEFAULT_HOME)
+      return
+    end
+    local target = URL.normalize_url(value)
+    if target then
+      Browser.set_home(target)
+    end
+  end)
+end
+
+function Browser.set_engine(id)
+  if not Settings.engine_by_id(id) then
+    return
+  end
+  S.settings = S.settings or Settings.default()
+  S.settings.engine = id
+  Settings.save(S.ctx, S.settings)
   invalidate()
 end
 

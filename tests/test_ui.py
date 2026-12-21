@@ -208,6 +208,124 @@ class BrowserTest(unittest.TestCase):
                             for u in requests), requests)
         self.assertIn('Search results page', host.texts())
 
+    def test_form_get_action_query_encoding_and_empty_cancel(self):
+        requests = []
+        page = (b'<html><head><title>Form</title></head><body><main>'
+                b'<form action="/find?site=1" method="get">'
+                b'<input name="q" type="search" placeholder="Find"></form></main></body></html>')
+        result = b'<html><head><title>Found</title></head><body><main><p>Find result page</p></main></body></html>'
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/find': (200, result, {'content-type': 'text/html'}),
+        }
+        host = boot(router(routes, requests))
+        host.tap_label('Find')
+        host.type_text('   ')
+        pump(host)
+        self.assertFalse(any('/find?' in u for u in requests), requests)
+        self.assertTrue(any('Find' in t for t in host.texts()), host.texts())
+        host.tap_label('Find')
+        host.type_text('a&b=c')
+        pump(host)
+        self.assertIn('https://m.wikipedia.com/find?site=1&q=a%26b%3Dc', requests)
+        self.assertIn('Find result page', host.texts())
+
+    def test_form_post_and_textarea_search(self):
+        posts = []
+        page = (b'<html><head><title>Search</title></head><body><main>'
+                b'<form action="/search" method="post">'
+                b'<input type="hidden" name="hl" value="en">'
+                b'<textarea name="q" aria-label="Search"></textarea>'
+                b'<button type="submit">Go</button></form></main></body></html>')
+        result = b'<html><head><title>Results</title></head><body><main><p>Posted search results</p></main></body></html>'
+
+        def search(url, headers, method='GET', payload=None):
+            body = payload.decode() if isinstance(payload, bytes) else payload
+            posts.append((url, method, body))
+            return 200, result, {'content-type': 'text/html'}
+
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/search': search,
+        }
+        host = boot(router(routes))
+        host.tap_label('Search')
+        host.type_text('web browser')
+        pump(host)
+        self.assertEqual(posts, [('https://m.wikipedia.com/search', 'POST', 'hl=en&q=web%20browser')])
+        self.assertIn('Posted search results', host.texts())
+
+    def test_hackernews_style_table_story_and_search_form(self):
+        requests = []
+        page = b'''<html><head><title>Hacker News</title></head><body><center>
+<table id="hnmain">
+<tr><td><a href="news">Hacker News</a> <a href="login">login</a></td></tr>
+<tr><td><span class="titleline"><a href="https://example.org/story">A story</a></span>
+<span class="sitestr">example.org</span></td></tr>
+<tr><td>123 points by someone 1 hour ago | <a href="item?id=1">45 comments</a></td></tr>
+</table>
+<form method="get" action="//hn.algolia.com/">Search: <input type="text" name="q"></form>
+</center><script src="hn.js"></script></body></html>'''
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/item?id=1': (200, b'<html><body><main><p>Item page</p></main></body></html>',
+                                                  {'content-type': 'text/html'}),
+            'https://example.org/story': (200, b'<html><body><main><p>Story page</p></main></body></html>',
+                                          {'content-type': 'text/html'}),
+            'https://hn.algolia.com/': (200, b'<html><body><main><p>HN search results</p></main></body></html>',
+                                        {'content-type': 'text/html'}),
+        }
+        host = boot(router(routes, requests))
+        texts = host.texts()
+        self.assertTrue(any('Hacker News' in t for t in texts), texts)
+        self.assertTrue(any('A story' in t for t in texts), texts)
+        self.assertTrue(any('123 points' in t for t in texts), texts)
+        tap_link(host, 'comments')
+        pump(host)
+        self.assertIn('Item page', host.texts())
+        host.key('back')
+        pump(host)
+        host.tap_label('q')
+        host.type_text('rust')
+        pump(host)
+        self.assertIn('https://hn.algolia.com/?q=rust', requests)
+        self.assertIn('HN search results', host.texts())
+
+    def test_hackernews_capture_renders(self):
+        host = boot(router({
+            HOME: (301, b'', {'location': 'https://news.ycombinator.com/'}),
+            'https://news.ycombinator.com/': (200, fixture('hackernews.html'), {'content-type': 'text/html'}),
+            'https://news.ycombinator.com/hn.js': (200, b'', {'content-type': 'application/javascript'}),
+        }))
+        texts = host.texts()
+        self.assertTrue(any('Hacker News' in t for t in texts), texts)
+        self.assertTrue(any('comments' in t for t in texts), texts)
+
+    def test_duckduckgo_lite_capture_and_post_search(self):
+        posts = []
+        results = b'<html><head><title>DDG results</title></head><body><main><p>DDG new results</p></main></body></html>'
+
+        def ddg(url, headers, method='GET', payload=None):
+            body = payload.decode() if isinstance(payload, bytes) else payload
+            posts.append((url, method, body))
+            return 200, results, {'content-type': 'text/html; charset=utf-8'}
+
+        host = boot(router({
+            HOME: (301, b'', {'location': 'https://lite.duckduckgo.com/lite/?q=web+browser'}),
+            'https://lite.duckduckgo.com/lite/?q=web+browser': (
+                200, fixture('duckduckgo.html'), {'content-type': 'text/html; charset=utf-8'}),
+            'https://lite.duckduckgo.com/lite/': ddg,
+        }))
+        texts = host.texts()
+        self.assertTrue(any('DuckDuckGo' in t for t in texts), texts)
+        host.tap_label('q')
+        host.type_text('rust')
+        pump(host)
+        self.assertEqual(posts[0][0], 'https://lite.duckduckgo.com/lite/')
+        self.assertEqual(posts[0][1], 'POST')
+        self.assertIn('q=rust', posts[0][2] or '')
+        self.assertIn('DDG new results', host.texts())
+
     def test_address_bar_edits_and_reloads(self):
         requests = []
         host = boot(router(portal_routes(article_routes()), requests))
@@ -227,7 +345,7 @@ class BrowserTest(unittest.TestCase):
     def test_address_bar_plain_words_search(self):
         requests = []
         routes = portal_routes({
-            'https://en.wikipedia.org/w/index.php?search=': (
+            'https://lite.duckduckgo.com/lite/': (
                 200, b'<html><head><title>Search web</title></head><body><p>Found page</p></body></html>',
                 {'content-type': 'text/html'}),
         })
@@ -235,9 +353,87 @@ class BrowserTest(unittest.TestCase):
         host.tap(*ADDRESS)
         host.type_text('web browser')
         pump(host)
-        self.assertTrue(any(u.startswith('https://en.wikipedia.org/w/index.php?search=web%20browser') for u in requests),
-                        requests)
+        self.assertTrue(any(u == 'https://lite.duckduckgo.com/lite/?q=web%20browser' for u in requests), requests)
         self.assertIn('Found page', host.texts())
+
+    def test_address_bar_omnibar_prefers_urls_and_falls_back_to_search(self):
+        requests = []
+        routes = portal_routes({
+            'https://example.com/path': (
+                200, b'<html><head><title>Direct</title></head><body><p>Direct URL page</p></body></html>',
+                {'content-type': 'text/html'}),
+            'https://lite.duckduckgo.com/lite/': (
+                200, b'<html><head><title>Search</title></head><body><p>Search fallback page</p></body></html>',
+                {'content-type': 'text/html'}),
+        })
+        host = boot(router(routes, requests))
+        host.tap(*ADDRESS)
+        host.type_text('example.com/path')
+        pump(host)
+        self.assertIn('https://example.com/path', requests)
+        self.assertIn('Direct URL page', host.texts())
+        host.tap(*ADDRESS)
+        host.type_text('what is a browser')
+        pump(host)
+        self.assertIn('https://lite.duckduckgo.com/lite/?q=what%20is%20a%20browser', requests)
+        self.assertIn('Search fallback page', host.texts())
+
+    def test_settings_search_engine_home_page_and_persistence(self):
+        requests = []
+        routes = portal_routes({
+            'https://frogfind.com/': (
+                200, b'<html><head><title>FrogFind</title></head><body><p>FrogFind results</p></body></html>',
+                {'content-type': 'text/html'}),
+            'https://example.org/': (
+                200, b'<html><head><title>Custom home</title></head><body><p>Custom home page</p></body></html>',
+                {'content-type': 'text/html'}),
+        })
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-settings-'))
+        host = Host(ROOT, work, net=router(routes, requests))
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Settings' in t for t in host.texts()), host.texts())
+        host.tap_label('Settings')
+        host.draw()
+        texts = host.texts()
+        self.assertTrue(any('Home page' in t for t in texts), texts)
+        self.assertTrue(any('DuckDuckGo Lite' in t for t in texts), texts)
+        self.assertTrue(any('FrogFind' in t for t in texts), texts)
+        self.assertTrue(any('Baidu' in t for t in texts), texts)
+        self.assertTrue(any('Yandex' in t for t in texts), texts)
+        host.tap_label('FrogFind')
+        host.draw()
+        self.assertTrue(any('FrogFind' in t and '•' in t for t in host.texts()), host.texts())
+        host.tap_label('https://m.wikipedia.com/')
+        self.assertIsNotNone(host.pending_input)
+        self.assertEqual(host.initial_text(), 'https://m.wikipedia.com/')
+        host.type_text('https://example.org/')
+        pump(host)
+        host.tap_label('Done')
+        host.draw()
+        self.assertIsNone(host.pending_input)
+        host.tap(*ADDRESS)
+        host.type_text('cats')
+        pump(host)
+        self.assertIn('https://frogfind.com/?q=cats', requests)
+        self.assertIn('FrogFind results', host.texts())
+        cfg = (host.sandbox / 'settings.cfg').read_text()
+        self.assertIn('engine=frogfind', cfg)
+        self.assertIn('home=https://example.org/', cfg)
+        host.tap(*MENU)
+        host.tap_label('Home')
+        pump(host)
+        self.assertIn('Custom home page', host.texts())
+        host2 = Host(ROOT, work, net=router(routes, requests))
+        pump(host2)
+        self.assertIn('Custom home page', host2.texts())
+        requests.clear()
+        host2.tap(*ADDRESS)
+        host2.type_text('dogs')
+        pump(host2)
+        self.assertIn('https://frogfind.com/?q=dogs', requests)
+        self.assertIn('FrogFind results', host2.texts())
 
     def test_article_images_load_including_lua_webp_and_release(self):
         webp_bytes = webp(32, 32, 90)

@@ -61,16 +61,20 @@ end
 
 local doc = parse([[
 <html><head><title>Hello &amp; World</title>
-<style>.no { display: none } .mid { text-align: center }</style></head>
+<style>.no { display: none } .mid { text-align: center } #\ { color: transparent; color: hsla(0, 0, 0, 1) } .ink { color: black }</style></head>
 <body><header>outside header</header>
 <main><h1>Heading</h1><p class="mid">Visible text with <a href="next">link</a>.</p>
 <div class="no">hidden text</div>
+<div id=" ">transparent text</div>
+<div id=" "><span class="ink">visible override</span></div>
 <p hidden>hidden attribute</p></main></body></html>
 ]])
 eq(doc.title, 'Hello & World', 'title decoded')
 check(has_text(doc, 'Heading'), 'heading rendered')
 check(has_text(doc, 'Visible text with link.'), 'paragraph and link rendered')
 check(not has_text(doc, 'hidden text'), 'CSS display none skipped')
+check(not has_text(doc, 'transparent text'), 'collapsed invalid color falls back to transparent')
+check(has_text(doc, 'visible override'), 'opaque child overrides transparent ancestor')
 check(not has_text(doc, 'hidden attribute'), 'hidden attribute skipped')
 check(not has_text(doc, 'outside header'), 'main-only skips outside chrome')
 local heading = line_with(doc, 'Heading')
@@ -116,6 +120,23 @@ eq(#field.form.hidden, 1, 'hidden form input captured')
 eq(field.form.hidden[1][1], 'family', 'hidden input name')
 eq(field.form.hidden[1][2], 'wikipedia', 'hidden input value')
 eq(field.form.defaults.language, 'en', 'selected option captured')
+
+local ta = parse([[
+<form action="/go" method="post">
+<textarea name="q" aria-label="Search">default text</textarea>
+</form>
+]])
+local ta_field
+for _, l in ipairs(ta.lines) do
+  if l.kind == 'field' then
+    ta_field = l.field
+  end
+end
+check(ta_field ~= nil, 'textarea becomes a field')
+eq(ta_field.name, 'q', 'textarea name kept')
+eq(ta_field.label, 'Search', 'textarea aria-label used')
+eq(ta_field.form.method, 'POST', 'form method kept')
+check(not has_text(ta, 'default text'), 'textarea content does not render as body text')
 
 local imgs = parse([[
 <main><p>Intro <a href="/book"><img src="//cdn.example.org/cover.jpg" width="250" height="163" alt="Cover"></a></p>

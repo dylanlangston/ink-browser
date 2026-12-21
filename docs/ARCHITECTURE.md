@@ -66,7 +66,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   `builtins.lua`, `vm.lua` (resumable stack VM with call frames and catch
   handlers) and `dom.lua` (bounded DOM builder/serializer plus JS DOM bridge).
 - **`src/view.lua`** draws the minimal top bar (back/forward chevrons, URL pill
-  with globe and stop/reload, menu dots), the menu/JS-step overlay, page
+  with stop/reload, menu dots), the menu/JS-step overlay, page
   content, links and forms, and registers hit regions.
 - **Foundation modules**: `src/async.lua` (cooperative sliced tasks),
   `src/stream.lua` (64 KB-safe file I/O), `src/guard.lua`, `src/log.lua`,

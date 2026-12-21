@@ -7,6 +7,7 @@ CSS.PROPS = {
   ['font-size'] = true,
   ['text-align'] = true,
   ['white-space'] = true,
+  ['color'] = true,
 }
 
 local function trim(s)
@@ -31,16 +32,74 @@ local function strip_comments(s)
   return table.concat(out)
 end
 
+local function valid_color(value)
+  if value == 'transparent' or value == 'currentcolor' or value == 'inherit' then
+    return true
+  end
+  if
+    value:match('^#%x%x%x$')
+    or value:match('^#%x%x%x%x$')
+    or value:match('^#%x%x%x%x%x%x$')
+    or value:match('^#%x%x%x%x%x%x%x%x$')
+    or value:match('^[a-z]+$')
+  then
+    return true
+  end
+  local fn, body = value:match('^([a-z]+)%((.-)%)$')
+  if not fn then
+    return false
+  end
+  local args = {}
+  for part in body:gmatch('[^,]+') do
+    args[#args + 1] = trim(part)
+  end
+  local function number(s)
+    return s:match('^[+-]?%d*%.?%d+$') ~= nil
+  end
+  local function percent(s)
+    return s:match('^[+-]?%d*%.?%d+%%$') ~= nil
+  end
+  local function alpha(s)
+    return number(s) or percent(s)
+  end
+  if fn == 'rgb' or fn == 'rgba' then
+    if #args ~= (fn == 'rgb' and 3 or 4) then
+      return false
+    end
+    for i = 1, 3 do
+      if not number(args[i]) and not percent(args[i]) then
+        return false
+      end
+    end
+    if #args == 4 and not alpha(args[4]) then
+      return false
+    end
+    return true
+  elseif fn == 'hsl' or fn == 'hsla' then
+    if #args ~= (fn == 'hsl' and 3 or 4) then
+      return false
+    end
+    if not number(args[1]) or not percent(args[2]) or not percent(args[3]) then
+      return false
+    end
+    if #args == 4 and not alpha(args[4]) then
+      return false
+    end
+    return true
+  end
+  return false
+end
+
 local function parse_decls(text)
   local props = nil
   for part in (text or ''):gmatch('[^;]+') do
     local name, value = part:match('^%s*([%w%-]+)%s*:%s*(.-)%s*$')
     if name then
       name = name:lower()
-      value = value:gsub('%s*!important%s*$', ''):lower()
-      if CSS.PROPS[name] then
+      value = trim(value:gsub('%s*!important%s*$', '')):lower()
+      if CSS.PROPS[name] and (name ~= 'color' or valid_color(value)) then
         props = props or {}
-        props[name] = trim(value)
+        props[name] = value
       end
     end
   end
@@ -51,36 +110,108 @@ CSS.inline = function(text)
   return parse_decls(text)
 end
 
-local function parse_selector(sel)
-  sel = trim(sel)
-  if sel == '' or sel:find('[%s>+~:%[%]@%*]') then
+local function trim_selector(s)
+  s = tostring(s or ''):gsub('^%s+', '')
+  while #s > 0 and s:sub(-1):match('%s') do
+    local backslashes = 0
+    local i = #s - 1
+    while i >= 1 and s:sub(i, i) == '\\' do
+      backslashes = backslashes + 1
+      i = i - 1
+    end
+    if backslashes % 2 == 1 then
+      break
+    end
+    s = s:sub(1, -2)
+  end
+  return s
+end
+
+local function utf8_char(cp)
+  if cp < 128 then
+    return string.char(cp)
+  elseif cp < 2048 then
+    return string.char(192 + math.floor(cp / 64), 128 + cp % 64)
+  elseif cp < 65536 then
+    return string.char(224 + math.floor(cp / 4096), 128 + math.floor(cp / 64) % 64, 128 + cp % 64)
+  end
+  return string.char(
+    240 + math.floor(cp / 262144),
+    128 + math.floor(cp / 4096) % 64,
+    128 + math.floor(cp / 64) % 64,
+    128 + cp % 64
+  )
+end
+
+local function read_ident(s, i)
+  local out = {}
+  local n = #s
+  while i <= n do
+    local c = s:sub(i, i)
+    if c:match('[%w%-_]') or c:byte() >= 128 then
+      out[#out + 1] = c
+      i = i + 1
+    elseif c == '\\' and i < n then
+      local j = i + 1
+      local hex = ''
+      while j <= n and #hex < 6 and s:sub(j, j):match('%x') do
+        hex = hex .. s:sub(j, j)
+        j = j + 1
+      end
+      if #hex > 0 then
+        if j <= n and s:sub(j, j):match('%s') then
+          j = j + 1
+        end
+        out[#out + 1] = utf8_char(tonumber(hex, 16) or 0)
+        i = j
+      else
+        local ch = s:sub(i + 1, i + 1)
+        if ch ~= '\n' and ch ~= '\r' and ch ~= '\f' then
+          out[#out + 1] = ch
+          i = i + 2
+        else
+          return nil
+        end
+      end
+    else
+      break
+    end
+  end
+  if #out == 0 then
     return nil
   end
-  local tag = sel:match('^([%a][%w%-]*)')
-  local rest = sel
-  if tag then
-    tag = tag:lower()
-    rest = sel:sub(#tag + 1)
+  return table.concat(out), i
+end
+
+local function parse_selector(sel)
+  sel = trim_selector(sel)
+  if sel == '' then
+    return nil
   end
-  local id, classes = nil, nil
-  while #rest > 0 do
-    local c = rest:sub(1, 1)
+  local i, n = 1, #sel
+  local tag, id, classes = nil, nil, nil
+  if sel:sub(1, 1):match('[%a_\\]') then
     local name
-    if c == '#' then
-      name = rest:match('^#([%w%-_]+)')
+    name, i = read_ident(sel, i)
+    if not name then
+      return nil
+    end
+    tag = name:lower()
+  end
+  while i <= n do
+    local c = sel:sub(i, i)
+    if c == '#' or c == '.' then
+      local name
+      name, i = read_ident(sel, i + 1)
       if not name then
         return nil
       end
-      id = name
-      rest = rest:sub(#name + 2)
-    elseif c == '.' then
-      name = rest:match('^%.([%w%-_]+)')
-      if not name then
-        return nil
+      if c == '#' then
+        id = name
+      else
+        classes = classes or {}
+        classes[#classes + 1] = name
       end
-      classes = classes or {}
-      classes[#classes + 1] = name
-      rest = rest:sub(#name + 2)
     else
       return nil
     end

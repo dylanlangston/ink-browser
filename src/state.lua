@@ -16,6 +16,8 @@ local S = {
   content_h = 736,
   menu = false,
   js_step = false,
+  settings_open = false,
+  settings = { home = 'https://m.wikipedia.com/', engine = 'ddg' },
 }
 
 if package and package.loaded then

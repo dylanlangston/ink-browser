@@ -115,21 +115,66 @@ function URL.absolute(base, href)
   return nil
 end
 
-function URL.normalize_input(text)
+function URL.normalize_url(text)
   local s = URL.trim(text)
   if s == '' then
     return nil
   end
-  if s:match('^%a[%w+.-]*://') then
+  local scheme, rest = s:match('^(%a[%w+.-]*)://(.*)$')
+  if scheme then
+    scheme = scheme:lower()
+    if scheme ~= 'http' and scheme ~= 'https' then
+      return nil
+    end
+    local host = rest:match('^([^/?#]+)')
+    if not host or host == '' then
+      return nil
+    end
     return URL.without_fragment(s)
   end
   if s:sub(1, 2) == '//' then
+    local host = s:sub(3):match('^([^/?#]+)')
+    if not host or host == '' then
+      return nil
+    end
     return 'https:' .. URL.without_fragment(s)
   end
-  if not s:find('%s') and (s:find('%.') or s:find(':', 1, true) or s:lower() == 'localhost') then
-    return 'https://' .. URL.without_fragment(s)
+  if s:find('%s') then
+    return nil
   end
-  return 'https://en.wikipedia.org/w/index.php?search=' .. URL.urlencode(s)
+  local host = s:match('^([^/?#]+)') or ''
+  if host == '' or host:sub(1, 1) == '.' then
+    return nil
+  end
+  local lower = host:lower()
+  if lower == 'localhost' or lower:match('^localhost:') then
+    return 'http://' .. URL.without_fragment(s)
+  end
+  if s:match('^[%a][%w+.-]*:') then
+    local prefix = s:match('^([^:]+):')
+    if prefix and not prefix:find('%.') then
+      return nil
+    end
+  end
+  if not host:find('%.') then
+    return nil
+  end
+  return 'https://' .. URL.without_fragment(s)
+end
+
+function URL.normalize_input(text, search)
+  local s = URL.trim(text)
+  if s == '' then
+    return nil
+  end
+  local target = URL.normalize_url(s)
+  if target then
+    return target
+  end
+  if type(search) == 'function' then
+    return search(s)
+  end
+  return nil
 end
 
 function URL.query(pairs)

@@ -181,6 +181,13 @@ check(serialized:find('three', 1, true) ~= nil, 'created element serialized')
 check(serialized:find('data-x="1"', 1, true) ~= nil, 'attribute mutation serialized')
 check(not serialized:find('<script', 1, true), 'scripts stripped from rendered DOM')
 dom_run([[
+var s = document.createElement('div');
+s.id = ' ';
+s.appendChild(document.createTextNode('kept'));
+document.body.appendChild(s);
+]])
+check(DOM.serialize(doc):find('id=" "', 1, true) ~= nil, 'whitespace id elements stay serialized')
+dom_run([[
 var body = document.body;
 var b = document.createElement('button');
 var n = 0;

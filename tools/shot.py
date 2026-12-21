@@ -5,10 +5,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from harness import Host
-from demo import ACID3, JS_DEMO, router, routes, workdir
+from demo import ACID3, DDG_QUERY, HN, JS_DEMO, router, routes, workdir
 
 SHOTS = ROOT / 'screenshots'
 ADDRESS = (200, 32)
+MENU = (456, 32)
 
 
 def pump(host, ms=5000):
@@ -71,6 +72,51 @@ def main():
     scripted.type_text(JS_DEMO)
     pump(scripted, 3000)
     shot(scripted, '07-javascript.png')
+
+    menu = Host(ROOT, workdir(), net=router(routes()))
+    pump(menu)
+    menu.tap(*MENU)
+    menu.draw()
+    shot(menu, '08-menu.png')
+    menu.tap_label('Step JS: off')
+    menu.draw()
+    menu.tap(*MENU)
+    menu.draw()
+    shot(menu, '09-menu-step-js-on.png')
+
+    step = Host(ROOT, workdir(), net=router(routes()))
+    pump(step)
+    step.tap(*MENU)
+    step.draw()
+    step.tap_label('Step JS: off')
+    step.draw()
+    step.tap(*ADDRESS)
+    step.type_text(JS_DEMO)
+    step.advance(20)
+    step.draw()
+    shot(step, '10-js-step.png')
+
+    hn = Host(ROOT, workdir(), net=router(routes()))
+    pump(hn)
+    hn.tap(*ADDRESS)
+    hn.type_text(HN)
+    pump(hn, 3000)
+    shot(hn, '11-hackernews.png')
+
+    ddg = Host(ROOT, workdir(), net=router(routes()))
+    pump(ddg)
+    ddg.tap(*ADDRESS)
+    ddg.type_text(DDG_QUERY)
+    pump(ddg, 3000)
+    shot(ddg, '12-duckduckgo.png')
+
+    settings = Host(ROOT, workdir(), net=router(routes()))
+    pump(settings)
+    settings.tap(*MENU)
+    settings.draw()
+    settings.tap_label('Settings')
+    settings.draw()
+    shot(settings, '13-settings.png')
 
 
 if __name__ == '__main__':

@@ -48,16 +48,6 @@ local function chevron(g, x, cy, dir, enabled)
   g:line(x - dx, cy, x + dx, cy + 10, { line_width = w })
 end
 
-local function globe(g, cx, cy, r)
-  g:circle(cx, cy, r, { line_width = 2 })
-  g:line(cx, cy - r, cx, cy + r, { line_width = 1 })
-  g:line(cx - r, cy, cx + r, cy, { line_width = 1 })
-  local h = math.floor(r * 0.55)
-  local half = math.floor(math.sqrt(r * r - h * h))
-  g:line(cx - half, cy - h, cx + half, cy - h, { line_width = 1 })
-  g:line(cx - half, cy + h, cx + half, cy + h, { line_width = 1 })
-end
-
 local function reload_icon(g, cx, cy, loading)
   if loading then
     g:line(cx - 7, cy - 7, cx + 7, cy + 7, { line_width = 3 })
@@ -65,7 +55,7 @@ local function reload_icon(g, cx, cy, loading)
     return
   end
   local r = 9
-  local a0, a1 = math.rad(40), math.rad(320)
+  local a0, a1 = math.rad(50), math.rad(310)
   local pts = {}
   for i = 0, 14 do
     local ang = a0 + (a1 - a0) * i / 14
@@ -74,16 +64,13 @@ local function reload_icon(g, cx, cy, loading)
   end
   g:polyline(pts, { line_width = 2 })
   local ex, ey = cx + math.cos(a1) * r, cy + math.sin(a1) * r
-  for _, off in ipairs({ -0.55, 0.55 }) do
-    local ang = a1 + math.pi + off
-    g:line(
-      math.floor(ex + 0.5),
-      math.floor(ey + 0.5),
-      math.floor(ex + math.cos(ang) * 8 + 0.5),
-      math.floor(ey + math.sin(ang) * 8 + 0.5),
-      { line_width = 2 }
-    )
-  end
+  local fx, fy = -math.sin(a1), math.cos(a1)
+  local nx, ny = -fy, fx
+  local bx, by = ex - fx * 7, ey - fy * 7
+  local wing = 4
+  local w1x, w1y = math.floor(bx + nx * wing + 0.5), math.floor(by + ny * wing + 0.5)
+  local w2x, w2y = math.floor(bx - nx * wing + 0.5), math.floor(by - ny * wing + 0.5)
+  g:polyline({ w1x, w1y, math.floor(ex + 0.5), math.floor(ey + 0.5), w2x, w2y, w1x, w1y }, { line_width = 2 })
 end
 
 local function draw_top(g, fonts)
@@ -119,19 +106,18 @@ local function draw_top(g, fonts)
   local px, py, pw, ph = 96, 9, w - 96 - 46, 46
   local radius = math.floor(ph / 2)
   g:rect(px, py, pw, ph, { radius = radius, line_width = 2 })
-  globe(g, px + 24, py + radius, 10)
   local loading = S.loading == true
   local url = (loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
   local small = fonts.small
-  local text_x = px + 44
-  local text_w = math.max(40, pw - 44 - 44)
+  local btn_x = px + pw - 42
+  local text_x = px + 16
+  local text_w = math.max(40, btn_x - text_x - 8)
   g:text(
     text_x,
     py + math.floor((ph - (small.line_height or 20)) / 2) + 1,
     Text.short(small, url, text_w),
     opts_for(small)
   )
-  local btn_x = px + pw - 42
   reload_icon(g, btn_x + 21, py + radius, loading)
   S.hits[#S.hits + 1] = {
     x = px,
@@ -198,13 +184,23 @@ local function draw_menu(g, fonts)
       end,
     },
     {
+      label = S.settings_open and 'Close settings' or 'Settings',
+      fn = function()
+        if S.settings_open then
+          Browser.close_settings()
+        else
+          Browser.open_settings()
+        end
+      end,
+    },
+    {
       label = S.js_step and 'Step JS: on' or 'Step JS: off',
       fn = function()
         Browser.toggle_js_step()
       end,
     },
   }
-  local pw, row_h = 156, 42
+  local pw, row_h = 176, 42
   local px, py = S.w - pw - View.M, View.TOP + 4
   local ph = #items * row_h + 8
   g:rect(px, py, pw, ph, { radius = 8, fill = true, color = 0 })
@@ -224,6 +220,70 @@ local function draw_menu(g, fonts)
       action = item.fn,
     }
   end
+end
+
+local function draw_settings(g, fonts)
+  local small = fonts.small
+  local medium = fonts.medium
+  local large = fonts.large or medium
+  local left = View.M
+  local tw = S.w - 2 * View.M
+  local y = View.TOP + 20
+  g:text(left, y, 'Settings', opts_for(large))
+  y = y + 46
+  g:text(left, y, 'Home page', opts_for(small))
+  y = y + 26
+  local home_h = 44
+  g:rect(left, y, tw, home_h, { radius = 10, line_width = 2 })
+  local home = (S.settings and S.settings.home) or 'https://m.wikipedia.com/'
+  g:text(left + 14, y + 10, Text.short(small, home, tw - 28), opts_for(small))
+  S.hits[#S.hits + 1] = {
+    x = left,
+    y = y,
+    w = tw,
+    h = home_h,
+    action = function()
+      Browser.edit_home()
+    end,
+  }
+  y = y + home_h + 10
+  g:text(left, y, 'Tap to change; leave blank to reset.', opts_for(small))
+  y = y + 36
+  g:text(left, y, 'Search engine', opts_for(small))
+  y = y + 26
+  local engines = S.settings_engines or {}
+  local selected = (S.settings and S.settings.engine) or 'ddg'
+  local row_h, gap = 44, 4
+  for _, engine in ipairs(engines) do
+    local active = engine.id == selected
+    g:rect(left, y, tw, row_h, { radius = 10, line_width = active and 3 or 1 })
+    local label = (active and '• ' or '  ') .. engine.label
+    g:text(left + 14, y + 10, label, opts_for(medium))
+    S.hits[#S.hits + 1] = {
+      x = left,
+      y = y,
+      w = tw,
+      h = row_h,
+      action = function()
+        Browser.set_engine(engine.id)
+      end,
+    }
+    y = y + row_h + gap
+  end
+  local bw, bh = 160, 44
+  local bx, by = math.floor((S.w - bw) / 2), math.min(y + 18, S.h - 76)
+  g:rect(bx, by, bw, bh, { radius = 10, line_width = 2 })
+  local lw = Text.width(medium, 'Done')
+  g:text(bx + math.floor((bw - lw) / 2), by + 9, 'Done', opts_for(medium))
+  S.hits[#S.hits + 1] = {
+    x = bx,
+    y = by,
+    w = bw,
+    h = bh,
+    action = function()
+      Browser.close_settings()
+    end,
+  }
 end
 
 local function draw_content(g, fonts, doc)
@@ -382,7 +442,9 @@ function View.draw(g)
   local fonts = S.fonts
   S.hits = S.hits or {}
   S.content_h = math.max(60, S.h - View.TOP)
-  if S.doc then
+  if S.settings_open then
+    draw_settings(g, fonts)
+  elseif S.doc then
     draw_content(g, fonts, S.doc)
   elseif S.error then
     draw_center(g, fonts, 'Could not open page', error_text(S.error), 'Retry', function()
