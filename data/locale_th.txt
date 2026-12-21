@@ -13,10 +13,11 @@ book.no_file	ไม่มีไฟล์ให้ดาวน์โหลด
 book.redownload	ดาวน์โหลด {name} อีกครั้งหรือไม่
 book.saved	บันทึก {name} แล้ว
 bookmarks.added	เพิ่มบุ๊กมาร์กแล้ว
-bookmarks.clear	ล้างบุ๊กมาร์ก
 bookmarks.empty	ยังไม่มีบุ๊กมาร์ก
 bookmarks.exists	บุ๊กมาร์กอยู่แล้ว
 bookmarks.limit	ถึงขีดจำกัดบุ๊กมาร์กแล้ว
+bookmarks.remove	ลบ
+bookmarks.removed	ลบบุ๊กมาร์กแล้ว
 bookmarks.title	บุ๊กมาร์ก
 bookmarks.unavailable	ไม่มีหน้าสำหรับบุ๊กมาร์ก
 browser.address_title	เปิดที่อยู่หรือค้นหา

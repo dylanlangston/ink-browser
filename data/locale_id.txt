@@ -13,10 +13,11 @@ book.no_file	Tidak ada berkas untuk diunduh
 book.redownload	Unduh ulang {name}?
 book.saved	{name} tersimpan
 bookmarks.added	Markah ditambahkan
-bookmarks.clear	Hapus markah
 bookmarks.empty	Belum ada markah
 bookmarks.exists	Sudah ditandai
 bookmarks.limit	Batas markah tercapai
+bookmarks.remove	Hapus
+bookmarks.removed	Markah dihapus
 bookmarks.title	Markah
 bookmarks.unavailable	Tidak ada halaman untuk ditandai
 browser.address_title	Buka alamat atau cari

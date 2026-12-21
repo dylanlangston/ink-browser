@@ -53,6 +53,30 @@ local ok_limit, limit_err = Bookmarks.add(ctx, 'https://example.org/over', 'Over
 check(not ok_limit and limit_err == 'limit', 'bookmark limit enforced')
 Bookmarks.load({ files = files })
 eq(#Bookmarks.entries(), Bookmarks.MAX_ENTRIES, 'relaunch reloads bookmarks from SD')
-Bookmarks.clear(ctx)
-eq(#Bookmarks.entries(), 0, 'clear empties bookmarks')
-eq(store[Bookmarks.FILE], nil, 'clear removes bookmarks file')
+local ok_remove, remove_err = Bookmarks.remove(ctx, 'https://example.org/p10')
+check(ok_remove, 'remove one bookmark')
+eq(remove_err, nil, 'remove reports no error')
+eq(#Bookmarks.entries(), Bookmarks.MAX_ENTRIES - 1, 'remove drops only that bookmark')
+check(
+  not store[Bookmarks.FILE]:find('https://example.org/p10\t', 1, true),
+  'removed bookmark is absent from the SD file'
+)
+local ok_missing_remove, missing_remove_err = Bookmarks.remove(ctx, 'https://example.org/missing')
+check(not ok_missing_remove and missing_remove_err == 'missing', 'removing an unknown bookmark is rejected')
+while #Bookmarks.entries() > 0 do
+  check(Bookmarks.remove(ctx, Bookmarks.entries()[1].url), 'remove remaining bookmark')
+end
+eq(#Bookmarks.entries(), 0, 'bookmarks removed one at a time reaches empty')
+eq(store[Bookmarks.FILE], nil, 'removing the last bookmark removes the SD file')
+
+store[Bookmarks.FILE] = 'https://example.org/keep\tKeep\nhttps://example.org/other\tOther\n'
+Bookmarks.load({ files = files })
+local real_write = files.write
+files.write = function()
+  return false
+end
+local ok_fail_remove, fail_remove_err = Bookmarks.remove(ctx, 'https://example.org/keep')
+files.write = real_write
+check(not ok_fail_remove and fail_remove_err == 'io_error', 'save failure rejects remove')
+eq(#Bookmarks.entries(), 2, 'failed remove restores the in-memory bookmark')
+check(store[Bookmarks.FILE]:find('https://example.org/keep', 1, true) ~= nil, 'failed remove keeps SD file')

@@ -72,7 +72,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   scrollable screen. **`src/bookmarks.lua`** owns the matching bounded
   `bookmarks.txt` store (100 entries / 32 KB, duplicate URLs rejected,
   field-escaped URL/title); **`src/ui/bookmarks.lua`** draws the scrollable
-  Bookmarks screen with Clear bookmarks.
+  Bookmarks screen with per-entry Remove buttons.
 - **`src/settings.lua`** loads/saves app settings (`home`, `engine`, bounded
   custom search engines with `{query}`/`%s` URL templates, `adblock`,
   `adblock_url`, bounded `adblock_blacklist`/`adblock_whitelist` entries,

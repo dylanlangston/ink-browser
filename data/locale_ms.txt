@@ -13,10 +13,11 @@ book.no_file	Tiada fail untuk dimuat turun
 book.redownload	Muat turun semula {name}?
 book.saved	{name} disimpan
 bookmarks.added	Penanda buku ditambah
-bookmarks.clear	Padam penanda buku
 bookmarks.empty	Tiada penanda buku lagi
 bookmarks.exists	Sudah ditanda
 bookmarks.limit	Had penanda buku dicapai
+bookmarks.remove	Buang
+bookmarks.removed	Penanda buku dibuang
 bookmarks.title	Penanda buku
 bookmarks.unavailable	Tiada halaman untuk ditanda
 browser.address_title	Buka alamat atau cari

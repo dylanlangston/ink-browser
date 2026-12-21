@@ -13,10 +13,11 @@ book.no_file	Không có tệp để tải
 book.redownload	Tải lại {name}?
 book.saved	Đã lưu {name}
 bookmarks.added	Đã thêm dấu trang
-bookmarks.clear	Xóa dấu trang
 bookmarks.empty	Chưa có dấu trang
 bookmarks.exists	Đã có trong dấu trang
 bookmarks.limit	Đã đạt giới hạn dấu trang
+bookmarks.remove	Xóa
+bookmarks.removed	Đã xóa dấu trang
 bookmarks.title	Dấu trang
 bookmarks.unavailable	Không có trang để đánh dấu
 browser.address_title	Mở địa chỉ hoặc tìm kiếm

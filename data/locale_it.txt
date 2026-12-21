@@ -13,10 +13,11 @@ book.no_file	Nessun file scaricabile
 book.redownload	Scaricare di nuovo {name}?
 book.saved	{name} salvato
 bookmarks.added	Segnalibro aggiunto
-bookmarks.clear	Cancella segnalibri
 bookmarks.empty	Nessun segnalibro
 bookmarks.exists	Già nei segnalibri
 bookmarks.limit	Limite segnalibri raggiunto
+bookmarks.remove	Rimuovi
+bookmarks.removed	Segnalibro rimosso
 bookmarks.title	Segnalibri
 bookmarks.unavailable	Nessuna pagina da salvare
 browser.address_title	Apri indirizzo o cerca

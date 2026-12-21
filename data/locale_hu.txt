@@ -13,10 +13,11 @@ book.no_file	Nincs letölthető fájl
 book.redownload	Újra letölti: {name}?
 book.saved	{name} mentve
 bookmarks.added	Könyvjelző hozzáadva
-bookmarks.clear	Könyvjelzők törlése
 bookmarks.empty	Még nincs könyvjelző
 bookmarks.exists	Már könyvjelzőzve
 bookmarks.limit	Elérték a könyvjelzők korlátját
+bookmarks.remove	Eltávolítás
+bookmarks.removed	Könyvjelző eltávolítva
 bookmarks.title	Könyvjelzők
 bookmarks.unavailable	Nincs könyvjelzőzhető oldal
 browser.address_title	Cím megnyitása vagy keresés

@@ -13,10 +13,11 @@ book.no_file	沒有可下載的檔案
 book.redownload	重新下載 {name}？
 book.saved	已儲存 {name}
 bookmarks.added	已新增書籤
-bookmarks.clear	清除書籤
 bookmarks.empty	尚無書籤
 bookmarks.exists	已在書籤中
 bookmarks.limit	已達書籤上限
+bookmarks.remove	移除
+bookmarks.removed	已移除書籤
 bookmarks.title	書籤
 bookmarks.unavailable	沒有可加入書籤的頁面
 browser.address_title	開啟網址或搜尋

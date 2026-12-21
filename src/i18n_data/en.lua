@@ -131,10 +131,11 @@ return {
   bookmarks = {
     title = 'Bookmarks',
     empty = 'No bookmarks yet',
-    clear = 'Clear bookmarks',
     added = 'Bookmark added',
     exists = 'Already bookmarked',
     limit = 'Bookmark limit reached',
+    remove = 'Remove',
+    removed = 'Bookmark removed',
     unavailable = 'No page to bookmark',
   },
   menu = {

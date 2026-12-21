@@ -13,10 +13,11 @@ book.no_file	Нет файла для скачивания
 book.redownload	Скачать {name} заново?
 book.saved	{name} сохранён
 bookmarks.added	Закладка добавлена
-bookmarks.clear	Очистить закладки
 bookmarks.empty	Закладок пока нет
 bookmarks.exists	Уже в закладках
 bookmarks.limit	Достигнут лимит закладок
+bookmarks.remove	Удалить
+bookmarks.removed	Закладка удалена
 bookmarks.title	Закладки
 bookmarks.unavailable	Нет страницы для закладки
 browser.address_title	Открыть адрес или найти

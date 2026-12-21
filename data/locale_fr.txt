@@ -13,10 +13,11 @@ book.no_file	Aucun fichier à télécharger
 book.redownload	Télécharger {name} à nouveau ?
 book.saved	{name} enregistré
 bookmarks.added	Signet ajouté
-bookmarks.clear	Effacer les signets
 bookmarks.empty	Aucun signet pour l’instant
 bookmarks.exists	Déjà dans les signets
 bookmarks.limit	Limite de signets atteinte
+bookmarks.remove	Retirer
+bookmarks.removed	Signet supprimé
 bookmarks.title	Signets
 bookmarks.unavailable	Aucune page à mettre en signet
 browser.address_title	Ouvrir une adresse ou rechercher

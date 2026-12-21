@@ -13,10 +13,11 @@ book.no_file	Brak pliku do pobrania
 book.redownload	Pobrać ponownie {name}?
 book.saved	Zapisano {name}
 bookmarks.added	Dodano zakładkę
-bookmarks.clear	Wyczyść zakładki
 bookmarks.empty	Brak zakładek
 bookmarks.exists	Już w zakładkach
 bookmarks.limit	Osiągnięto limit zakładek
+bookmarks.remove	Usuń
+bookmarks.removed	Zakładkę usunięto
 bookmarks.title	Zakładki
 bookmarks.unavailable	Brak strony do zapisania
 browser.address_title	Otwórz adres lub wyszukaj

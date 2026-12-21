@@ -13,10 +13,11 @@ book.no_file	Geen bestand om te downloaden
 book.redownload	{name} opnieuw downloaden?
 book.saved	{name} opgeslagen
 bookmarks.added	Bladwijzer toegevoegd
-bookmarks.clear	Bladwijzers wissen
 bookmarks.empty	Nog geen bladwijzers
 bookmarks.exists	Al gemarkeerd
 bookmarks.limit	Limiet bladwijzers bereikt
+bookmarks.remove	Verwijderen
+bookmarks.removed	Bladwijzer verwijderd
 bookmarks.title	Bladwijzers
 bookmarks.unavailable	Geen pagina om te markeren
 browser.address_title	Adres openen of zoeken

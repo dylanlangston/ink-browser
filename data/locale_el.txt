@@ -13,10 +13,11 @@ book.no_file	Δεν υπάρχει αρχείο για λήψη
 book.redownload	Νέα λήψη του {name};
 book.saved	Αποθηκεύτηκε {name}
 bookmarks.added	Ο σελιδοδείκτης προστέθηκε
-bookmarks.clear	Διαγραφή σελιδοδεικτών
 bookmarks.empty	Δεν υπάρχουν σελιδοδείκτες ακόμη
 bookmarks.exists	Υπάρχει ήδη σελιδοδείκτης
 bookmarks.limit	Το όριο σελιδοδεικτών συμπληρώθηκε
+bookmarks.remove	Αφαίρεση
+bookmarks.removed	Ο σελιδοδείκτης αφαιρέθηκε
 bookmarks.title	Σελιδοδείκτες
 bookmarks.unavailable	Δεν υπάρχει σελίδα για σελιδοδείκτη
 browser.address_title	Άνοιγμα διεύθυνσης ή αναζήτηση

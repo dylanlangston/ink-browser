@@ -13,10 +13,11 @@ book.no_file	Žádný soubor ke stažení
 book.redownload	Stáhnout {name} znovu?
 book.saved	{name} uloženo
 bookmarks.added	Záložka přidána
-bookmarks.clear	Vymazat záložky
 bookmarks.empty	Zatím žádné záložky
 bookmarks.exists	Již v záložkách
 bookmarks.limit	Dosažen limit záložek
+bookmarks.remove	Odebrat
+bookmarks.removed	Záložka odebrána
 bookmarks.title	Záložky
 bookmarks.unavailable	Žádná stránka k uložení
 browser.address_title	Otevřít adresu nebo hledat

@@ -13,10 +13,11 @@ book.no_file	No downloadable file
 book.redownload	Redownload {name}?
 book.saved	Saved {name}
 bookmarks.added	Bookmark added
-bookmarks.clear	Clear bookmarks
 bookmarks.empty	No bookmarks yet
 bookmarks.exists	Already bookmarked
 bookmarks.limit	Bookmark limit reached
+bookmarks.remove	Remove
+bookmarks.removed	Bookmark removed
 bookmarks.title	Bookmarks
 bookmarks.unavailable	No page to bookmark
 browser.address_title	Open address or search

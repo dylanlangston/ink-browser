@@ -121,8 +121,9 @@ fixtures remain for deterministic unit/UI edge-case tests).
   to `/AppFiles/inkbrowser/bookmarks.txt` (100-entry / 32 KB cap, newest first,
   duplicate URLs rejected) with **Bookmark added**, **Already bookmarked** or
   **No page to bookmark** feedback. **Menu → Bookmarks** opens a scrollable
-  screen with **Clear bookmarks** and tap-to-reopen entries; bookmarks are
-  reloaded from the SD card on launch.
+  screen where entries reopen on tap and each row has a **Remove** button to
+  delete that bookmark individually; bookmarks are reloaded from the SD card
+  on launch.
 - **Per-site zoom and desktop mode**: the menu's **Zoom** item cycles the
   current host through 100% / 125% / 150%, reflows the page, and remembers the
   choice for that host. **Desktop site** toggles a desktop User-Agent and

@@ -13,10 +13,11 @@ book.no_file	ダウンロードできるファイルがありません
 book.redownload	{name} を再ダウンロードしますか？
 book.saved	{name} を保存しました
 bookmarks.added	ブックマークを追加しました
-bookmarks.clear	ブックマークを消去
 bookmarks.empty	ブックマークはまだありません
 bookmarks.exists	既にブックマーク済み
 bookmarks.limit	ブックマークの上限に達しました
+bookmarks.remove	削除
+bookmarks.removed	ブックマークを削除しました
 bookmarks.title	ブックマーク
 bookmarks.unavailable	ブックマークするページがありません
 browser.address_title	アドレスを開くか検索

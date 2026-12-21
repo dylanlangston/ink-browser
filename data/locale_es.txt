@@ -13,10 +13,11 @@ book.no_file	No hay archivo descargable
 book.redownload	¿Descargar {name} de nuevo?
 book.saved	{name} guardado
 bookmarks.added	Marcador añadido
-bookmarks.clear	Borrar marcadores
 bookmarks.empty	Aún no hay marcadores
 bookmarks.exists	Ya está en marcadores
 bookmarks.limit	Se alcanzó el límite de marcadores
+bookmarks.remove	Quitar
+bookmarks.removed	Marcador eliminado
 bookmarks.title	Marcadores
 bookmarks.unavailable	No hay página que marcar
 browser.address_title	Abrir dirección o buscar

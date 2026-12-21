@@ -1948,10 +1948,15 @@ function Browser.open_bookmark_entry(url)
   Browser.load(url, { record = true })
 end
 
-function Browser.clear_bookmarks()
-  Bookmarks.clear(S.ctx)
-  S.bookmarks_scroll = 0
-  S.bookmarks_scroll_max = 0
+function Browser.remove_bookmark(url)
+  local ok = Bookmarks.remove(S.ctx, url)
+  if ok then
+    toast(T('bookmarks.removed'))
+  end
+  if #Bookmarks.entries() == 0 then
+    S.bookmarks_scroll = 0
+    S.bookmarks_scroll_max = 0
+  end
   invalidate()
 end
 

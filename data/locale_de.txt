@@ -13,10 +13,11 @@ book.no_file	Keine Datei zum Laden
 book.redownload	{name} erneut herunterladen?
 book.saved	{name} gespeichert
 bookmarks.added	Lesezeichen hinzugefügt
-bookmarks.clear	Lesezeichen löschen
 bookmarks.empty	Noch keine Lesezeichen
 bookmarks.exists	Bereits als Lesezeichen gespeichert
 bookmarks.limit	Lesezeichenlimit erreicht
+bookmarks.remove	Entfernen
+bookmarks.removed	Lesezeichen entfernt
 bookmarks.title	Lesezeichen
 bookmarks.unavailable	Keine Seite zum Speichern
 browser.address_title	Adresse öffnen oder suchen

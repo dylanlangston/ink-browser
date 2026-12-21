@@ -13,10 +13,11 @@ book.no_file	ཕབ་ལེན་བྱེད་རྒྱུའི་ཡིག�
 book.redownload	{name} ཡང་བསྐྱར་ཕབ་ལེན་བྱེད་དམ།
 book.saved	{name} ཉར་བཞག་སོང་།
 bookmarks.added	དྲན་རོགས་སྤར་ཟིན།
-bookmarks.clear	དྲན་རོགས་གཙང་སེལ།
 bookmarks.empty	དྲན་རོགས་མི་འདུག
 bookmarks.exists	དྲན་རོགས་ཡོད་ཟིན།
 bookmarks.limit	དྲན་རོགས་ཀྱི་མཐའ་ཚད་ལ་སླེབས་སོང་།
+bookmarks.remove	བསུབས།
+bookmarks.removed	དྲན་རོགས་བསུབས་ཟིན།
 bookmarks.title	དྲན་རོགས།
 bookmarks.unavailable	དྲན་རོགས་བྱེད་རྒྱུའི་ཤོག་ངོས་མི་འདུག
 browser.address_title	ཁ་བྱང་ཁ་ཕྱེ་ཡང་ན་འཚོལ་བ།

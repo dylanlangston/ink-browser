@@ -13,10 +13,11 @@ book.no_file	لا يوجد ملف للتنزيل
 book.redownload	إعادة تنزيل {name}؟
 book.saved	تم حفظ {name}
 bookmarks.added	تمت إضافة الإشارة المرجعية
-bookmarks.clear	مسح الإشارات المرجعية
 bookmarks.empty	لا توجد إشارات مرجعية بعد
 bookmarks.exists	الإشارة المرجعية موجودة بالفعل
 bookmarks.limit	تم بلوغ حد الإشارات المرجعية
+bookmarks.remove	إزالة
+bookmarks.removed	تمت إزالة الإشارة المرجعية
 bookmarks.title	الإشارات المرجعية
 bookmarks.unavailable	لا توجد صفحة لإضافتها
 browser.address_title	فتح عنوان أو بحث

@@ -13,10 +13,11 @@ book.no_file	Nenhum arquivo para baixar
 book.redownload	Baixar {name} de novo?
 book.saved	{name} salvo
 bookmarks.added	Favorito adicionado
-bookmarks.clear	Limpar favoritos
 bookmarks.empty	Ainda sem favoritos
 bookmarks.exists	Já está nos favoritos
 bookmarks.limit	Limite de favoritos atingido
+bookmarks.remove	Remover
+bookmarks.removed	Favorito removido
 bookmarks.title	Favoritos
 bookmarks.unavailable	Nenhuma página para favoritar
 browser.address_title	Abrir endereço ou pesquisar

@@ -13,10 +13,11 @@ book.no_file	İndirilebilir dosya yok
 book.redownload	{name} yeniden indirilsin mi?
 book.saved	{name} kaydedildi
 bookmarks.added	Yer imi eklendi
-bookmarks.clear	Yer imlerini temizle
 bookmarks.empty	Henüz yer imi yok
 bookmarks.exists	Zaten yer iminde
 bookmarks.limit	Yer imi sınırına ulaşıldı
+bookmarks.remove	Kaldır
+bookmarks.removed	Yer imi kaldırıldı
 bookmarks.title	Yer imleri
 bookmarks.unavailable	Yer imine eklenecek sayfa yok
 browser.address_title	Adres aç veya ara

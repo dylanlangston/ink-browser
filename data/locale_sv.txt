@@ -13,10 +13,11 @@ book.no_file	Ingen fil att ladda ner
 book.redownload	Ladda ner {name} igen?
 book.saved	{name} sparad
 bookmarks.added	Bokmärke tillagt
-bookmarks.clear	Rensa bokmärken
 bookmarks.empty	Inga bokmärken ännu
 bookmarks.exists	Redan bokmärkt
 bookmarks.limit	Gränsen för bokmärken är nådd
+bookmarks.remove	Ta bort
+bookmarks.removed	Bokmärke borttaget
 bookmarks.title	Bokmärken
 bookmarks.unavailable	Ingen sida att bokmärka
 browser.address_title	Öppna adress eller sök

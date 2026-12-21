@@ -13,10 +13,11 @@ book.no_file	没有可下载的文件
 book.redownload	重新下载 {name}？
 book.saved	已保存 {name}
 bookmarks.added	已添加书签
-bookmarks.clear	清除书签
 bookmarks.empty	暂无书签
 bookmarks.exists	已在书签中
 bookmarks.limit	已达到书签上限
+bookmarks.remove	移除
+bookmarks.removed	已移除书签
 bookmarks.title	书签
 bookmarks.unavailable	没有可添加书签的页面
 browser.address_title	打开地址或搜索

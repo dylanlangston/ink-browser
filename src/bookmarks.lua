@@ -125,14 +125,23 @@ function Bookmarks.entries()
   return entries
 end
 
-function Bookmarks.clear(ctx)
-  ctx_ref = ctx or ctx_ref
-  loaded = true
-  entries = {}
-  if ctx_ref and ctx_ref.files then
-    Files.remove(ctx_ref, Bookmarks.FILE)
+function Bookmarks.remove(ctx, url)
+  url = trim(url)
+  if url == '' then
+    return false, 'invalid'
   end
-  return true
+  Bookmarks.load(ctx)
+  for i, entry in ipairs(entries) do
+    if entry.url == url then
+      table.remove(entries, i)
+      if not save(ctx) then
+        table.insert(entries, i, entry)
+        return false, 'io_error'
+      end
+      return true
+    end
+  end
+  return false, 'missing'
 end
 
 return Bookmarks
