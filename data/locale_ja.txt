@@ -148,6 +148,8 @@ settings.new_source	新しいソース
 settings.pass	パスワード
 settings.search_engine	検索エンジン
 settings.sources	ソース
+settings.startup	起動時
+settings.startup_last	最後のページ
 settings.theme	テーマ
 settings.theme_auto	自動
 settings.theme_dark	ダーク

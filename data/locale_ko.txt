@@ -148,6 +148,8 @@ settings.new_source	새 소스
 settings.pass	비밀번호
 settings.search_engine	검색 엔진
 settings.sources	소스
+settings.startup	시작 시
+settings.startup_last	마지막 페이지
 settings.theme	테마
 settings.theme_auto	자동
 settings.theme_dark	다크

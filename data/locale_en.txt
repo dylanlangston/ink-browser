@@ -148,6 +148,8 @@ settings.new_source	New source
 settings.pass	Password
 settings.search_engine	Search engine
 settings.sources	Sources
+settings.startup	On startup
+settings.startup_last	Last page
 settings.theme	Theme
 settings.theme_auto	Automatic
 settings.theme_dark	Dark

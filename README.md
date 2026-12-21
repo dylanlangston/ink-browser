@@ -169,7 +169,9 @@ fixtures remain for deterministic unit/UI edge-case tests).
 - **Settings**: a scrollable panel with a fixed **Done** footer keeps the home
   page, **Theme**, **Language**, **Search engine** submenu (DuckDuckGo Lite by
   default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
-  Yahoo Japan), **Ad blocking** submenu and **Diagnostics** at the bottom of
+  Yahoo Japan), **Ad blocking** submenu, **On startup** (Home page or Last
+  page; the last successfully opened history entry is restored, falling back
+  to Home page when history is empty) and **Diagnostics** at the bottom of
   the list on the 480x800 screen. The Search engine submenu also has an
   **Add custom engine** flow (name, then an http(s) search URL containing
   `{query}` or `%s`, e.g. `https://search.example/?q={query}`), shows custom

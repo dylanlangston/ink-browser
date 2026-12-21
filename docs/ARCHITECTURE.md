@@ -57,7 +57,8 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/state.lua`** is the single `S` table: current document, history, URL,
   loading/error state, scroll offset, hit regions.
 - **`src/browser.lua`** handles navigation, forward/back history, redirect
-  final URLs, address editing, GET form submission, scrolling, page loading
+  final URLs, startup page selection (home or the newest history entry),
+  address editing, GET form submission, scrolling, page loading
   (including progressive partial-layout publication), external script and
   ES-module downloads, async VM execution, JS timers/stepping, 260 ms
   loading-dot animation scheduling/stop, DOM re-renders, per-site
@@ -75,7 +76,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/settings.lua`** loads/saves app settings (`home`, `engine`, bounded
   custom search engines with `{query}`/`%s` URL templates, `adblock`,
   `adblock_url`, bounded `adblock_blacklist`/`adblock_whitelist` entries,
-  `lang`, `theme`, `log`) plus bounded per-host zoom and desktop-site
+  `lang`, `theme`, `log`, `startup`) plus bounded per-host zoom and desktop-site
   preferences. Custom engines are capped at 8, name-deduplicated, persisted
   as `custom_engine=<id>\t<name>\t<url>` and searched with percent-encoded
   queries; the Search engine screen scrolls when engine rows overflow. **`src/zoom.lua`** builds bounded scaled font roles for

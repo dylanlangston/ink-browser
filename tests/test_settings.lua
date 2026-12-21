@@ -23,6 +23,10 @@ eq(cfg.adblock, true, 'adblock is on by default')
 eq(cfg.lang, 'auto', 'language defaults to auto')
 eq(cfg.theme, 'auto', 'theme defaults to auto')
 eq(cfg.log, 'info', 'log level defaults to info')
+eq(cfg.startup, Settings.DEFAULT_STARTUP, 'startup defaults to home')
+eq(Settings.DEFAULT_STARTUP, 'home', 'default startup mode is home')
+eq(Settings.next_startup('home'), 'last', 'startup cycles home to last')
+eq(Settings.next_startup('last'), 'home', 'startup cycles last to home')
 check(Settings.adblock_enabled(cfg), 'adblock helper defaults on')
 eq(
   Settings.search_url(cfg, 'web browser'),
@@ -33,12 +37,15 @@ eq(Settings.search_url(cfg, 'a&b'), 'https://lite.duckduckgo.com/lite/?q=a%26b',
 cfg.home = 'https://example.org/'
 cfg.engine = 'frogfind'
 cfg.adblock = false
+cfg.startup = 'last'
 check(Settings.save(ctx, cfg), 'save settings')
 check(files[Settings.FILE]:find('adblock=off', 1, true) ~= nil, 'saved adblock off flag written')
+check(files[Settings.FILE]:find('startup=last', 1, true) ~= nil, 'saved startup mode written')
 local loaded = Settings.load(ctx)
 eq(loaded.home, 'https://example.org/', 'saved home restored')
 eq(loaded.engine, 'frogfind', 'saved engine restored')
 eq(loaded.adblock, false, 'saved adblock restored')
+eq(loaded.startup, 'last', 'saved startup mode restored')
 check(not Settings.adblock_enabled(loaded), 'adblock helper reads off')
 loaded.adblock = true
 check(Settings.save(ctx, loaded), 'save adblock on')
@@ -124,11 +131,12 @@ eq(restored_prefs.lang, 'tr', 'saved language restored')
 eq(restored_prefs.theme, 'dark', 'saved theme restored')
 eq(restored_prefs.log, 'debug', 'saved log level restored')
 
-files[Settings.FILE] = 'home=javascript:alert(1)\nlang=zzz\ntheme=neon\nlog=loud\n'
+files[Settings.FILE] = 'home=javascript:alert(1)\nlang=zzz\ntheme=neon\nlog=loud\nstartup=bogus\n'
 local invalid_prefs = Settings.load(ctx)
 eq(invalid_prefs.lang, 'auto', 'invalid language ignored')
 eq(invalid_prefs.theme, 'auto', 'invalid theme ignored')
 eq(invalid_prefs.log, 'info', 'invalid log level ignored')
+eq(invalid_prefs.startup, 'home', 'invalid startup mode ignored')
 
 files[Settings.FILE] = ''
 local adblock_cfg = Settings.default()

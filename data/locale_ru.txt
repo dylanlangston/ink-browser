@@ -148,6 +148,8 @@ settings.new_source	Новый источник
 settings.pass	Пароль
 settings.search_engine	Поисковая система
 settings.sources	Источники
+settings.startup	При запуске
+settings.startup_last	Последняя страница
 settings.theme	Тема
 settings.theme_auto	Автоматически
 settings.theme_dark	Тёмная

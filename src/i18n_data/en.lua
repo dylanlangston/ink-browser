@@ -62,6 +62,8 @@ return {
     adblock_on = 'Adblock: on',
     adblock_off = 'Adblock: off',
     search_engine = 'Search engine',
+    startup = 'On startup',
+    startup_last = 'Last page',
     add_engine = 'Add custom engine',
     engine_clear = 'Clear custom engines',
     engine_name = 'Engine name',

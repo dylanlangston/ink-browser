@@ -143,6 +143,15 @@ local function rows()
     kind = 'field',
     h = 60,
     hit_h = 58,
+    icon = 'startup',
+    label = T('settings.startup'),
+    value = settings.startup == 'last' and T('settings.startup_last') or T('settings.home'),
+    action = Browser.toggle_startup,
+  })
+  add({
+    kind = 'field',
+    h = 60,
+    hit_h = 58,
     icon = 'diagnostics',
     label = T('settings.diagnostics'),
     value = S.rtl and '‹' or '›',

@@ -148,6 +148,8 @@ settings.new_source	Új forrás
 settings.pass	Jelszó
 settings.search_engine	Keresőmotor
 settings.sources	Források
+settings.startup	Indításkor
+settings.startup_last	Utolsó oldal
 settings.theme	Téma
 settings.theme_auto	Automatikus
 settings.theme_dark	Sötét

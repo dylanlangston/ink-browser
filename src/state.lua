@@ -65,6 +65,7 @@ local S = {
     lang = 'auto',
     theme = 'auto',
     log = 'info',
+    startup = 'home',
     sites = {},
   },
 }

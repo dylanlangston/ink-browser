@@ -148,6 +148,8 @@ settings.new_source	新來源
 settings.pass	密碼
 settings.search_engine	搜尋引擎
 settings.sources	來源
+settings.startup	啟動時
+settings.startup_last	上次頁面
 settings.theme	主題
 settings.theme_auto	自動
 settings.theme_dark	深色

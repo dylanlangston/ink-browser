@@ -110,13 +110,16 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Settings:** stored in `settings.cfg` (max 48 KB, read in one bounded call)
   under the app's `ctx.files` directory (`home`, `engine`, `adblock=on|off`,
   `lang=auto|<locale>`, `theme=auto|light|dark`,
-  `log=off|error|warn|info|debug|verbose`, optional `adblock_url=<http(s) URL>`,
+  `log=off|error|warn|info|debug|verbose`, `startup=home|last`, optional
+  `adblock_url=<http(s) URL>`,
   repeated `adblock_blacklist=<entry>` / `adblock_whitelist=<entry>` lines at
   most 32 entries and 512 bytes each, up to 8
   `custom_engine=<id>\t<name>\t<url-with-{query}-or-%s>` lines, and bounded
   per-host `site=<host> zoom=<100|125|150> desktop=on` lines), loaded on start
   so
-  changes survive a relaunch or cold boot. The omnibar tries the input as an
+  changes survive a relaunch or cold boot. `startup=last` reopens the newest
+  entry from `history.txt` (falling back to the home page when history is
+  empty). The omnibar tries the input as an
   `http(s)` URL first and otherwise queries the configured engine (DuckDuckGo
   Lite, FrogFind or Wikipedia). The log level defaults to `info` to preserve
   the app's previous startup logging; `LOG.set_level` is applied from the saved

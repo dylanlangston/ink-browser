@@ -547,6 +547,69 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('https://frogfind.com/?q=dogs', requests)
         self.assertIn('FrogFind results', host2.texts())
 
+    def test_startup_page_setting_home_or_last_and_persistence(self):
+        other = 'https://example.org/startup-last'
+        routes = portal_routes({
+            other: (
+                200,
+                b'<html><head><title>Last page</title></head><body><main>'
+                b'<p>Last page content</p></main></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        })
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-startup-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        requests = []
+        host = Host(ROOT, work, net=router(routes, requests))
+        pump(host)
+        self.assertIn(HOME, requests)
+        host.tap(*ADDRESS)
+        host.type_text(other)
+        pump(host)
+        self.assertIn('Last page content', host.texts())
+
+        requests2 = []
+        host2 = Host(ROOT, work, net=router(routes, requests2))
+        pump(host2)
+        self.assertEqual(requests2[0], HOME, 'default startup still opens the home page')
+        self.assertFalse(any(url == other for url in requests2), 'last page is not opened by default')
+        host2.tap(*MENU)
+        host2.draw()
+        host2.tap_label('Settings')
+        host2.draw()
+        self.assertTrue(any('On startup' in t for t in host2.texts()), host2.texts())
+        self.assertTrue(any('Home page' in t for t in host2.texts()), host2.texts())
+        host2.tap_label('On startup')
+        host2.draw()
+        self.assertTrue(any('Last page' in t for t in host2.texts()), host2.texts())
+        self.assertIn('startup=last', (host2.sandbox / 'settings.cfg').read_text())
+        host2.tap_label('On startup')
+        host2.draw()
+        self.assertIn('startup=home', (host2.sandbox / 'settings.cfg').read_text())
+        host2.tap_label('On startup')
+        host2.draw()
+        self.assertIn('startup=last', (host2.sandbox / 'settings.cfg').read_text())
+        host2.tap_label('Done')
+        host2.draw()
+        host2.tap(*ADDRESS)
+        host2.type_text(other)
+        pump(host2)
+        self.assertIn('Last page content', host2.texts())
+
+        requests3 = []
+        host3 = Host(ROOT, work, net=router(routes, requests3))
+        pump(host3)
+        self.assertIn(other, requests3, 'startup=last reopens the last page')
+        self.assertIn('Last page content', host3.texts())
+
+        (host3.sandbox / 'history.txt').unlink()
+        requests4 = []
+        host4 = Host(ROOT, work, net=router(routes, requests4))
+        pump(host4)
+        self.assertEqual(requests4[0], HOME, 'missing history falls back to the home page')
+        self.assertIn('The Free Encyclopedia', ' '.join(host4.texts()))
+
     def test_share_menu_shows_url_and_qr_alert(self):
         host = boot(router(portal_routes()))
         host.tap(*MENU)
@@ -1682,14 +1745,14 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.tap_label('Settings')
         host.draw()
         texts = host.texts()
-        for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Ad blocking', 'Diagnostics'):
+        for label in ('Home page', 'On startup', 'Theme', 'Language', 'Search engine', 'Ad blocking', 'Diagnostics'):
             self.assertTrue(any(label in t for t in texts), (label, texts))
         positions = {
             label: host.find_text(label)[1]
-            for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Ad blocking', 'Diagnostics')
+            for label in ('Home page', 'On startup', 'Theme', 'Language', 'Search engine', 'Ad blocking', 'Diagnostics')
         }
         self.assertLess(positions['Search engine'], positions['Ad blocking'], 'Search engine row is above Ad blocking')
-        for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Ad blocking'):
+        for label in ('Home page', 'On startup', 'Theme', 'Language', 'Search engine', 'Ad blocking'):
             self.assertLess(positions[label], positions['Diagnostics'], f'{label} row is above Diagnostics')
         self.assertLess(positions['Diagnostics'], host.height - 64, 'Diagnostics row sits above the Done footer')
         self.assertTrue(any('DuckDuckGo Lite' in t for t in texts), texts)
@@ -1812,7 +1875,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.draw()
         host.tap_label('Settings')
         host.draw()
-        for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Ad blocking', 'Diagnostics'):
+        for label in ('Home page', 'On startup', 'Theme', 'Language', 'Search engine', 'Ad blocking', 'Diagnostics'):
             _, y = host.find_text(label)
             band = [c for c in icon_lines(host) if y <= int(c[2]) <= y + 60]
             self.assertTrue(band, f'{label} row has icon runs')

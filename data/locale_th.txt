@@ -148,6 +148,8 @@ settings.new_source	แหล่งใหม่
 settings.pass	รหัสผ่าน
 settings.search_engine	เครื่องมือค้นหา
 settings.sources	แหล่ง
+settings.startup	เมื่อเริ่มต้น
+settings.startup_last	หน้าล่าสุด
 settings.theme	ธีม
 settings.theme_auto	อัตโนมัติ
 settings.theme_dark	มืด

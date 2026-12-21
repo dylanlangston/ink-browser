@@ -11,6 +11,7 @@ Settings.DEFAULT_ENGINE = 'ddg'
 Settings.DEFAULT_LANG = 'auto'
 Settings.DEFAULT_THEME = 'auto'
 Settings.DEFAULT_LOG = 'info'
+Settings.DEFAULT_STARTUP = 'home'
 Settings.DEFAULT_ZOOM = 100
 Settings.ZOOMS = { 100, 125, 150 }
 Settings.ENGINES = {
@@ -50,6 +51,14 @@ end
 
 local function valid_log(value)
   return type(value) == 'string' and LOG.RANK[value] ~= nil
+end
+
+local function valid_startup(value)
+  return value == 'home' or value == 'last'
+end
+
+function Settings.next_startup(value)
+  return value == 'last' and 'home' or 'last'
 end
 
 function Settings.custom_engines(cfg)
@@ -256,6 +265,7 @@ function Settings.default()
     lang = Settings.DEFAULT_LANG,
     theme = Settings.DEFAULT_THEME,
     log = Settings.DEFAULT_LOG,
+    startup = Settings.DEFAULT_STARTUP,
     sites = {},
     custom_engines = {},
   }
@@ -454,6 +464,10 @@ function Settings.load(ctx)
         if valid_log(value) then
           cfg.log = value
         end
+      elseif key == 'startup' then
+        if valid_startup(value) then
+          cfg.startup = value
+        end
       elseif key == 'adblock_url' then
         if Settings.valid_adblock_url(value) then
           cfg.adblock_url = URL.normalize_url(value)
@@ -482,6 +496,7 @@ function Settings.save(ctx, cfg)
   local lang = valid_language(cfg.lang) and cfg.lang or Settings.DEFAULT_LANG
   local theme = valid_theme(cfg.theme) and cfg.theme or Settings.DEFAULT_THEME
   local log = valid_log(cfg.log) and cfg.log or Settings.DEFAULT_LOG
+  local startup = valid_startup(cfg.startup) and cfg.startup or Settings.DEFAULT_STARTUP
   local lines = {
     'home=' .. home,
     'engine=' .. engine,
@@ -489,6 +504,7 @@ function Settings.save(ctx, cfg)
     'lang=' .. lang,
     'theme=' .. theme,
     'log=' .. log,
+    'startup=' .. startup,
   }
   local adblock_url = Settings.adblock_url(cfg)
   if adblock_url ~= '' then

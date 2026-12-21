@@ -148,6 +148,8 @@ settings.new_source	新来源
 settings.pass	密码
 settings.search_engine	搜索引擎
 settings.sources	来源
+settings.startup	启动时
+settings.startup_last	上次页面
 settings.theme	主题
 settings.theme_auto	自动
 settings.theme_dark	深色

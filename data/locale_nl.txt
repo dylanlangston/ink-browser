@@ -148,6 +148,8 @@ settings.new_source	Nieuwe bron
 settings.pass	Wachtwoord
 settings.search_engine	Zoekmachine
 settings.sources	Bronnen
+settings.startup	Bij opstarten
+settings.startup_last	Laatste pagina
 settings.theme	Thema
 settings.theme_auto	Automatisch
 settings.theme_dark	Donker

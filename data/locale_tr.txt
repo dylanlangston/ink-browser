@@ -148,6 +148,8 @@ settings.new_source	Yeni kaynak
 settings.pass	Parola
 settings.search_engine	Arama motoru
 settings.sources	Kaynaklar
+settings.startup	Başlangıçta
+settings.startup_last	Son sayfa
 settings.theme	Tema
 settings.theme_auto	Otomatik
 settings.theme_dark	Koyu

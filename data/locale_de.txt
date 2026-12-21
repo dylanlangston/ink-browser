@@ -148,6 +148,8 @@ settings.new_source	Neue Quelle
 settings.pass	Passwort
 settings.search_engine	Suchmaschine
 settings.sources	Quellen
+settings.startup	Beim Start
+settings.startup_last	Letzte Seite
 settings.theme	Darstellung
 settings.theme_auto	Automatisch
 settings.theme_dark	Dunkel

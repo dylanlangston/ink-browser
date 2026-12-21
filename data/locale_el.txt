@@ -148,6 +148,8 @@ settings.new_source	Νέα πηγή
 settings.pass	Κωδικός
 settings.search_engine	Μηχανή αναζήτησης
 settings.sources	Πηγές
+settings.startup	Κατά την εκκίνηση
+settings.startup_last	Τελευταία σελίδα
 settings.theme	Θέμα
 settings.theme_auto	Αυτόματο
 settings.theme_dark	Σκοτεινό

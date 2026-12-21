@@ -148,6 +148,8 @@ settings.new_source	Nguồn mới
 settings.pass	Mật khẩu
 settings.search_engine	Công cụ tìm kiếm
 settings.sources	Nguồn
+settings.startup	Khi khởi động
+settings.startup_last	Trang cuối
 settings.theme	Giao diện
 settings.theme_auto	Tự động
 settings.theme_dark	Tối

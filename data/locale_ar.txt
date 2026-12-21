@@ -148,6 +148,8 @@ settings.new_source	مصدر جديد
 settings.pass	كلمة المرور
 settings.search_engine	محرك البحث
 settings.sources	المصادر
+settings.startup	عند بدء التشغيل
+settings.startup_last	آخر صفحة
 settings.theme	السمة
 settings.theme_auto	تلقائي
 settings.theme_dark	داكن

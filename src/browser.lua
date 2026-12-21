@@ -1345,8 +1345,21 @@ local function home_url()
   return (S.settings and S.settings.home) or Browser.HOME
 end
 
+local function start_url()
+  if S.settings and S.settings.startup == 'last' then
+    History.load(S.ctx)
+    local entries = History.entries()
+    local top = entries and entries[1]
+    local last = top and URL.normalize_url(top.url)
+    if last then
+      return last
+    end
+  end
+  return home_url()
+end
+
 function Browser.start()
-  Browser.load(home_url(), { record = false })
+  Browser.load(start_url(), { record = false })
 end
 
 function Browser.home()
@@ -2035,6 +2048,13 @@ function Browser.edit_home()
       Browser.set_home(target)
     end
   end)
+end
+
+function Browser.toggle_startup()
+  S.settings = S.settings or Settings.default()
+  S.settings.startup = Settings.next_startup(S.settings.startup)
+  Settings.save(S.ctx, S.settings)
+  invalidate()
 end
 
 function Browser.toggle_adblock()

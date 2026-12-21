@@ -148,6 +148,8 @@ settings.new_source	Nouvelle source
 settings.pass	Mot de passe
 settings.search_engine	Moteur de recherche
 settings.sources	Sources
+settings.startup	Au démarrage
+settings.startup_last	Dernière page
 settings.theme	Thème
 settings.theme_auto	Automatique
 settings.theme_dark	Sombre

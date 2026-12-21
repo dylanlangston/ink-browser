@@ -148,6 +148,8 @@ settings.new_source	Nový zdroj
 settings.pass	Heslo
 settings.search_engine	Vyhledávač
 settings.sources	Zdroje
+settings.startup	Při spuštění
+settings.startup_last	Poslední stránka
 settings.theme	Motiv
 settings.theme_auto	Automaticky
 settings.theme_dark	Tmavý

@@ -148,6 +148,8 @@ settings.new_source	ཡོང་ཁུངས་གསར་པ།
 settings.pass	གསང་ཚིག
 settings.search_engine	འཚོལ་ཞིབ་འཕྲུལ་ཆས།
 settings.sources	ཡོང་ཁུངས།
+settings.startup	འགོ་འཛུགས་སྐབས།
+settings.startup_last	ཤོག་ངོས་མཐའ་མ།
 settings.theme	རྣམ་པ།
 settings.theme_auto	རང་འགུལ།
 settings.theme_dark	ནག་པོ།

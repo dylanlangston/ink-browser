@@ -148,6 +148,8 @@ settings.new_source	Sumber baharu
 settings.pass	Kata laluan
 settings.search_engine	Enjin carian
 settings.sources	Sumber
+settings.startup	Semasa mula
+settings.startup_last	Halaman terakhir
 settings.theme	Tema
 settings.theme_auto	Automatik
 settings.theme_dark	Gelap

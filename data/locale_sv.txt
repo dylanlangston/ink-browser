@@ -148,6 +148,8 @@ settings.new_source	Ny källa
 settings.pass	Lösenord
 settings.search_engine	Sökmotor
 settings.sources	Källor
+settings.startup	Vid start
+settings.startup_last	Senaste sidan
 settings.theme	Tema
 settings.theme_auto	Automatiskt
 settings.theme_dark	Mörkt
