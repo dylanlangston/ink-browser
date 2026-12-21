@@ -1,4 +1,5 @@
 local PNG = dofile('src/image/png.lua')
+local Checksum = dofile('src/image/checksum.lua')
 
 local hex = function(s)
   return (s:gsub('.', function(c)
@@ -97,3 +98,31 @@ eq(short_err, 'row_size', 'with a row_size error')
 local wide = PNG.gray(70000, 1, string.rep('a', 70000))
 check(type(wide) == 'string' and #wide > 70000, 'wide rows split across deflate blocks and chunks')
 eq(wide:sub(1, 8), '\137PNG\r\n\26\n', 'wide PNG signature')
+
+local crc_expected = Checksum.crc('abc', '')
+local err_expected = Checksum.crc('err', '')
+local seen_crc
+local previous_ctx = rawget(_ENV, 'ctx')
+rawset(_ENV, 'ctx', {
+  hash = {
+    crc32 = function(_, data)
+      seen_crc = data
+      return 891568578
+    end,
+  },
+})
+eq(Checksum.crc('abc', ''), crc_expected, 'native crc32 matches the Lua checksum bytes')
+eq(seen_crc, 'abc', 'native crc32 receives combined data')
+rawset(_ENV, 'ctx', {
+  hash = {
+    crc32 = function(_, data)
+      if data == 'neg' then
+        return -1
+      end
+      error('crc failed')
+    end,
+  },
+})
+eq(Checksum.crc('neg', ''), '\255\255\255\255', 'signed native crc32 converts to four bytes')
+eq(Checksum.crc('err', ''), err_expected, 'native crc32 errors fall back to Lua')
+rawset(_ENV, 'ctx', previous_ctx)

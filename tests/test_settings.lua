@@ -52,14 +52,19 @@ check(Settings.save(ctx, loaded), 'save adblock on')
 eq(Settings.load(ctx).adblock, true, 'saved adblock on restored')
 eq(Settings.search_url(loaded, 'cats'), 'https://frogfind.com/?q=cats', 'frogfind search url')
 eq(
-  Settings.search_url({ engine = 'baidu' }, 'web browser'),
-  'https://www.baidu.com/s?wd=web%20browser',
-  'baidu search url'
+  Settings.search_url({ engine = 'mojeek' }, 'web browser'),
+  'https://www.mojeek.com/search?q=web%20browser',
+  'mojeek search url'
 )
 eq(
   Settings.search_url({ engine = 'yandex' }, 'web browser'),
-  'https://yandex.com/search/?text=web%20browser',
-  'yandex search url'
+  'https://lite.duckduckgo.com/lite/?q=web%20browser',
+  'removed yandex engine falls back to the default'
+)
+eq(
+  Settings.search_url({ engine = 'baidu' }, 'web browser'),
+  'https://lite.duckduckgo.com/lite/?q=web%20browser',
+  'removed baidu engine falls back to the default'
 )
 eq(
   Settings.search_url({ engine = 'naver' }, 'web browser'),

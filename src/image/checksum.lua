@@ -56,7 +56,34 @@ local build = function()
   built = true
 end
 
+local function native_crc(a, b)
+  local host = rawget(_ENV, 'ctx')
+  local hash = type(host) == 'table' and host.hash
+  if type(hash) ~= 'table' or type(hash.crc32) ~= 'function' then
+    return nil
+  end
+  local ok, n = pcall(hash.crc32, hash, a .. b)
+  if not ok or type(n) ~= 'number' or n ~= n or n ~= floor(n) then
+    return nil
+  end
+  if n < -2147483648 or n >= 4294967296 then
+    return nil
+  end
+  local b0 = n % 256
+  local q = (n - b0) / 256
+  local b1 = q % 256
+  q = (q - b1) / 256
+  local b2 = q % 256
+  q = (q - b2) / 256
+  local b3 = q % 256
+  return CHAR[b3] .. CHAR[b2] .. CHAR[b1] .. CHAR[b0]
+end
+
 Checksum.crc = function(a, b)
+  local native = native_crc(a, b)
+  if native then
+    return native
+  end
   if not built then
     build()
   end

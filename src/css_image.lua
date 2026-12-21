@@ -659,6 +659,14 @@ end
 
 local function base64_decode(s)
   s = s:gsub('%s+', '')
+  local host = rawget(_ENV, 'ctx')
+  local api = type(host) == 'table' and host.base64
+  if type(api) == 'table' and type(api.decode) == 'function' then
+    local ok, native = pcall(api.decode, api, s)
+    if ok and type(native) == 'string' then
+      return native
+    end
+  end
   local out, n = {}, 0
   local i, len = 1, #s
   while i <= len do

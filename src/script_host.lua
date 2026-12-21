@@ -387,8 +387,14 @@ local function fetch_script(url, page_url)
 end
 
 local function decode_base64(s)
-  local b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
   s = s:gsub('%s+', '')
+  local ok, native = pcall(function()
+    return S.ctx.base64:decode(s)
+  end)
+  if ok and type(native) == 'string' then
+    return native
+  end
+  local b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
   local out = {}
   local i = 1
   while i <= #s do

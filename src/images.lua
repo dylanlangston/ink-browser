@@ -160,6 +160,12 @@ local function decode_data_uri(uri)
     end))
   end
   payload = payload:gsub('%s+', '')
+  local ok, native = pcall(function()
+    return S.ctx.base64:decode(payload)
+  end)
+  if ok and type(native) == 'string' then
+    return native
+  end
   local out, n = {}, 0
   local i, len = 1, #payload
   while i <= len do
