@@ -247,9 +247,10 @@ widget/icon modules via `_INK_SHARED`; `src/lazy.lua` calls the host `require`
 loader once per module and caches the result. Rich CSS layout loads `lazy_doc`
 and `lazy_web` without the JS runtime; scripted pages add `lazy_js`, then load
 `lazy_dom_*` libs, `lazy_webjs` or `lazy_js_extra` only when a script accesses
-those APIs. If the DOM build finds no script nodes (for example a script after
-the 3500-node cap), the JS runtime is not installed. Script and rich-layout
-paths are `pcall`-guarded: allocation failures or module errors release the
+those APIs. Script detection scans only the first 64 KB, and if the DOM build
+finds no script nodes (for example a script after the 3500-node cap), the JS
+runtime is not installed. Script and rich-layout paths are `pcall`-guarded:
+allocation failures or module errors release the
 page/DOM and fall back to the compact streaming parser. DOM host get/set
 bridges and style helpers stay local to each install, so a released page tree
 and JS runtime are collectable rather than pinned by module globals. The

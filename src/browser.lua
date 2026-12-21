@@ -393,18 +393,21 @@ end
 local function has_scripts(filename)
   local reader = Stream.reader(S.ctx, filename, { chunk = 32768 })
   local tail = ''
-  while true do
+  local seen = 0
+  while seen < 65536 do
     Async.checkpoint()
-    local chunk = reader:read(32768)
+    local chunk = reader:read(math.min(32768, 65536 - seen))
     if not chunk then
       return false
     end
+    seen = seen + #chunk
     local lower = (tail .. chunk):lower()
     if lower:find('<script', 1, true) then
       return true
     end
     tail = lower:sub(-8)
   end
+  return false
 end
 
 local function has_css_prop(text, name)

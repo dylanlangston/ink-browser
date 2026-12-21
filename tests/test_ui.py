@@ -1742,6 +1742,19 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         pump(host)
         self.assertIn('late script ran', host.texts())
 
+    def test_script_after_scan_window_is_skipped(self):
+        page = (
+            b'<html><head><title>Late script</title></head><body><main>'
+            b'<p id="out">static late content</p></main><!--'
+            + b'x' * 70000
+            + b'--><script>document.getElementById("out").textContent = "changed";</script></body></html>'
+        )
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        self.assertIn('static late content', host.texts())
+        self.assertNotIn('changed', host.texts())
+        self.assertNotIn('lazy_js', host.requires)
+        self.assertNotIn('lazy_doc', host.requires)
+
     def test_script_beyond_dom_node_cap_skips_js_runtime(self):
         page = (
             b'<html><head><title>Dense</title></head><body><main>'
