@@ -497,6 +497,24 @@ local cell_styles = parse([[
 eq(line_with(cell_styles, 'Cell text').font, 'small', 'table cell CSS font applies')
 eq(line_with(cell_styles, 'Big link').font, 'large', 'inline CSS font updates the row layout font')
 
+local frame_restore = parse([[
+<style>#wrap { background-color: #ff0000 }</style>
+<main><div id="wrap"><p>Inner red</p></div><p>Plain after</p>
+<p>Base <span style="color: transparent">hidden span</span> still visible</p></main>
+]])
+eq(line_with(frame_restore, 'Inner red').bg, 80, 'parent background applies to inner block')
+eq(line_with(frame_restore, 'Plain after').bg, nil, 'style frame restores background after close')
+check(has_text(frame_restore, 'still visible'), 'style frame restores inherited color after inline close')
+check(not has_text(frame_restore, 'hidden span'), 'inline transparent color still hides text')
+
+local overflow_doc = parse(
+  '<style>.styled { font-size: 32px }'
+    .. string.rep('.x { display: block }', 1025)
+    .. '</style><main><p class="styled">Overflow text</p></main>'
+)
+check(has_text(overflow_doc, 'Overflow text'), 'CSS budget overflow keeps the article text')
+eq(line_with(overflow_doc, 'Overflow text').font, 'medium', 'CSS budget overflow falls back unstyled')
+
 local progress_counts = {}
 local huge_text = string.rep('word ', 2400)
 local progress_doc = parse('<main><p>' .. huge_text .. '</p></main>', nil, {

@@ -8,7 +8,7 @@ ORDER = [
     'data', 'i18n', 'theme', 'fonts',
     'url', 'css_color', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
     'cookies/parse', 'cookies/store', 'cookies',
-    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_type', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css_media', 'css', 'external_css', 'layout', 'html/parser',
+    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_type', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css_media', 'css_store', 'css_match', 'css', 'external_css', 'layout', 'html/parser',
     'state', 'browser', 'ui/widgets', 'ui/loading', 'ui/placeholder', 'ui/icons', 'view', 'ui/canvas', 'main',
 ]
 LAZY_WEB = [

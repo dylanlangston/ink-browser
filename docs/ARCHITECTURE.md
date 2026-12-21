@@ -44,7 +44,7 @@ Parser.parse (streaming fallback)
    │    (skipped with images and rich formatting in Text-only mode)
    ├─ Tokenizer.run: streaming tokens in 32 KB buffers
    ├─ Adblock.match / Adblock.hidden: skip ad images and ad containers
-   ├─ CSS.decls: shared selector engine + small media-aware stylesheet cascade
+   ├─ CSS.match: flat streaming rule store, selector buckets and style stack
    ├─ Layout: wrap words into positioned lines, link spans, image boxes,
    │    bounded in memory to a window (240 lines) + overscan; older/newer lines spill to a
    │    checkpointed w*.lay store and reload in windows on scroll; total lines/height are tracked
@@ -159,10 +159,17 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   that straddle the 32 KB buffer boundary are completed after the next read
   before the 64 KB tag-length cap can discard them. Only layout-relevant
   attributes are kept.
-- **`src/css.lua`** parses the relevant CSS subset for the streaming text
-  path, using `src/css_selector.lua` for full selector matching and caching
-  per-element/ancestor/attribute signatures. `@media`/`@supports` blocks are
-  skipped; later and more specific rules win.
+- **`src/css_store.lua`**, **`src/css_match.lua`** and **`src/css.lua`**
+  implement the streaming CSS path. `css_store` parses the relevant CSS subset
+  into a flat rule store with parallel selector/declaration arrays, shared
+  declaration blocks and tag/id/class buckets, bounded at 320 KB CSS, 1024
+  rules, 4096 declarations, 8192 selector parts and 16384 class/attribute
+  items. `css_match` applies rules through a compact streaming element and
+  ancestor/sibling stack with reusable match results and no per-node style
+  tables; `parser.lua` keeps inherited style in flat per-depth frames.
+  `@media`/`@supports` blocks are skipped and later/more specific rules win.
+  Budget overflow or a parse/match/stack failure aborts the sheet and
+  continues with unstyled streaming layout so the whole article renders.
 - **`src/css_values.lua`**, **`src/css_selector.lua`** and
   **`src/css_style.lua`** implement the rich CSS pipeline: colour/length
   parsing, shorthand expansion, property validation and CSS error recovery,
@@ -250,7 +257,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a compact entry chunk (`build/index.lua`, ~210 KB minified)
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~220 KB minified)
 plus on-demand modules: `build/lazy_web.lua` containing the rich CSS pipeline
 (`css_media`, `css_values`, `css_color`, `css_style`, `css_inline`, `css_flex`,
 `css_grid`, `css_box`, `css_paint`, `css_layout`, SVG/PNG CSS image decoders and

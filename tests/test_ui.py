@@ -1805,6 +1805,90 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         log = (host.sandbox / 'browser.log').read_text()
         self.assertIn('script module unavailable', log)
 
+    def test_streaming_css_flat_engine_bounded_peak_heap(self):
+        rules = []
+        for i in range(240):
+            if i % 4 == 0:
+                rules.append(f'.c{i} {{ color: #333; font-size: {12 + (i % 12)}px }}')
+            elif i % 4 == 1:
+                rules.append(f'.c{i} {{ text-align: {"left" if i % 8 == 1 else "right"}; display: inline }}')
+            elif i % 4 == 2:
+                rules.append(f'.wrap .c{i} {{ text-decoration: underline; color: #555 }}')
+            else:
+                rules.append(f'.wrap > span.c{i} {{ font-size: {14 + (i % 10)}px; color: #333 }}')
+        paragraphs = ''.join(
+            f'<p class="c{i % 240}">Row {i} with '
+            f'<span class="c{(i + 1) % 240}">styled inline text</span> and words.</p>'
+            for i in range(600)
+        )
+        page = (
+            '<html><head><title>Flat CSS</title><style>'
+            + ''.join(rules)
+            + '</style></head><body><main><div class="wrap">'
+            + paragraphs
+            + '</div></main></body></html>'
+        ).encode()
+        blank = b'<html><body><main><p>blank</p></main></body></html>'
+        settings = settings_cfg(log='debug')
+        blank_work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-css-blank-'))
+        (blank_work / 'app').mkdir(parents=True, exist_ok=True)
+        (blank_work / 'app' / 'settings.cfg').write_text(settings)
+        blank_host = Host(ROOT, blank_work, net=router({HOME: (200, blank, {'content-type': 'text/html'})}))
+        pump(blank_host)
+        base = blank_host.lua_gc()
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-css-flat-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings)
+        host = Host(ROOT, work, net=router({HOME: (200, page, {'content-type': 'text/html'})}))
+        peak = host.lua_gc()
+        for _ in range(2000):
+            host.advance(1)
+            heap = host.lua_gc()
+            if heap > peak:
+                peak = heap
+            if not host.L.eval(
+                'function() return rawget(_G,"_INK_SHARED").STATE.loading end'
+            )():
+                break
+        self.assertTrue(any('Row 0 ' in t for t in host.texts()))
+        self.assertNotIn('lazy_web', host.requires, 'mobile CSS stays on the streaming path')
+        self.assertNotIn('lazy_js', host.requires)
+        self.assertIn('lazy_page_store', host.requires)
+        self.assertLess(peak - base, 520 * 1024, 'streaming CSS peak heap stays bounded')
+        info = host.L.eval(
+            'function() local d=rawget(_G,"_INK_SHARED").STATE.doc; '
+            'return table.concat({#d.lines, d.total_lines, d.store and 1 or 0}, ",") end'
+        )()
+        window, total, has_store = [int(x) for x in info.decode().split(',')]
+        self.assertLessEqual(window, 240)
+        self.assertGreaterEqual(total, 600)
+        self.assertEqual(has_store, 1)
+        for _ in range(80):
+            if any('Row 599 ' in t for t in host.texts()):
+                break
+            host.key('right')
+        self.assertTrue(any('Row 599 ' in t for t in host.texts()), host.texts())
+
+    def test_streaming_css_budget_overflow_falls_back_unstyled(self):
+        overflow = '.styled { font-size: 32px }' + '.x { display: block }' * 1025
+        body = ''.join(f'<p>Paragraph {i} survives CSS overflow.</p>' for i in range(6))
+        page = (
+            f'<html><head><title>Overflow</title><style>{overflow}</style></head>'
+            f'<body><main><p class="styled">Styled text</p>{body}</main></body></html>'
+        ).encode()
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            settings=settings_cfg(log='debug'),
+        )
+        texts = host.texts()
+        self.assertIn('Styled text', texts)
+        for i in range(6):
+            self.assertTrue(any(f'Paragraph {i} survives CSS overflow.' in t for t in texts), texts)
+        self.assertNotIn('lazy_web', host.requires)
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('stylesheet budget exceeded, using unstyled streaming', log)
+        self.assertIn('page: ready', log)
+
     def test_failed_rich_css_falls_back_to_streaming(self):
         page = (
             b'<html><head><style>html,body{margin:0;padding:0}'

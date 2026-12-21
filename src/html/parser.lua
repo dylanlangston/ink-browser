@@ -175,16 +175,15 @@ local function parse_number(value)
 end
 
 local function class_list(attrs)
-  local list, set = {}, {}
+  local list = {}
   if attrs.class then
     for c in attrs.class:gmatch('%S+') do
-      if #list < 16 and not set[c] then
+      if #list < 16 then
         list[#list + 1] = c
-        set[c] = true
       end
     end
   end
-  return list, set
+  return list
 end
 
 local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheets, text_only)
@@ -192,13 +191,15 @@ local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheet
   local buf, has_main = '', false
   local in_style, style_parts, style_len = false, {}, 0
   local function add_style(text)
-    if text_only then
+    if text_only or sheet.disabled then
       return
     end
-    if css_opts then
-      CSS.parse(sheet, text, css_opts)
-    else
-      CSS.parse(sheet, text)
+    local ok, err = pcall(CSS.parse, sheet, text, css_opts)
+    if not ok then
+      CSS.abort(sheet)
+      LOG.warn('css', 'stylesheet parse failed, using unstyled streaming: ' .. tostring(err))
+    elseif sheet.disabled then
+      LOG.warn('css', 'stylesheet budget exceeded, using unstyled streaming: ' .. tostring(sheet.reason))
     end
   end
   while true do
@@ -325,6 +326,32 @@ function Parser.parse(ctx, filename, base, layout, opts)
     list = {},
     transparent = false,
   }
+  local css_active = not text_only and not sheet.disabled
+  local style = css_active and CSS.new_style(sheet) or nil
+  local frame_transparent, frame_align, frame_font, frame_underline, frame_bg = {}, {}, {}, {}, {}
+  local function save_style_frame(depth)
+    frame_transparent[depth] = st.transparent
+    frame_align[depth] = st.align
+    frame_font[depth] = st.font
+    frame_underline[depth] = st.underline
+    frame_bg[depth] = st.bg
+  end
+  local function restore_style_frame(depth)
+    local parent = depth - 1
+    if parent <= 0 then
+      st.transparent = false
+      st.align = 'left'
+      st.font = nil
+      st.underline = true
+      st.bg = nil
+    else
+      st.transparent = frame_transparent[parent]
+      st.align = frame_align[parent]
+      st.font = frame_font[parent]
+      st.underline = frame_underline[parent]
+      st.bg = frame_bg[parent]
+    end
+  end
   local parser = { base = base, block_depth = 0, title = '' }
   local form = nil
   local sel = nil
@@ -376,48 +403,37 @@ function Parser.parse(ctx, filename, base, layout, opts)
       overflow = overflow + 1
       return nil
     end
-    local parent = stack[#stack]
-    local entry = {
-      tag = tag,
-      depth = #stack + 1,
-      type = 'element',
-      attrs = open_attrs or {},
-      parent = parent,
-    }
-    if parent then
-      parent.children = parent.children or {}
-      parent.children[#parent.children + 1] = entry
-    end
+    local depth = #stack + 1
+    local entry = { tag = tag, depth = depth }
     if extra then
       for k, v in pairs(extra) do
         entry[k] = v
       end
     end
-    stack[#stack + 1] = entry
+    stack[depth] = entry
+    save_style_frame(depth)
+    if css_active then
+      local ok, err = pcall(CSS.push, style, tag, open_attrs)
+      if not ok then
+        css_active = false
+        CSS.abort(sheet, 'push')
+        LOG.warn('css', 'streaming CSS stack push failed, using unstyled streaming: ' .. tostring(err))
+      end
+    end
     return entry
   end
 
   local function compute_props(tag, attrs)
-    local classes = class_list(attrs)
-    if text_only then
+    local classes = attrs.class and class_list(attrs) or nil
+    if not css_active then
       return nil, classes
     end
-    local parent = stack[#stack]
-    local el = { type = 'element', tag = tag, attrs = attrs or {}, parent = parent }
-    if parent then
-      parent.children = parent.children or {}
-      parent.children[#parent.children + 1] = el
-    end
-    local props = CSS.decls(sheet, el)
-    if parent then
-      table.remove(parent.children)
-    end
-    if attrs.style then
-      props = CSS.merge(props, CSS.inline(attrs.style))
-    end
-    if attrs.bgcolor and (not props or not props['background-color']) then
-      props = props or {}
-      props['background-color'] = attrs.bgcolor
+    local ok, props = pcall(CSS.match, style, sheet, tag, attrs)
+    if not ok then
+      css_active = false
+      CSS.abort(sheet, 'match')
+      LOG.warn('css', 'streaming CSS match failed, using unstyled streaming: ' .. tostring(props))
+      return nil, classes
     end
     return props, classes
   end
@@ -518,21 +534,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if entry.download_changed then
       st.download = entry.prev_download
     end
-    if entry.underline_changed then
-      st.underline = entry.prev_underline
-    end
-    if entry.align_changed then
-      st.align = entry.prev_align
-    end
-    if entry.font_changed then
-      st.font = entry.prev_font
-    end
-    if entry.transparent_changed then
-      st.transparent = entry.prev_transparent
-    end
-    if entry.bg_changed then
-      st.bg = entry.prev_bg
-    end
+    restore_style_frame(entry.depth)
     if entry.quote_changed then
       st.quote = st.quote - 1
     end
@@ -572,7 +574,14 @@ function Parser.parse(ctx, filename, base, layout, opts)
       layout:end_block()
       parser.block_depth = 0
     end
-    entry.children = nil
+    if css_active then
+      local ok, err = pcall(CSS.pop, style)
+      if not ok then
+        css_active = false
+        CSS.abort(sheet, 'pop')
+        LOG.warn('css', 'streaming CSS stack pop failed, using unstyled streaming: ' .. tostring(err))
+      end
+    end
   end
 
   local function close_tag(tag)
@@ -663,21 +672,15 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if props.color ~= nil then
       local transparent = props.color == 'transparent'
       if transparent ~= st.transparent then
-        entry.transparent_changed = true
-        entry.prev_transparent = st.transparent
         st.transparent = transparent
       end
     end
     local align = props['text-align']
     if align == 'center' or align == 'right' or align == 'left' then
-      entry.align_changed = true
-      entry.prev_align = st.align
       st.align = align
     end
     local font = font_from_css(props['font-size'])
     if font then
-      entry.font_changed = true
-      entry.prev_font = st.font
       st.font = font
       layout:set_font(st.font)
     end
@@ -685,8 +688,6 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if decoration then
       local underline = not tostring(decoration):find('none', 1, true)
       if underline ~= st.underline then
-        entry.underline_changed = true
-        entry.prev_underline = st.underline
         st.underline = underline
       end
     end
@@ -695,12 +696,11 @@ function Parser.parse(ctx, filename, base, layout, opts)
       local color = Color.parse(bg_raw)
       local density = color and Color.density(color) or nil
       if density ~= st.bg then
-        entry.bg_changed = true
-        entry.prev_bg = st.bg
         st.bg = density
         layout:set_background(density)
       end
     end
+    save_style_frame(entry.depth)
   end
 
   local function add_image(attrs, props)

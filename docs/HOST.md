@@ -8,8 +8,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 984,832 B package (774,223 B streamed code in 21
-  files: 210,464 B entry + 179,048 B lazy JS core + 117,346 B lazy CSS/SVG/rich
+  package and the current 994,288 B package (783,675 B streamed code in 21
+  files: 219,916 B entry + 179,048 B lazy JS core + 117,346 B lazy CSS/SVG/rich
   draw + 56,331 B lazy codec + 28,762 B lazy UI/QR + 23,303 B lazy JS extras +
   22,719 B lazy DOM traversal + 19,831 B lazy DOM forms + 19,605 B lazy web
   APIs + 14,557 B lazy script host + 10,890 B lazy image loader/raster cache +
@@ -17,8 +17,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   actions + 8,866 B lazy DOM events + 8,173 B lazy DOM document builder +
   5,639 B lazy English fallback + 5,308 B lazy downloads + 4,532 B lazy adblock
   store + 3,860 B lazy DOM tables + 3,387 B lazy DOM attrs; plus 208,275 B
-  DATA) launched and ran in QEMU on XTOS Licorice 26121904; the bundle still
-  has to fit the Lua heap and per-file streamed limit. Keeping CSS/SVG, JS/DOM,
+  DATA) builds in the host harness; the previous 984,832 B package launched
+  and ran in QEMU on XTOS Licorice 26121904, while the flat streaming CSS slice
+  is verified in the host harness only so far. The bundle still has to fit the
+  Lua heap and per-file streamed limit. Keeping CSS/SVG, JS/DOM,
   codec, browser actions, downloads, image loading, page-store and UI code lazy,
   and deferring Web APIs, extra JS builtins and optional DOM libraries until
   used, keeps the entry chunk small. On XTOS Licorice `require` caches returned
@@ -135,7 +137,14 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   also applies linked sheets, media rules, `display: block`,
   `text-decoration`, relative `pt`/`%` font sizes and selected `<option>`
   labels, HTML/CSS row backgrounds as grouped halftone runs with contrasting
-  text backdrop plates, and submit controls as rounded buttons. Script and
+  text backdrop plates, and submit controls as rounded buttons. The streaming
+  CSS engine keeps a flat parallel-array rule store (selectors, declarations
+  and tag/id/class buckets) and a compact streaming style stack/frames with
+  bounded sibling history instead of per-node style tables; stylesheet
+  budgets are 320 KB total, 1024 rules, 4096 declarations, 8192 selector parts
+  and 16384 class/attribute items. Budget overflow or a CSS parse/match error
+  aborts styling and renders the complete page with unstyled streaming layout
+  instead of failing or truncating it. Script and
   rich-CSS detection scan saved files in bounded 8 KB chunks (64 KB script
   window, 128 KB rich-CSS window), and external stylesheet link scanning reads
   at most the first 32 KB of a page.
