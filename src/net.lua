@@ -5,6 +5,7 @@ local LOG = dofile('src/log.lua')
 local Net = {}
 
 Net.ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+Net.USER_AGENT = 'Opera/9.80 (Android; Opera Mini/7.5.54678/28.2555; U; en) Presto/2.10.289 Version/12.02'
 Net.MAX_REDIRECTS = 8
 Net.CHUNK = 65536
 Net.BUSY_DELAY = 150
@@ -78,7 +79,8 @@ end
 
 function Net.get(ctx, url, opts, cb)
   opts = opts or {}
-  local headers = { ['Accept'] = opts.accept or Net.ACCEPT }
+  local headers =
+    { ['Accept'] = opts.accept or Net.ACCEPT, ['User-Agent'] = opts.user_agent or Net.USER_AGENT }
   for k, v in pairs(opts.headers or {}) do
     headers[k] = v
   end

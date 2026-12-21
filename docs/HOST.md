@@ -17,6 +17,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   to a sanitized filename in the `ctx.files` root (`/AppFiles/inkbrowser`) in
   32 KB chunks, capped at 8 MB to match the host saved-file limit. The public
   folders and host file-manager visibility of app files are not verified here.
+- **User-Agent:** requests identify as a lightweight mobile Opera Mini/Presto
+  browser so sites that still do user-agent negotiation serve simpler HTML.
+  `Net.USER_AGENT` can be overridden per request with `opts.user_agent`.
 - **One network request at a time.** `ctx.net:request` returns `job, err`;
   while another request is in flight or aborting it returns `nil, 'busy'`.
   Response tables carry `ok`, `err` (`timeout`, `io_error`, `limit_exceeded`,

@@ -51,6 +51,7 @@ eq(status, 200, 'status returned')
 eq(final, 'https://x.org/', 'final url defaults to request url')
 eq(sent[1].headers.Authorization, 'Basic B64(u:p)', 'auth header set')
 eq(sent[1].headers.Accept, Net.ACCEPT, 'browser accept header used')
+eq(sent[1].headers['User-Agent'], Net.USER_AGENT, 'mobile Opera Mini user agent sent')
 check(sent[1].timeout_ms > 0, 'timeout set')
 
 local noauth_ctx, noauth_sent = host({ ok = true, status = 200, body = 'x', headers = {} })
