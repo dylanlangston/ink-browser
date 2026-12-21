@@ -36,6 +36,25 @@ screenshot with CLI `(x, y) = (portrait_y, 479 - portrait_x)`.
 `x4emu screenshot` returns an 800×480 landscape PNG; rotate it `-90°` (PIL
 `rotate(-90, expand=True)`) to read portrait text.
 
+## Waiting for page lifecycle
+
+Tests should synchronize on `browser.log` under `/AppFiles/inkbrowser/` instead
+of sleeping for a guessed interval. Set `log=debug` (or `log=info`) in
+`settings.cfg`; lifecycle markers are flushed as soon as they are emitted:
+
+- `page: open <url>`
+- `page: ready <url> <n> ops|lines` — initial layout is ready
+- `page: rerender <n> <lines> lines` — debug-level marker after a JS re-layout
+- `page: settled <url> <n> rerenders` — no timers, in-flight requests or
+  pending re-layouts remain
+- `page: failed <url> <reason>`, `page: stopped <url>`, `page: task error ...`
+
+Poll for the marker for the URL under test before taking a screenshot or
+sending the next input. `page: ready` is the first painted layout;
+`page: settled` is the quiescent state after asynchronous timers, fetches and
+DOM changes. Pages with an endless timer never emit `settled`, so use `ready`
+with a bounded timeout for those.
+
 ## Verified live run
 
 On the Licorice 26121904 emulator with the network agent:

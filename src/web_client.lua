@@ -40,6 +40,9 @@ function Client.new(rt, doc, ctx, page)
   end
 
   function self.request(url, opts, cb)
+    if page and page.mark_active then
+      page.mark_active()
+    end
     local entry = { cancelled = false, finished = false }
     self.entries[#self.entries + 1] = entry
     entry.cancel = function()
@@ -50,6 +53,7 @@ function Client.new(rt, doc, ctx, page)
       if entry.job then
         pcall(entry.job)
       end
+      finish(entry)
     end
     if not (ctx and ctx.net) then
       self.schedule(function()

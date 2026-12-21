@@ -208,6 +208,9 @@ function WebJS.install(rt, doc, ctx, opts)
   install_cookies(rt, doc, ctx)
   local page = opts and opts.page
   local client = Client.new(rt, doc, ctx, page)
+  if page then
+    page.web = client
+  end
   XHR.install(rt, doc, ctx, client, page)
   Fetch.install(rt, doc, ctx, client)
   return true

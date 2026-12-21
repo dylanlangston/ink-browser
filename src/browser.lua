@@ -309,10 +309,50 @@ local function collect_gc()
   end)
 end
 
-local function schedule_rerender(page)
-  if page.rerender_scheduled or page.rerenders >= Browser.MAX_RERENDERS or not page.ready then
+local function page_busy(page)
+  if page.rerender_scheduled then
+    return true
+  end
+  if page.dom and page.dom.dirty and page.rerenders < Browser.MAX_RERENDERS then
+    return true
+  end
+  if (page.pending_schedules or 0) > 0 then
+    return true
+  end
+  if page.timers and next(page.timers) ~= nil then
+    return true
+  end
+  if page.web and #page.web.entries > 0 then
+    return true
+  end
+  return false
+end
+
+local function note_settled(page)
+  if not page or not page.ready or page.settled or page_busy(page) then
     return
   end
+  page.settled = true
+  LOG.info('page', 'settled ' .. (page.base or '') .. ' ' .. tostring(page.rerenders) .. ' rerenders')
+  LOG.flush()
+end
+
+local function schedule_rerender(page)
+  if not page.ready or page.cancelled then
+    return
+  end
+  if page.rerenders >= Browser.MAX_RERENDERS then
+    if not page.rerender_limited then
+      page.rerender_limited = true
+      LOG.warn('js', 'rerender limit reached')
+      note_settled(page)
+    end
+    return
+  end
+  if page.rerender_scheduled then
+    return
+  end
+  page.mark_active()
   page.rerender_scheduled = true
   pcall(S.ctx.after, S.ctx, 40, function()
     page.rerender_scheduled = false
@@ -320,6 +360,7 @@ local function schedule_rerender(page)
       return
     end
     if not page.dom.dirty then
+      note_settled(page)
       return
     end
     page.rerenders = page.rerenders + 1
@@ -343,7 +384,8 @@ local function schedule_rerender(page)
     remove(rtmp)
     if not ok then
       LOG.warn('js', 'rerender error ' .. tostring(result))
-      LOG.flush()
+      page.dom.dirty = false
+      note_settled(page)
       return
     end
     local doc = result
@@ -357,8 +399,10 @@ local function schedule_rerender(page)
     S.url = page.base
     S.title = doc.title ~= '' and doc.title or page.base
     S.scroll = math.min(S.scroll or 0, max_scroll())
+    LOG.debug('page', 'rerender ' .. tostring(page.rerenders) .. ' ' .. #doc.lines .. ' lines')
     invalidate()
     Images.start()
+    note_settled(page)
   end)
 end
 Browser.schedule_rerender = schedule_rerender
@@ -375,9 +419,15 @@ local function prepare_js(dom, base, page_gen)
     rerender_scheduled = false,
     cancelled = false,
     ready = false,
+    pending_schedules = 0,
   }
+  page.mark_active = function()
+    page.settled = false
+  end
   page.schedule = function(fn)
-    pcall(S.ctx.after, S.ctx, 1, function()
+    page.mark_active()
+    page.pending_schedules = page.pending_schedules + 1
+    local ok = pcall(S.ctx.after, S.ctx, 1, function()
       if page.cancelled or page.gen ~= gen then
         return
       end
@@ -386,8 +436,13 @@ local function prepare_js(dom, base, page_gen)
       if page.dom and page.dom.dirty then
         schedule_rerender(page)
       end
+      page.pending_schedules = page.pending_schedules - 1
+      note_settled(page)
       invalidate()
     end)
+    if not ok then
+      page.pending_schedules = page.pending_schedules - 1
+    end
   end
   schedule_timer = function(pg, timer)
     local delay = math.max(0, tonumber(timer.delay) or 0)
@@ -406,6 +461,7 @@ local function prepare_js(dom, base, page_gen)
       if pg.timer_runs > Browser.MAX_TIMER_RUNS then
         pg.timers = {}
         LOG.warn('js', 'timer limit reached')
+        note_settled(pg)
         return
       end
       local ok, err = pcall(pg.rt.call, timer.fn, pg.rt.global, {})
@@ -420,6 +476,7 @@ local function prepare_js(dom, base, page_gen)
       if pg.dom.dirty then
         schedule_rerender(pg)
       end
+      note_settled(pg)
       invalidate()
     end)
   end
@@ -432,6 +489,7 @@ local function prepare_js(dom, base, page_gen)
         if not JSV.is_function(fn) then
           return 0
         end
+        page.mark_active()
         page.seq = page.seq + 1
         local id = page.seq
         local timer = { id = id, fn = fn, delay = ms, every = every, runs = 0 }
@@ -885,6 +943,7 @@ function Browser.load(url, opts)
       S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
       job = nil
       LOG.info('page', 'ready ' .. base .. ' ' .. #rich.ops .. ' ops')
+      LOG.info('page', 'settled ' .. base .. ' 0 rerenders')
       LOG.flush()
       invalidate()
       return
@@ -920,7 +979,12 @@ function Browser.load(url, opts)
     end
     job = nil
     LOG.info('page', 'ready ' .. base .. ' ' .. #doc.lines .. ' lines')
-    LOG.flush()
+    if page then
+      note_settled(page)
+    else
+      LOG.info('page', 'settled ' .. base .. ' 0 rerenders')
+      LOG.flush()
+    end
     invalidate()
     Images.start()
   end, {

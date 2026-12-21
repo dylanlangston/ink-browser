@@ -2225,6 +2225,25 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         log = logfile.read_text()
         self.assertIn('page: open', log)
         self.assertIn('page: ready', log)
+        self.assertIn('page: settled', log)
+
+    def test_browser_log_settles_after_async_dom_update(self):
+        page = (b'<html><head><title>Settle</title></head><body><main><p id="out">wait</p></main>'
+                b'<script>'
+                b'var x = new XMLHttpRequest(); x.open("GET", "/slow", true); x.send(); x.abort();'
+                b'document.getElementById("out").textContent = "aborted";'
+                b'setTimeout(function () { document.getElementById("out").textContent = "done"; }, 50);'
+                b'</script></body></html>')
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}),
+                    settings=settings_cfg(log='debug'))
+        self.assertIn('done', host.texts())
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('page: open', log)
+        self.assertIn('page: ready', log)
+        self.assertIn('page: rerender 1', log)
+        self.assertIn('page: settled', log)
+        self.assertLess(log.index('page: ready'), log.index('page: rerender 1'))
+        self.assertLess(log.index('page: rerender 1'), log.index('page: settled'))
 
 
 class PackageDataTest(unittest.TestCase):

@@ -226,3 +226,28 @@ eq(
   'a:null:1:1,a:1:2:1,a:2:null:0,b:null:3:1,null:null:null:0|storage:k:v',
   'StorageEvent dispatched for set remove and clear'
 )
+
+local abort_ctx, abort_store = mem_ctx()
+abort_ctx.net = {
+  request = function()
+    return { cancel = function() end }
+  end,
+}
+abort_store['page.html'] = '<html><body><main><p>x</p></main></body></html>'
+local abort_doc = DOM.build(abort_ctx, 'page.html', A, {})
+local abort_page = { schedule = function() end, mark_active = function() end }
+local abort_rt = VM.new()
+DOM.install(abort_rt, abort_doc, { page = abort_page, ctx = abort_ctx })
+local abort_out, abort_err = run(
+  abort_rt,
+  [[
+var x = new XMLHttpRequest();
+x.open('GET', '/slow', true);
+x.send();
+x.abort();
+result = x.readyState;
+]]
+)
+eq(abort_err, nil, 'aborted xhr runs')
+eq(abort_out, '0', 'aborted xhr resets readyState')
+eq(#abort_page.web.entries, 0, 'aborted xhr is removed from in-flight entries')
