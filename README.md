@@ -362,7 +362,7 @@ make package   # dist/inkbrowser.xtapp
 make shots     # refresh screenshots/ from the demo fixtures
 make flows     # refresh animated GIF tours in screenshots/flows/
 make compliance # run the pinned HTML/CSS/JS feature scorecard (96/96 baseline)
-make bench     # packed bytecode heap/execution and storage-hierarchy benchmarks
+make bench     # packed bytecode, page-heap/multi-page gate and execution benchmarks
 make audit-engines # live-audit every bundled search engine
 ```
 

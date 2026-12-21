@@ -15,7 +15,7 @@ PACKAGE := dist/inkbrowser.xtapp
 VERSION ?=
 VERSION_ARG := $(if $(VERSION),--version $(VERSION),)
 
-.PHONY: help setup icon version bundle minify format format-check lint test test-min test-lua55 test-lua32 check shots flows compliance bench audit-engines package all clean distclean
+.PHONY: help setup icon version bundle minify format format-check lint test test-min test-lua55 test-lua32 check shots flows compliance bench bench-browser audit-engines package all clean distclean
 
 help: ## Show this help.
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -101,7 +101,7 @@ test-lua55: $(LUA55) bundle ## Run the Lua unit tests on the device's Lua versio
 test-lua32: $(LUA32) bundle ## Run the Lua unit tests on the 32-bit Lua number model.
 	$(LUA32) tests/run_tests.lua
 
-check: format-check lint test test-lua55 test-lua32 ## What CI runs.
+check: format-check lint test test-lua55 test-lua32 bench-browser ## What CI runs.
 
 shots: bundle ## Refresh screenshots in screenshots/.
 	$(PY) tools/shot.py
@@ -112,7 +112,10 @@ flows: bundle ## Refresh animated GIF tours in screenshots/flows/.
 compliance: bundle ## Run the pinned HTML/CSS/JS feature compliance baseline.
 	$(PY) tools/compliance.py
 
-bench: bundle ## Run the packed bytecode heap and execution benchmarks.
+bench-browser: bundle ## Run deterministic page-heap and multi-page memory gate.
+	$(PY) tools/bench_browser.py --gate
+
+bench: bundle bench-browser ## Run packed bytecode, page-heap and execution benchmarks with gates.
 	$(PY) tools/bench_bytecode_host.py
 	$(LUA55) tools/bench_bytecode.lua
 
