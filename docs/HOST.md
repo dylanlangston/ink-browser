@@ -8,8 +8,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 960,528 B package (749,914 B streamed code in 14
-  files: 249,632 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG +
+  package and the current 961,056 B package (750,436 B streamed code in 14
+  files: 250,154 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG +
   55,796 B lazy codec + 28,762 B lazy UI/QR + 23,823 B lazy JS extras +
   22,719/19,831/10,579/8,866/3,860/3,387 B on-demand DOM
   traversal/forms/selectors/events/tables/attrs + 19,757 B lazy web APIs +
@@ -142,16 +142,25 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   pill over partial snapshots, stopping on ready, failure, cancellation or
   leave. Reloading passes `reload=true` and clears the previous document
   before the response arrives and before parsing, so old layout records are
-  not retained during the new page's script and layout work.
+  not retained during the new page's script and layout work. On navigation,
+  after a scripted page releases its DOM/runtime and whenever a scripted page
+  settles (including after rerenders/timers), the lazy module cache is cleared
+  and the browser's DOM/JSVM/JSV references plus published `DOM_DOC`/`VALUES`
+  shared keys are dropped, so sequential page loads do not accumulate JS/CSS/
+  DOM module memory. A multi-page host-stub test navigates scripted, static,
+  dirty-rerender and Text-only pages in one session and asserts the heap stays
+  bounded and lazy modules reload after release.
 - **Watchdog/budget:** long work is sliced through `Async` checkpoints
   (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
   parsing, image decoding and JS VM execution can yield. The JS layer adds
   explicit caps: scripted DOM pages up to 192 KB (larger scripted pages skip
   JS and rich CSS and stream), scripts up to 192 KB each, 12 scripts / 200 KB
   total per page, 80k compiled instructions, 1M VM steps per script, 400
-  timer callbacks and 256 DOM re-renders. Timer-driven re-renders serialize
-  the bounded DOM, write a temporary HTML file, and re-enter the normal parser
-  synchronously from the timer callback. ES modules up to the same script
+  timer callbacks and 256 DOM re-renders. Settled scripted pages release their
+  DOM/runtime and lazy-module cache so later pages start from the normal heap
+  baseline. Timer-driven re-renders serialize the bounded DOM, write a
+  temporary HTML file, and re-enter the normal parser synchronously from the
+  timer callback. ES modules up to the same script
   limits support static default/named/namespace imports and default/named/
   re-export declarations; async functions use Promise-driven await and the
   raised 256-render cap leaves Acid3 at 41 renders. `fetch`/XHR responses are

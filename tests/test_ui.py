@@ -1819,6 +1819,85 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         log = (host.sandbox / 'browser.log').read_text()
         self.assertIn('page: ready', log)
 
+    def test_multi_page_browsing_releases_lazy_modules_and_keeps_heap_bounded(self):
+        simple = (
+            b'<html><head><title>Simple</title></head><body><main>'
+            b'<p>Simple page text</p></main></body></html>'
+        )
+        hn_script = (
+            b'document.addEventListener("click", function () {});'
+            b' var marker = new Map();'
+        )
+        dirty = (
+            b'<html><body><main><p id="out">before text</p></main>'
+            b'<script>document.getElementById("out").textContent = "after rerender";</script>'
+            b'</body></html>'
+        )
+        host = boot(
+            router({
+                HOME: (200, simple, {'content-type': 'text/html'}),
+                'https://news.ycombinator.com/': (
+                    200,
+                    fixture('hackernews.html'),
+                    {'content-type': 'text/html'},
+                ),
+                'https://news.ycombinator.com/hn.js': (
+                    200,
+                    hn_script,
+                    {'content-type': 'application/javascript'},
+                ),
+                'https://news.ycombinator.com/news.css': (200, b'', {'content-type': 'text/css'}),
+                'https://dirty.example/': (200, dirty, {'content-type': 'text/html'}),
+            })
+        )
+
+        def navigate(url):
+            host.tap(*ADDRESS)
+            host.type_text(url)
+            pump(host)
+
+        baseline = host.lua_gc()
+        ceiling = baseline + 260 * 1024
+
+        navigate('https://news.ycombinator.com/')
+        self.assertTrue(any('Hacker News' in t for t in host.texts()))
+        self.assertLess(host.lua_gc(), ceiling)
+        self.assertEqual(host.requires.count('lazy_js'), 1)
+
+        navigate(HOME)
+        self.assertIn('Simple page text', host.texts())
+        self.assertLess(host.lua_gc(), baseline + 200 * 1024)
+
+        navigate('https://news.ycombinator.com/')
+        self.assertTrue(any('Hacker News' in t for t in host.texts()))
+        self.assertEqual(host.requires.count('lazy_js'), 2, 'lazy JS reloads after navigation')
+        self.assertLess(host.lua_gc(), ceiling)
+
+        host.tap(*RELOAD)
+        pump(host)
+        self.assertTrue(any('Hacker News' in t for t in host.texts()))
+        self.assertEqual(host.requires.count('lazy_js'), 3)
+        self.assertLess(host.lua_gc(), ceiling)
+
+        navigate('https://dirty.example/')
+        pump(host, 1000)
+        self.assertIn('after rerender', host.texts())
+        self.assertLess(host.lua_gc(), ceiling)
+
+        navigate('https://news.ycombinator.com/')
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Text only')
+        pump(host)
+        self.assertIn('site=news.ycombinator.com mode=text', (host.sandbox / 'settings.cfg').read_text())
+        self.assertTrue(any('Hacker News' in t for t in host.texts()))
+        js_requires = host.requires.count('lazy_js')
+        navigate(HOME)
+        navigate('https://news.ycombinator.com/')
+        self.assertTrue(any('Hacker News' in t for t in host.texts()))
+        self.assertEqual(host.requires.count('lazy_js'), js_requires)
+        self.assertLess(host.lua_gc(), ceiling)
+
     def test_script_only_loads_needed_lazy_modules(self):
         page = (
             b'<html><head><title>Minimal JS</title></head><body><main>'

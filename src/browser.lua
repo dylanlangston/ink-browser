@@ -199,6 +199,12 @@ local function collect_gc()
   end)
 end
 
+local function drop_lazy()
+  DOM, JSVM, JSV = nil, nil, nil
+  Lazy.clear()
+  collect_gc()
+end
+
 local function write_dom(name, dom)
   local writer = Stream.writer(S.ctx, name, { chunk = Stream.CHUNK })
   local since_gc = 0
@@ -394,16 +400,30 @@ local function now_ms()
   return ms
 end
 
-local function cancel_js()
-  local page = S.js_page
-  if page then
-    page.cancelled = true
-    page.timers = {}
-    if page.cancel_web then
-      pcall(page.cancel_web)
-    end
+local function release_script_page(page)
+  if not page then
+    return
+  end
+  page.cancelled = true
+  for _, timer in pairs(page.timers or {}) do
+    timer.fn = nil
+  end
+  page.timers = {}
+  if page.cancel_web then
+    pcall(page.cancel_web)
+  end
+  page.dom = nil
+  page.rt = nil
+  page.web = nil
+  page.stylesheets = nil
+  page.modules = nil
+  if S.js_page == page then
     S.js_page = nil
   end
+end
+
+local function cancel_js()
+  release_script_page(S.js_page)
   S.js_gate = nil
   S.js_debug = nil
 end
@@ -572,6 +592,10 @@ local function schedule_rerender(page)
     end
     if not page.dom.dirty then
       note_settled(page)
+      if not page_busy(page) then
+        release_script_page(page)
+        drop_lazy()
+      end
       return
     end
     page.rerenders = page.rerenders + 1
@@ -600,6 +624,10 @@ local function schedule_rerender(page)
       LOG.warn('js', 'rerender error ' .. tostring(result))
       page.dom.dirty = false
       note_settled(page)
+      if not page_busy(page) then
+        release_script_page(page)
+        drop_lazy()
+      end
       return
     end
     local doc = result
@@ -615,9 +643,13 @@ local function schedule_rerender(page)
     S.scroll = math.min(S.scroll or 0, max_scroll())
     S.scroll_x = math.min(S.scroll_x or 0, max_scroll_x())
     LOG.debug('page', 'rerender ' .. tostring(page.rerenders) .. ' ' .. #doc.lines .. ' lines')
+    note_settled(page)
+    if not page_busy(page) then
+      release_script_page(page)
+      drop_lazy()
+    end
     invalidate()
     Images.start()
-    note_settled(page)
   end)
 end
 Browser.schedule_rerender = schedule_rerender
@@ -653,6 +685,10 @@ local function prepare_js(dom, base, page_gen)
       end
       page.pending_schedules = page.pending_schedules - 1
       note_settled(page)
+      if not page_busy(page) then
+        release_script_page(page)
+        drop_lazy()
+      end
       invalidate()
     end)
     if not ok then
@@ -692,6 +728,10 @@ local function prepare_js(dom, base, page_gen)
         schedule_rerender(pg)
       end
       note_settled(pg)
+      if not page_busy(pg) then
+        release_script_page(pg)
+        drop_lazy()
+      end
       invalidate()
     end)
   end
@@ -1188,7 +1228,7 @@ function Browser.load(url, opts)
     Fonts.clear()
   end
   S.doc = nil
-  collect_gc()
+  drop_lazy()
   S.url = target
   S.title = ''
   S.loading = true
@@ -1356,18 +1396,8 @@ function Browser.load(url, opts)
     end
     advance_progress(35)
     local function release_page()
-      if page then
-        page.cancelled = true
-        page.timers = {}
-        if page.cancel_web then
-          pcall(page.cancel_web)
-        end
-        page.dom = nil
-        page.rt = nil
-        page.web = nil
-        page = nil
-      end
-      S.js_page = nil
+      release_script_page(page)
+      page = nil
       S.js_gate = nil
       S.js_debug = nil
     end
@@ -1454,6 +1484,9 @@ function Browser.load(url, opts)
         LOG.debug('js', 'script module unavailable')
       end
     end
+    if not page and not S.js_page then
+      drop_lazy()
+    end
     advance_progress(45)
     if
       not scripts
@@ -1500,6 +1533,7 @@ function Browser.load(url, opts)
       end
       if rich then
         cleanup()
+        drop_lazy()
         advance_progress(90)
         S.doc = rich
         S.base = base
@@ -1523,6 +1557,10 @@ function Browser.load(url, opts)
       if rich_err then
         LOG.debug('css', 'falling back to streaming layout')
       end
+      drop_lazy()
+    end
+    if not page and not S.js_page then
+      drop_lazy()
     end
     local viewport_w = layout_width(base)
     local layout = Layout.new(page_fonts, { width = viewport_w })
@@ -1619,6 +1657,10 @@ function Browser.load(url, opts)
     LOG.info('page', 'ready ' .. base .. ' ' .. #doc.lines .. ' lines')
     if page then
       note_settled(page)
+      if not page_busy(page) then
+        release_script_page(page)
+        drop_lazy()
+      end
     else
       LOG.info('page', 'settled ' .. base .. ' 0 rerenders')
       LOG.flush()

@@ -136,8 +136,8 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 960,528 B package (749,914 B streamed code in 14 files:
-  249,632 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG + 55,796 B
+  sleeps. The current 961,056 B package (750,436 B streamed code in 14 files:
+  250,154 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG + 55,796 B
   lazy codec + 28,762 B lazy UI/QR + 23,823 B lazy JS extras + 22,719 B lazy
   DOM traversal + 19,831 B lazy DOM forms + 19,757 B lazy web APIs + 10,579 B
   lazy DOM selectors + 8,866 B lazy DOM events + 8,364 B lazy DOM document
@@ -194,15 +194,19 @@ On the Licorice 26121904 emulator with the network agent:
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
   With linked CSS enabled and idle scripted DOM released before streaming
-  layout, the refreshed 960,528 B package ran the live HN front page (119
-  lines), reloaded it twice (119 lines each) and opened `item?id=50991352`
-  (2,329 lines) then reloaded that thread (2,379 lines) without OOM or task
-  errors; large scripted pages over 192 KB skip scripts and rich CSS, the
-  reload path releases the previous document before fetching/parsing, and
-  lazy module deferral, local DOM bridges, compact line records and GC around
-  script compile/run keep the scripted page within heap. `https://en.wikipedia.com/`
-  redirected to `https://en.wikipedia.org/wiki/Main_Page` and laid out 350
-  lines with `page: ready` and `page: settled`, without OOM. DuckDuckGo Lite
+  layout, the current 961,056 B package ran the live HN front page (122
+  lines), reloaded it (122 lines), opened `item?id=50991352` (2,859 lines),
+  reloaded that thread (2,938 lines) and went back to the 120-line list in the
+  same session without OOM or task errors; large scripted pages over 192 KB
+  skip scripts and rich CSS, navigation/settled pages release script
+  DOM/runtime and the lazy module cache, the reload path releases the previous
+  document before fetching/parsing, and lazy module deferral, local DOM
+  bridges, compact line records and GC around script compile/run keep each
+  scripted page within heap. With `site=m.wikipedia.com desktop=on`,
+  `https://m.wikipedia.com/` redirected to the portal (39 lines), reloaded at
+  39 lines, then followed the English link to
+  `https://en.wikipedia.org/wiki/Main_Page` (350 lines) and reloaded that
+  article at 350 lines in the same session without OOM. DuckDuckGo Lite
   fetched its external stylesheet and rendered 106-line results and a 148-line
   Next Page submit flow with selected filter labels. Mobile
   captures also verify the Hacker News orange header band via HTML `bgcolor`

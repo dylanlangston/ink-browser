@@ -74,7 +74,9 @@ fixtures remain for deterministic unit/UI edge-case tests).
   re-render the page. Script size, instruction, timer and 256 re-render caps
   keep runaway scripts inside the heap and watchdog budget; heavy JS/DOM/web
   APIs live in on-demand lazy modules so non-scripted pages and constrained
-  hardware do not load them.
+  hardware do not load them. Module caches, the DOM/runtime and script-page
+  state are released on navigation and once a scripted page settles, so
+  browsing sequentially across pages does not keep lazy modules resident.
 - **CSS1/CSS2 layout for Acid1 and Acid2**: pages up to 512 KB whose
   `<style>` block (or `float`/`position` inline style) uses CSS box layout
   switch to a rich renderer: selectors (tag/class/id/attribute presence and

@@ -95,4 +95,13 @@ function Lazy.dom_traversal()
   return load('lazy_dom_traversal')
 end
 
+function Lazy.clear()
+  cache = {}
+  local shared = rawget(_ENV, '_INK_SHARED')
+  if type(shared) == 'table' then
+    rawset(shared, 'DOM_DOC', nil)
+    rawset(shared, 'VALUES', nil)
+  end
+end
+
 return Lazy

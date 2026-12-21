@@ -247,10 +247,15 @@ panels, Share/Link-menu alerts and QR encoding. The entry exposes shared Text,
 URL, Async, tokenizer/entities, net, files/codec, cookies, CSS selector, image
 sniffing/characters, state, browser settings/history/bookmarks and UI
 widget/icon modules via `_INK_SHARED`; `src/lazy.lua` calls the host `require`
-loader once per module and caches the result. Rich CSS layout loads `lazy_doc`
-and `lazy_web` without the JS runtime; scripted pages add `lazy_js`, then load
-`lazy_dom_*` libs, `lazy_webjs` or `lazy_js_extra` only when a script accesses
-those APIs. Script detection scans only the first 64 KB, and if the DOM build
+loader once per module and caches the result. `Lazy.clear` drops the module
+cache and the published shared `DOM_DOC`/`VALUES` keys; `Browser` releases
+script-page DOM/runtime/web/timer state on navigation and after settled
+rerenders/timers, then clears the lazy cache (and its `DOM`/`JSVM`/`JSV`
+locals) so sequential browsing does not keep JS/DOM/CSS modules resident.
+Rich CSS layout loads `lazy_doc` and `lazy_web` without the JS runtime;
+scripted pages add `lazy_js`, then load `lazy_dom_*` libs, `lazy_webjs` or
+`lazy_js_extra` only when a script accesses those APIs. Script detection scans
+only the first 64 KB, and if the DOM build
 finds no script nodes (for example a script after the 3500-node cap), the JS
 runtime is not installed. Script and rich-layout paths are `pcall`-guarded:
 allocation failures or module errors release the
@@ -405,7 +410,10 @@ headings, text, links, lists and forms.
   so `S.doc` paints partial content before `page: ready` without exhausting
   memory on long documents; `S.load_progress` drives the omnibar track/fill.
   Reloading drops `previous.doc` before fetching and parsing, so the old layout
-  is collectable while the new page loads.
+  is collectable while the new page loads. Navigating releases the previous
+  script page's DOM/runtime/web state and clears the lazy module cache before
+  the next load; settled scripted pages (including rerenders/timers) release
+  those references too, keeping module memory from accumulating across pages.
   Desktop-mode documents record `viewport_w` (1024px, or up to
   2048px for overflowed rich CSS) and are panned with `S.scroll_x`; rich layout
   keeps content at scale 1 up to the cap instead of shrinking to 480px.
