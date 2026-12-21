@@ -10,6 +10,12 @@ Stream.token = function()
   return { cancelled = false }
 end
 
+Stream.collect = function(ctx)
+  if ctx and ctx.gc and ctx.gc.collect then
+    pcall(ctx.gc.collect, ctx.gc)
+  end
+end
+
 Stream.cancel = function(token)
   if token then
     token.cancelled = true

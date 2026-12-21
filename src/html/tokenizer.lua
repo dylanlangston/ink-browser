@@ -214,6 +214,7 @@ function Tokenizer.run(ctx, name, h, opts)
     if eof then
       return false
     end
+    Stream.collect(ctx)
     local chunk = reader:read(Tokenizer.CHUNK)
     Async.checkpoint()
     if not chunk then

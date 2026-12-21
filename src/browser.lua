@@ -9,7 +9,6 @@ local Settings = dofile('src/settings.lua')
 local Zoom = dofile('src/zoom.lua')
 local Stream = dofile('src/stream.lua')
 local Layout = dofile('src/layout.lua')
-local QR = dofile('src/qr.lua')
 local Parser = dofile('src/html/parser.lua')
 local DOM
 local Lazy = dofile('src/lazy.lua')
@@ -158,6 +157,29 @@ local function write_file(name, text)
     size = tonumber(S.ctx.files:size(name) or 0)
   end)
   if size ~= #text then
+    return nil, 'short_write'
+  end
+  return true
+end
+
+local function write_dom(name, dom)
+  local writer = Stream.writer(S.ctx, name, { chunk = Stream.CHUNK })
+  local bytes, err = DOM.serialize(dom, function(chunk)
+    local ok = writer:write(chunk)
+    return ok ~= nil
+  end)
+  if bytes == nil then
+    return nil, err
+  end
+  local ok, cerr = writer:close()
+  if not ok then
+    return nil, cerr
+  end
+  local size = 0
+  pcall(function()
+    size = tonumber(S.ctx.files:size(name) or 0)
+  end)
+  if size ~= bytes then
     return nil, 'short_write'
   end
   return true
@@ -433,9 +455,10 @@ local function schedule_rerender(page)
     local rtmp = 'r' .. tostring(render_counter % 1000) .. '.tmp'
     collect_gc()
     local ok, result = pcall(function()
-      local html = DOM.serialize(page.dom)
-      write_file(rtmp, html)
-      html = nil
+      local wrote, werr = write_dom(rtmp, page.dom)
+      if not wrote then
+        error(werr or 'serialize failed')
+      end
       local page_fonts = S.page_fonts or Zoom.fonts(S.ctx, S.zoom)
       local layout = Layout.new(page_fonts, { width = layout_width(page.base) })
       local doc = Parser.parse(S.ctx, rtmp, page.base, layout, {
@@ -833,6 +856,7 @@ local function run_page_scripts(page)
     mod.executed = mod.executed + 1
     executed = executed + 1
     total = total + #source
+    collect_gc()
     local chunk, cerr =
       JSVM.compile(source, { module = true, max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
     if not chunk then
@@ -930,6 +954,7 @@ local function run_page_scripts(page)
             total = total + #source
             executed = executed + 1
             ran = true
+            collect_gc()
             local chunk, cerr = JSVM.compile(source, { max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
             if not chunk then
               LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
@@ -1027,6 +1052,7 @@ function Browser.load(url, opts)
   Images.cancel()
   cancel_js()
   S.doc = nil
+  collect_gc()
   S.url = target
   S.title = ''
   S.loading = true
@@ -1183,18 +1209,21 @@ function Browser.load(url, opts)
       if Async.cancelled() or mygen ~= gen then
         return cleanup()
       end
+      collect_gc()
       page = prepare_js(dom, base, mygen)
       S.js_page = page
+      collect_gc()
       ran = run_page_scripts(page)
       if Async.cancelled() or mygen ~= gen then
         cleanup()
         return
       end
       if ran then
+        DOM.release_script_text(dom)
         collect_gc()
         local serialized = 'd' .. tostring(counter % 1000) .. '.tmp'
         remove(serialized)
-        local written = write_file(serialized, DOM.serialize(dom))
+        local written = write_dom(serialized, dom)
         if written then
           remove(temp)
           temp = serialized
@@ -1291,12 +1320,16 @@ function Browser.load(url, opts)
       end
       invalidate()
     end
+    local progress_cb = on_progress
+    if ran and page then
+      progress_cb = nil
+    end
     local doc = Parser.parse(S.ctx, temp, base, layout, {
       max_images = 12,
       adblock = Adblock.enabled(S.settings),
       adblock_settings = S.settings,
       charset = charset,
-      on_progress = on_progress,
+      on_progress = progress_cb,
     })
     if Async.cancelled() or mygen ~= gen then
       cleanup()
@@ -1999,11 +2032,19 @@ function Browser.scroll_bookmarks(delta)
   invalidate()
 end
 
+local function qr_encode(text)
+  local ui = Lazy.ui()
+  if ui and ui.qr then
+    return ui.qr.encode(text)
+  end
+  return nil, 'empty'
+end
+
 function Browser.open_share()
   local url = current_url()
   local qr, err
   if url ~= '' then
-    qr, err = QR.encode(url)
+    qr, err = qr_encode(url)
   else
     err = 'empty'
   end
@@ -2039,7 +2080,7 @@ function Browser.open_link_share(href)
   if not href or href == '' then
     return
   end
-  local qr, err = QR.encode(href)
+  local qr, err = qr_encode(href)
   S.link_menu = nil
   S.menu = false
   S.share = {

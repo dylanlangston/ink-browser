@@ -340,6 +340,7 @@ function DOM.build(ctx, filename, base, opts)
     open = function(tag, attrs, selfclose)
       if
         stack[#stack]
+        and not stack[#stack].capped
         and stack[#stack].tag == 'p'
         and (
           tag == 'p'
@@ -376,9 +377,9 @@ function DOM.build(ctx, filename, base, opts)
         table.remove(stack)
       end
       local parent = current()
-      if capped() then
+      if capped() or (parent and parent.capped) then
         if not VOID[tag] and not selfclose then
-          stack[#stack + 1] = { capped = true }
+          stack[#stack + 1] = { tag = tag, capped = true }
         end
         return
       end
@@ -392,10 +393,12 @@ function DOM.build(ctx, filename, base, opts)
       local el = new_element(tag, attrs)
       nodes = nodes + 1
       append_child(parent, el)
-      if not VOID[tag] and not selfclose and tag ~= 'svg' then
-        stack[#stack + 1] = el
-      elseif tag == 'svg' and not selfclose then
-        stack[#stack + 1] = { capped = true }
+      if not VOID[tag] and not selfclose then
+        if tag == 'svg' then
+          stack[#stack + 1] = { tag = 'svg', capped = true }
+        else
+          stack[#stack + 1] = el
+        end
       end
     end,
     close = function(tag)
@@ -457,16 +460,38 @@ local function escape_attr(s)
   return (tostring(s or ''):gsub('&', '&amp;'):gsub('"', '&quot;'):gsub('<', '&lt;'))
 end
 
-function DOM.serialize(doc)
+function DOM.serialize(doc, sink)
   local out, size = {}, 0
+  local chunks, chunk_size, failed = {}, 0, false
   local seen = {}
+  local function flush()
+    if chunk_size == 0 then
+      return
+    end
+    local chunk = table.concat(chunks)
+    chunks, chunk_size = {}, 0
+    if sink(chunk) == false then
+      failed = true
+    end
+  end
   local function add(s)
-    if size >= MAX_SERIALIZE then
+    if failed or size >= MAX_SERIALIZE then
       return
     end
     s = s:sub(1, MAX_SERIALIZE - size)
-    out[#out + 1] = s
+    if s == '' then
+      return
+    end
     size = size + #s
+    if sink then
+      chunks[#chunks + 1] = s
+      chunk_size = chunk_size + #s
+      if chunk_size >= 16384 then
+        flush()
+      end
+    else
+      out[#out + 1] = s
+    end
   end
   local function walk(node)
     if seen[node] then
@@ -506,6 +531,13 @@ function DOM.serialize(doc)
     end
   end
   walk(doc)
+  if sink then
+    flush()
+    if failed then
+      return nil, 'write_failed'
+    end
+    return size
+  end
   return table.concat(out)
 end
 
@@ -513,6 +545,12 @@ function DOM.script_nodes(doc)
   return collect(doc, function(n)
     return n.tag == 'script'
   end, {})
+end
+
+function DOM.release_script_text(doc)
+  for _, node in ipairs(DOM.script_nodes(doc)) do
+    node.children = {}
+  end
 end
 
 local function camel_to_css(name)

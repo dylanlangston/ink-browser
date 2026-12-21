@@ -4,19 +4,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 ORDER = [
     'log', 'guard', 'ui/text', 'async', 'lazy', 'stream',
-    'image/source', 'image/chars', 'image/checksum', 'image', 'image/bmp', 'image/bmp_write',
-    'image/jpeg/meta', 'image/jpeg/bits', 'image/jpeg/scan', 'image/jpeg', 'image/png',
-    'image/gif/lzw', 'image/gif/blocks', 'image/gif/rows', 'image/gif/walk', 'image/gif', 'image/webp',
-    'image/vp8/bool', 'image/vp8/data', 'image/vp8/plane', 'image/vp8/submodes',
-    'image/vp8/predict', 'image/vp8/transform', 'image/vp8/recon', 'image/vp8/header',
-    'image/vp8/modes', 'image/vp8/tokens', 'image/vp8/decoder', 'image/codec',
+    'image/chars', 'image', 'image/bmp_write',
     'i18n_data/en',
     'data', 'i18n', 'theme',
     'url', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
     'cookies/parse', 'cookies/store', 'cookies', 'web_storage',
     'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css', 'layout', 'html/parser',
-    'qr/tables', 'qr/reedsolomon', 'qr/encode', 'qr/pattern', 'qr/data', 'qr/penalty', 'qr/matrix', 'qr',
-    'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/loading', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'ui/history', 'ui/bookmarks', 'view', 'ui/canvas', 'main',
+    'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/loading', 'ui/placeholder', 'ui/icons', 'view', 'ui/canvas', 'main',
 ]
 LAZY_WEB = [
     'image/chars', 'css_values', 'image/svg', 'css_image', 'css_style', 'css_inline',
@@ -29,7 +23,50 @@ LAZY_JS = [
     'js/dom_tables', 'js/dom_traversal', 'js/dom',
     'js/opcodes', 'js/lexer', 'js/compiler', 'js/vm',
 ]
+LAZY_CODEC = [
+    'image/source', 'image/checksum',
+    'image/jpeg/meta', 'image/jpeg/bits', 'image/jpeg/scan', 'image/jpeg',
+    'image/png',
+    'image/gif/lzw', 'image/gif/blocks', 'image/gif/rows', 'image/gif/walk', 'image/gif',
+    'image/webp',
+    'image/vp8/bool', 'image/vp8/data', 'image/vp8/plane', 'image/vp8/submodes',
+    'image/vp8/predict', 'image/vp8/transform', 'image/vp8/recon', 'image/vp8/header',
+    'image/vp8/modes', 'image/vp8/tokens', 'image/vp8/decoder',
+    'image/bmp', 'image/codec',
+]
+LAZY_UI = [
+    'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag',
+    'ui/engines', 'ui/history', 'ui/bookmarks',
+    'qr/tables', 'qr/reedsolomon', 'qr/encode', 'qr/pattern', 'qr/data',
+    'qr/penalty', 'qr/matrix', 'qr',
+]
 LAZY_SPECS = {
+    'lazy_ui': {
+        'modules': LAZY_UI,
+        'external': [
+            ('state', 'S', 'STATE'),
+            ('browser', 'Browser', 'BROWSER'),
+            ('ui/text', 'Text', 'TEXT'),
+            ('ui/widgets', 'Widgets', 'UI_WIDGETS'),
+            ('ui/icons', 'Icons', 'UI_ICONS'),
+            ('i18n', 'I18N', 'I18N'),
+            ('theme', 'THEME', 'THEME'),
+            ('log', 'LOG', 'LOG'),
+            ('settings', 'Settings', 'SETTINGS'),
+            ('history', 'History', 'HISTORY'),
+            ('bookmarks', 'Bookmarks', 'BOOKMARKS'),
+        ],
+        'return': 'return { share = UI_SHARE, link_menu = UI_LINK_MENU, settings = UI_SETTINGS, diag = UI_DIAG, engines = UI_ENGINES, history = UI_HISTORY, bookmarks = UI_BOOKMARKS, qr = QR }',
+    },
+    'lazy_codec': {
+        'modules': LAZY_CODEC,
+        'external': [
+            ('image', 'Image', 'IMAGE'),
+            ('image/chars', 'Chars', 'IMAGE_CHARS'),
+            ('async', 'Async', 'ASYNC'),
+        ],
+        'return': 'return IMAGE_CODEC',
+    },
     'lazy_web': {
         'modules': LAZY_WEB,
         'external': [
@@ -89,7 +126,10 @@ def bundle_entry():
     parts.append(
         'rawset(_G, \'_INK_SHARED\', { TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR,'
         ' URL = URL, ASYNC = ASYNC, TOKENIZER = HTML_TOKENIZER, ENTITIES = HTML_ENTITIES,'
-        ' NET = NET, STORAGE = WEB_STORAGE, COOKIES = COOKIES })'
+        ' NET = NET, STORAGE = WEB_STORAGE, COOKIES = COOKIES,'
+        ' IMAGE = IMAGE, IMAGE_CHARS = IMAGE_CHARS, STATE = STATE, BROWSER = BROWSER,'
+        ' UI_WIDGETS = UI_WIDGETS, UI_ICONS = UI_ICONS, I18N = I18N, THEME = THEME,'
+        ' LOG = LOG, SETTINGS = SETTINGS, HISTORY = HISTORY, BOOKMARKS = BOOKMARKS })'
     )
     return '\n\n'.join(parts) + '\n'
 

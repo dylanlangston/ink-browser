@@ -177,6 +177,7 @@ local function prescan(ctx, filename, sheet, charset)
   local in_style, style_parts, style_len = false, {}, 0
   while true do
     Async.checkpoint()
+    Stream.collect(ctx)
     local chunk = reader:read(32768)
     if not chunk then
       break
@@ -459,6 +460,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
       layout:end_block()
       parser.block_depth = 0
     end
+    entry.children = nil
   end
 
   local function close_tag(tag)

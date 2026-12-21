@@ -7,7 +7,6 @@ local NET = dofile('src/net.lua')
 local Async = dofile('src/async.lua')
 local Stream = dofile('src/stream.lua')
 local Image = dofile('src/image.lua')
-local Codec = dofile('src/image/codec.lua')
 local BMPWrite = dofile('src/image/bmp_write.lua')
 local Lazy = dofile('src/lazy.lua')
 local LOG = dofile('src/log.lua')
@@ -112,6 +111,10 @@ local function svg_bmp(source, w, h)
 end
 
 local function decode_lua(src, fmt)
+  local Codec = Lazy.codec()
+  if not Codec then
+    return nil
+  end
   local open = Codec.open(src, { max_pixels = Images.MAX_PIXELS })
   if not open then
     return nil

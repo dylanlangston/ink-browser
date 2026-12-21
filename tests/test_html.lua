@@ -201,6 +201,19 @@ check(has_text(lists, 'Nested item'), 'nested list item rendered')
 check(has_text(lists, 'Name | Year'), 'table cells separated')
 check(has_text(lists, 'Browser | 1990'), 'table row rendered')
 
+local sibling_css = parse([[
+<style>.lead + span { display: none }</style>
+<main><div><p class="lead">A</p><span>Hidden sibling one</span></div>
+<div><p class="lead">B</p><span>Hidden sibling two</span></div>
+<p>Shown sibling text</p></main>
+]])
+check(
+  not has_text(sibling_css, 'Hidden sibling one'),
+  'closed sibling children pruning keeps adjacent selector'
+)
+check(not has_text(sibling_css, 'Hidden sibling two'), 'closed nested sibling selector still matches')
+check(has_text(sibling_css, 'Shown sibling text'), 'unmatched sibling text stays visible')
+
 local after_style = parse([[
 <html><body><main><div class="styled">Shown</div></main>
 <style>.styled { display: none }</style>

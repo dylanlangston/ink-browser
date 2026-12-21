@@ -7,13 +7,12 @@ local Widgets = dofile('src/ui/widgets.lua')
 local Loading = dofile('src/ui/loading.lua')
 local Placeholder = dofile('src/ui/placeholder.lua')
 local Name = dofile('src/download_name.lua')
-local Share = dofile('src/ui/share.lua')
-local LinkMenu = dofile('src/ui/link_menu.lua')
-local SettingsPanel = dofile('src/ui/settings.lua')
-local Diag = dofile('src/ui/diag.lua')
-local HistoryView = dofile('src/ui/history.lua')
-local BookmarksView = dofile('src/ui/bookmarks.lua')
-local Engines = dofile('src/ui/engines.lua')
+local Lazy = dofile('src/lazy.lua')
+
+local function ui_panel(name)
+  local ui = Lazy.ui()
+  return ui and ui[name] or nil
+end
 
 local View = {}
 View.TOP = 64
@@ -732,22 +731,37 @@ function View.draw(g)
   S.hits = S.hits or {}
   S.content_h = math.max(60, S.h - View.TOP)
   if S.share then
-    Share.draw(g, fonts)
+    local share = ui_panel('share')
+    if share then
+      share.draw(g, fonts)
+    end
     return
   end
-  if S.history_open then
-    HistoryView.draw(g, fonts, View.TOP, View.M)
-  elseif S.bookmarks_open then
-    BookmarksView.draw(g, fonts, View.TOP, View.M)
-  elseif S.settings_open then
+  local panel = nil
+  if S.settings_open then
     if S.diag_open then
-      Diag.draw(g, fonts, View.TOP, View.M)
+      panel = ui_panel('diag')
     elseif S.engines_open then
-      Engines.draw(g, fonts, View.TOP, View.M)
-    elseif S.adblock_open then
-      SettingsPanel.draw_adblock(g, fonts, View.TOP, View.M)
+      panel = ui_panel('engines')
     else
-      SettingsPanel.draw(g, fonts, View.TOP, View.M)
+      panel = ui_panel('settings')
+    end
+  elseif S.history_open then
+    panel = ui_panel('history')
+  elseif S.bookmarks_open then
+    panel = ui_panel('bookmarks')
+  end
+  if S.history_open or S.bookmarks_open then
+    if panel then
+      panel.draw(g, fonts, View.TOP, View.M)
+    end
+  elseif S.settings_open then
+    if panel then
+      if S.adblock_open then
+        panel.draw_adblock(g, fonts, View.TOP, View.M)
+      else
+        panel.draw(g, fonts, View.TOP, View.M)
+      end
     end
   elseif S.doc then
     draw_content(g, fonts, S.doc)
@@ -783,7 +797,12 @@ function View.draw(g)
     draw_notice(g, fonts)
   end
   draw_step_overlay(g, fonts)
-  LinkMenu.draw(g, fonts)
+  if S.link_menu then
+    local link_menu = ui_panel('link_menu')
+    if link_menu then
+      link_menu.draw(g, fonts)
+    end
+  end
 end
 
 return View

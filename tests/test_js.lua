@@ -411,6 +411,23 @@ check(serialized:find('>two<', 1, true) ~= nil, 'textContent serialized')
 check(serialized:find('three', 1, true) ~= nil, 'created element serialized')
 check(serialized:find('data-x="1"', 1, true) ~= nil, 'attribute mutation serialized')
 check(not serialized:find('<script', 1, true), 'scripts stripped from rendered DOM')
+local streamed_chunks = {}
+local streamed_total = DOM.serialize(doc, function(part)
+  streamed_chunks[#streamed_chunks + 1] = part
+  return true
+end)
+eq(streamed_total, #serialized, 'streaming serialize reports byte count')
+eq(table.concat(streamed_chunks), serialized, 'streaming serialize matches string form')
+eq(
+  select(
+    1,
+    DOM.serialize(doc, function()
+      return false
+    end)
+  ),
+  nil,
+  'sink failure aborts streaming serialize'
+)
 dom_run([[
 var s = document.createElement('div');
 s.id = ' ';

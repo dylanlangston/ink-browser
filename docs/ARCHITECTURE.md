@@ -198,26 +198,33 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   path reporting and clear.
 - **Foundation modules**: `src/async.lua` (cooperative sliced tasks),
   `src/stream.lua` (64 KB-safe file I/O), `src/lazy.lua` (cached `require`
-  loader for the rich CSS/SVG module), `src/guard.lua`, `src/log.lua`,
-  `src/ui/text.lua`, `src/ui/canvas.lua`, and `src/image/*` codecs.
+  loader for the rich CSS/SVG, JS/DOM and image-codec modules), `src/guard.lua`,
+  `src/log.lua`, `src/ui/text.lua`, `src/ui/canvas.lua`, image sniffing and the
+  small BMP writer.
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a compact entry chunk (`build/index.lua`, ~302 KB minified)
-plus two lazy modules: `build/lazy_web.lua` containing the rich CSS pipeline
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~221 KB minified)
+plus four lazy modules: `build/lazy_web.lua` containing the rich CSS pipeline
 (`css_values`, `css_style`, `css_inline`, `css_flex`, `css_grid`, `css_box`,
-`css_paint`, `css_layout`) and SVG/PNG CSS image decoders, and
-`build/lazy_js.lua` containing the JS compiler/VM/DOM and web fetch/XHR bridge.
-The entry exposes shared Text, URL, Async, tokenizer/entities, net, storage,
-cookies and CSS selector modules via `_INK_SHARED`; `src/lazy.lua` calls the
+`css_paint`, `css_layout`) and SVG/PNG CSS image decoders,
+`build/lazy_js.lua` containing the JS compiler/VM/DOM and web fetch/XHR bridge,
+`build/lazy_codec.lua` containing the JPEG/PNG/GIF/WebP/BMP streaming decoders
+and PNG encoder, and `build/lazy_ui.lua` containing Settings/Diagnostics/History/
+Bookmarks/Engines panels, Share/Link-menu alerts and QR encoding. The entry
+exposes shared Text, URL, Async, tokenizer/entities, net, storage, cookies,
+CSS selector, image sniffing/characters, state, browser settings/history/
+bookmarks and UI widget/icon modules via `_INK_SHARED`; `src/lazy.lua` calls the
 host `require` loader once per module and caches the result. `lazy_web` loads
-only for rich CSS pages or SVG images; `lazy_js` loads only for scripted pages
-or rich CSS DOM building. Large streaming article/desktop pages therefore
-compile only the compact entry, avoiding the 1 MB heap exhaustion that the
-previous single 692 KB bundle hit on scripted Wikipedia and large desktop
-pages. The package carries all three Lua files in its streamed code section;
-the host harness provides a sandboxed `require` bridge for the lazy modules
-during tests.
+only for rich CSS pages or SVG images, `lazy_js` only for scripted pages or
+rich CSS DOM building, `lazy_codec` only when a GIF/WebP image needs the Lua
+decoder (JPEG/PNG/BMP use native decoding), and `lazy_ui` only when an overlay
+panel, share dialog or QR code is opened. Large streaming article/desktop
+pages therefore compile only the compact entry, avoiding the heap exhaustion
+that the previous single 692 KB bundle hit on scripted Wikipedia and large
+desktop pages. The package carries all five Lua files in its streamed code
+section; the host harness provides a sandboxed `require` bridge for the lazy
+modules during tests.
 
 ## Document model
 

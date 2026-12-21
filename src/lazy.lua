@@ -28,4 +28,12 @@ function Lazy.js()
   return load('lazy_js')
 end
 
+function Lazy.codec()
+  return load('lazy_codec')
+end
+
+function Lazy.ui()
+  return load('lazy_ui')
+end
+
 return Lazy

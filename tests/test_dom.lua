@@ -52,6 +52,13 @@ end
 local base = '<html><body><main>'
 
 test(
+  base .. '<svg><g><path d="M0 0"></path></g></svg><p id="after">After SVG</p></main></body></html>',
+  "result = document.getElementById('after').textContent",
+  'After SVG',
+  'inline SVG children do not break later DOM nodes'
+)
+
+test(
   base .. '<div id="a" class="a b"></div></main></body></html>',
   [[
 var e = document.getElementById('a');
