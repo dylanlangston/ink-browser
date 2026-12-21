@@ -12,6 +12,7 @@ local Layout = dofile('src/layout.lua')
 local QR = dofile('src/qr.lua')
 local Parser = dofile('src/html/parser.lua')
 local DOM = dofile('src/js/dom.lua')
+local CSSLayout = dofile('src/css_layout.lua')
 local JSVM = dofile('src/js/vm.lua')
 local JSV = JSVM.V
 local Images = dofile('src/images.lua')
@@ -236,6 +237,62 @@ local function has_scripts(filename)
     end
     tail = lower:sub(-8)
   end
+end
+
+local function has_css_prop(text, name)
+  local at = 1
+  while true do
+    local a, b = text:find(name, at, true)
+    if not a then
+      return false
+    end
+    local before = a > 1 and text:sub(a - 1, a - 1) or ''
+    local after = text:sub(b + 1, b + 64):match('^[%w%-]*%s*:')
+    if after and not before:match('[%w%-_]') then
+      return true
+    end
+    at = b + 1
+  end
+end
+
+local function needs_rich_layout(filename)
+  local reader = Stream.reader(S.ctx, filename, { chunk = 32768 })
+  local parts, total = {}, 0
+  while total < 131072 do
+    Async.checkpoint()
+    local chunk = reader:read(32768)
+    if not chunk then
+      break
+    end
+    parts[#parts + 1] = chunk
+    total = total + #chunk
+  end
+  local text = table.concat(parts):lower()
+  local has_style_block = text:find('<style', 1, true) ~= nil
+  if not has_style_block and not text:find('style=', 1, true) then
+    return false
+  end
+  if has_css_prop(text, 'float') or has_css_prop(text, 'position') then
+    return true
+  end
+  if not has_style_block then
+    return false
+  end
+  for _, prop in ipairs({
+    'background',
+    'border',
+    'margin',
+    'padding',
+    'width',
+    'height',
+    'line-height',
+    'clear',
+  }) do
+    if has_css_prop(text, prop) then
+      return true
+    end
+  end
+  return false
 end
 
 local schedule_timer
@@ -729,7 +786,8 @@ function Browser.load(url, opts)
     S.page_fonts = page_fonts
     local page = nil
     local ran = false
-    if size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp) then
+    local scripts = size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp)
+    if scripts then
       local dom = DOM.build(S.ctx, temp, base, { max_nodes = 3500, max_text = 131072 })
       if Async.cancelled() or mygen ~= gen then
         return cleanup()
@@ -749,6 +807,29 @@ function Browser.load(url, opts)
         S.js_page = nil
         page = nil
       end
+    elseif size <= 131072 and needs_rich_layout(temp) then
+      local dom = DOM.build(S.ctx, temp, base, { max_nodes = 3500, max_text = 131072, keep_nbsp = true })
+      if Async.cancelled() or mygen ~= gen then
+        return cleanup()
+      end
+      local rich = CSSLayout.build(dom, page_fonts or S.fonts, S.width or 480, S.height or 800)
+      if Async.cancelled() or mygen ~= gen then
+        return cleanup()
+      end
+      cleanup()
+      S.doc = rich
+      S.base = base
+      S.url = base
+      rich.url = base
+      S.title = rich.title ~= '' and rich.title or base
+      S.loading = false
+      S.error = nil
+      S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
+      job = nil
+      LOG.info('page', 'ready ' .. base .. ' ' .. #rich.ops .. ' ops')
+      LOG.flush()
+      invalidate()
+      return
     end
     local layout = Layout.new(page_fonts, { width = S.width or 480 })
     local doc = Parser.parse(S.ctx, temp, base, layout, {

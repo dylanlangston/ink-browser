@@ -80,9 +80,11 @@ copies, status banner, cancellation and Save page), have been verified in the
 Lua and host-stub suites but not separately on the QEMU firmware. Per-site
 zoom (including the `ctx.fonts:size` path), per-site desktop User-Agent
 switching, and the long-press link QR menu are also covered by Lua and
-host-stub UI tests only, not yet verified on the QEMU firmware. Acid1 and
-Acid2 are visual CSS layout tests and are not supported by the text-first
-renderer.
+host-stub UI tests only, not yet verified on the QEMU firmware. Acid1 and Acid2
+are rendered by the rich CSS layout path and verified in the Lua geometry/paint
+tests, host-stub UI tests and `screenshots/14-acid1.png` /
+`screenshots/17-acid2.png`; neither has been separately checked on the QEMU
+firmware.
 
 ## Browser emulator / site
 

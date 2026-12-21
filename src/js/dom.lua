@@ -313,6 +313,7 @@ function DOM.build(ctx, filename, base, opts)
   root.parent = nil
   local stack = { root }
   local nodes, text_bytes, script_bytes = 1, 0, 0
+  local keep_nbsp = opts.keep_nbsp == true
   local function current()
     return stack[#stack]
   end
@@ -329,6 +330,43 @@ function DOM.build(ctx, filename, base, opts)
       append_child(root, node)
     end,
     open = function(tag, attrs, selfclose)
+      if
+        stack[#stack]
+        and stack[#stack].tag == 'p'
+        and (
+          tag == 'p'
+          or tag == 'table'
+          or tag == 'div'
+          or tag == 'blockquote'
+          or tag == 'address'
+          or tag == 'article'
+          or tag == 'aside'
+          or tag == 'dd'
+          or tag == 'dl'
+          or tag == 'dt'
+          or tag == 'fieldset'
+          or tag == 'figure'
+          or tag == 'footer'
+          or tag == 'form'
+          or tag == 'h1'
+          or tag == 'h2'
+          or tag == 'h3'
+          or tag == 'h4'
+          or tag == 'h5'
+          or tag == 'h6'
+          or tag == 'header'
+          or tag == 'hr'
+          or tag == 'li'
+          or tag == 'main'
+          or tag == 'nav'
+          or tag == 'ol'
+          or tag == 'pre'
+          or tag == 'section'
+          or tag == 'ul'
+        )
+      then
+        table.remove(stack)
+      end
       local parent = current()
       if capped() then
         if not VOID[tag] and not selfclose then
@@ -366,6 +404,7 @@ function DOM.build(ctx, filename, base, opts)
         end
       end
     end,
+    keep_nbsp = keep_nbsp,
     text = function(text)
       if text == '' then
         return

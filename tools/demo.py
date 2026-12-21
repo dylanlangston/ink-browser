@@ -11,6 +11,8 @@ SEARCH = 'https://www.wikipedia.org/search-redirect.php'
 ARTICLE = 'https://en.wikipedia.org/wiki/Web_browser'
 LOGO = 'https://www.wikipedia.org/portal/wikipedia.org/assets/img/Wikipedia-logo-v2.png'
 SAFARI = 'https://upload.example.org/safari.jpg'
+ACID1 = 'http://acid1.acidtests.org/'
+ACID2 = 'http://acid2.acidtests.org/'
 ACID3 = 'https://acid3.acidtests.org/'
 HN = 'https://news.ycombinator.com/'
 DDG = 'https://lite.duckduckgo.com/lite/'
@@ -72,6 +74,8 @@ def routes(query='web browser'):
             302, b'', {'location': ARTICLE}),
         'https://thumb.wikimedia.org/': wikimedia,
         SAFARI: (302, b'', {'location': ARTICLE}),
+        ACID1: (200, fixture('acid1.html'), {'content-type': 'text/html'}),
+        ACID2: (200, fixture('acid2.html'), {'content-type': 'text/html'}),
         ACID3: (200, fixture('acid3.html'), {'content-type': 'text/html'}),
         HN: (200, fixture('hackernews.html'), {'content-type': 'text/html; charset=utf-8'}),
         HN + 'hn.js': (200, b'', {'content-type': 'application/javascript'}),

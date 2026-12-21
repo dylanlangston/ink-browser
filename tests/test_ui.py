@@ -1952,6 +1952,103 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host2.cancel_text()
         host2.draw()
 
+    def test_acid1_css_layout_renders_boxes_floats_and_links(self):
+        requests = []
+        routes = {
+            HOME: (301, b'', {'location': 'http://acid1.acidtests.org/'}),
+            'http://acid1.acidtests.org/': (200, fixture('acid1.html'), {'content-type': 'text/html'}),
+            'http://acid1.acidtests.org/sec5526c.htm': (
+                200,
+                b'<html><head><title>CSS1 parent</title></head><body><p>CSS1 parent page</p></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        }
+        host = boot(router(routes, requests), dark=False)
+        pump(host)
+        self.assertIn('http://acid1.acidtests.org/', requests)
+        texts = host.texts()
+        for needle in (
+            'toggle',
+            'the world ends',
+            'bang',
+            'whimper',
+            'pluot?',
+            'bar',
+            'maids,',
+            'sing to',
+            'me,',
+            'erbarme',
+            'dich',
+            'This is a nonsensical document',
+            'reference rendering,',
+            'parent page',
+        ):
+            self.assertTrue(any(needle in t for t in texts), (needle, texts))
+        patterns = kinds(host, 'pattern')
+        self.assertGreaterEqual(len(patterns), 4, [str(c) for c in patterns])
+        self.assertEqual(int(patterns[0][1]), 0, 'html background spans canvas left')
+        self.assertEqual(int(patterns[0][2]), 64, 'html background starts under top bar')
+        self.assertEqual(int(patterns[0][3]), 480, 'shrunken html background spans screen width')
+        self.assertGreaterEqual(int(patterns[0][4]), 800, 'html background covers visible height')
+        radios = [c for c in kinds(host, 'circle') if int(c[2]) > 64]
+        self.assertEqual(len(radios), 2, 'Acid1 radio buttons are drawn inside the page')
+        self.assertGreater(len(kinds(host, 'rect')), 10, 'borders and backgrounds are drawn')
+        tap_link(host, 'parent page')
+        pump(host)
+        self.assertIn('http://acid1.acidtests.org/sec5526c.htm', requests)
+        self.assertTrue(any('CSS1 parent page' in t for t in host.texts()), host.texts())
+
+    def test_acid2_css_layout_renders_face_and_links(self):
+        requests = []
+        routes = {
+            HOME: (301, b'', {'location': 'http://acid2.acidtests.org/'}),
+            'http://acid2.acidtests.org/': (200, fixture('acid2.html'), {'content-type': 'text/html'}),
+            'http://acid2.acidtests.org/reference.html': (
+                200,
+                b'<html><head><title>Reference</title></head><body><p>Acid2 reference page</p></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        }
+        host = boot(router(routes, requests), dark=False)
+        pump(host)
+        self.assertIn('http://acid2.acidtests.org/', requests)
+        texts = host.texts()
+        for needle in ('Standards compliant?', 'Take The Acid2 Test', 'the reference', 'rendering'):
+            self.assertTrue(any(needle in t for t in texts), (needle, texts))
+        self.assertFalse(any('ERROR' in t for t in texts), texts)
+        swipe(host, -2500)
+        pos = host.find_text('Hello World!')
+        self.assertIsNotNone(pos, host.texts())
+        delta = pos[1] - 106
+        if abs(delta) > 1:
+            swipe(host, -delta)
+            pos = host.find_text('Hello World!')
+        self.assertIsNotNone(pos, host.texts())
+        self.assertLessEqual(abs(pos[1] - 106), 2, pos)
+        calls = host.draw()
+        patterns = [c for c in calls if c[0] == b'pattern']
+        self.assertGreater(len(patterns), 10)
+        face_rects = [
+            c for c in calls
+            if c[0] == b'rect' and 72 <= int(c[1]) <= 240 and 172 <= int(c[2]) <= 340
+        ]
+        self.assertGreater(len(face_rects), 20)
+        fixed_bar = [
+            c for c in calls
+            if c[0] == b'rect' and int(c[1]) == 132 and int(c[2]) == 172
+            and int(c[3]) == 48 and c[5] is not None
+            and tget(c[5], 'fill', False) and int(tget(c[5], 'color', -1)) == 15
+        ]
+        self.assertTrue(fixed_bar, 'fixed scalp bar stays painted at viewport coordinates while scrolled')
+        self.assertGreater(len(kinds(host, 'clear')), 0)
+        swipe(host, 3000)
+        host.draw()
+        self.assertTrue(any('Standards compliant?' in t for t in host.texts()), host.texts())
+        tap_link(host, 'the reference')
+        pump(host)
+        self.assertIn('http://acid2.acidtests.org/reference.html', requests)
+        self.assertTrue(any('Acid2 reference page' in t for t in host.texts()), host.texts())
+
     def test_acid3_executes_scripts(self):
         host = boot(router({
             HOME: (301, b'', {'location': 'http://acid3.acidtests.org/'}),

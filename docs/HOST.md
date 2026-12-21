@@ -49,7 +49,15 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   tasks; drawing is synchronous. Per-site zoom builds scaled font sizes through
   `ctx.fonts:size(px)` when available (the host stub provides it) and otherwise
   falls back to mapping the built-in font roles; the `size` factory has not been
-  verified on device.
+  verified on device. The rich CSS path maps CSS font sizes to these three
+  fonts and floors line boxes to host `line_height`.
+- **Rich CSS layout:** selected for <= 128 KB pages with CSS box/float/table/
+  position/background properties; bounded at 192 rules, 96 declarations per
+  block, 3500 DOM nodes, 4096 boxes, 4096 lines, PNG data-URI decode at 8192
+  pixels / 256 KB inflated and 8000 draw ops. Fixed content wider than 480 px is
+  uniformly shrunk to fit; colours and decoded image pixels become paper/ink
+  fills or ordered-dither patterns for the 1-bit display without consuming the
+  8 runtime-image host slots.
 - **Watchdog/budget:** long work is sliced through `Async` checkpoints
   (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
   parsing, image decoding and JS VM execution can yield. The JS layer adds

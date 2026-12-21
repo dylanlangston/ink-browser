@@ -53,6 +53,15 @@ local KEEP_ATTRS = {
   hidden = true,
   title = true,
   ['aria-label'] = true,
+  data = true,
+  rel = true,
+  lang = true,
+  dir = true,
+  colspan = true,
+  rowspan = true,
+  align = true,
+  valign = true,
+  clear = true,
   ['data-ad'] = true,
   ['data-ad-client'] = true,
   ['data-ad-region'] = true,
@@ -110,8 +119,8 @@ local function parse_attrs(s, at, stop)
       end
       if n < 64 and #name <= 32 and KEEP_ATTRS[name] then
         n = n + 1
-        if #value > 2048 then
-          value = value:sub(1, 2048)
+        if #value > 8192 then
+          value = value:sub(1, 8192)
         end
         attrs[name] = Entities.decode(value)
       end
@@ -164,6 +173,8 @@ function Tokenizer.run(ctx, name, h)
     if text ~= '' then
       if tag == 'script' or tag == 'style' or tag == 'svg' then
         h.text(text, tag)
+      elseif h.keep_nbsp then
+        h.text(Entities.decode(text, true), tag)
       else
         h.text(Entities.decode(text), tag)
       end

@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from harness import Host
-from demo import ACID3, DDG_QUERY, HN, JS_DEMO, router, routes, workdir
+from demo import ACID1, ACID2, ACID3, DDG_QUERY, HN, JS_DEMO, router, routes, workdir
 
 SHOTS = ROOT / 'screenshots'
 ADDRESS = (200, 32)
@@ -59,6 +59,26 @@ def main():
     dark.tap_label('English 7,275,000+ articles')
     pump(dark)
     shot(dark, '05-dark-mode.png')
+
+    acid1 = Host(ROOT, workdir(), net=router(routes()))
+    pump(acid1)
+    acid1.tap(*ADDRESS)
+    acid1.type_text(ACID1)
+    pump(acid1)
+    shot(acid1, '14-acid1.png')
+
+    acid2 = Host(ROOT, workdir(), net=router(routes()))
+    pump(acid2)
+    acid2.tap(*ADDRESS)
+    acid2.type_text(ACID2)
+    pump(acid2)
+    swipe(acid2, -2500)
+    pos = acid2.find_text('Hello World!')
+    if pos:
+        delta = pos[1] - 106
+        if abs(delta) > 1:
+            swipe(acid2, -delta)
+    shot(acid2, '17-acid2.png')
 
     acid = Host(ROOT, workdir(), net=router(routes()))
     pump(acid)

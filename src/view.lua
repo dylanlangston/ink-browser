@@ -285,7 +285,141 @@ local function draw_menu(g, fonts)
   end
 end
 
+local function draw_rich(g, fonts, doc)
+  local top, scroll = View.TOP, S.scroll or 0
+  local content_h = S.content_h
+  local scale = doc.scale or 1
+  local page_fonts = S.page_fonts or fonts
+  S.hits[#S.hits + 1] = {
+    x = 0,
+    y = top,
+    w = S.w,
+    h = content_h,
+    scroll = function(delta)
+      Browser.scroll_by(delta)
+    end,
+  }
+  local function sx(v)
+    return math.floor(v * scale + 0.5)
+  end
+  local function sy(v)
+    return math.floor(v * scale + 0.5)
+  end
+  local function sw(v)
+    return math.max(1, math.ceil(v * scale))
+  end
+  local function shifted(op)
+    return op.fixed and 0 or scroll
+  end
+  for _, op in ipairs(doc.ops or {}) do
+    if op.kind == 'fill' then
+      local y = top + sy(op.y) - shifted(op)
+      local h = sw(op.h)
+      if y + h >= top and y <= top + content_h then
+        g:rect(sx(op.x), y, sw(op.w), h, { fill = true, color = op.color })
+      end
+    elseif op.kind == 'pattern' then
+      local y = top + sy(op.y) - shifted(op)
+      local h = sw(op.h)
+      if y + h >= top and y <= top + content_h then
+        g:pattern(sx(op.x), y, sw(op.w), h, { density = op.density })
+      end
+    elseif op.kind == 'bgtile' then
+      local ex, ey = sx(op.x), top + sy(op.y) - scroll
+      local ew, eh = sw(op.w), sw(op.h)
+      local x0, y0 = math.max(ex, 0), math.max(ey, top)
+      local x1, y1 = math.min(ex + ew, S.w), math.min(ey + eh, top + content_h)
+      if x1 > x0 and y1 > y0 then
+        local tw, th = sw(op.tile_w), sw(op.tile_h)
+        local ox, oy
+        if op.attachment == 'fixed' then
+          ox, oy = sx(op.pos_x), top + sy(op.pos_y)
+        else
+          ox, oy = ex + sx(op.pos_x), ey + sy(op.pos_y)
+        end
+        local rep = op['repeat'] or 'repeat'
+        local rx0, ry0, rx1, ry1
+        if rep == 'no-repeat' then
+          rx0, ry0, rx1, ry1 = ox, oy, ox + tw, oy + th
+        elseif rep == 'repeat-x' then
+          rx0, ry0, rx1, ry1 = x0, oy, x1, oy + th
+        elseif rep == 'repeat-y' then
+          rx0, ry0, rx1, ry1 = ox, y0, ox + tw, y1
+        else
+          rx0, ry0, rx1, ry1 = x0, y0, x1, y1
+        end
+        local px0, py0 = math.max(x0, rx0), math.max(y0, ry0)
+        local px1, py1 = math.min(x1, rx1), math.min(y1, ry1)
+        if px1 > px0 and py1 > py0 then
+          local d = op.density or 0
+          if d >= 5 and d <= 95 then
+            g:rect(px0, py0, px1 - px0, py1 - py0, { fill = true, color = 0 })
+            g:pattern(px0, py0, px1 - px0, py1 - py0, { density = d })
+          else
+            g:rect(px0, py0, px1 - px0, py1 - py0, { fill = true, color = d >= 96 and 15 or 0 })
+          end
+        end
+      end
+    elseif op.kind == 'text' then
+      local y = top + sy(op.y) - shifted(op)
+      if y + 30 >= top and y <= top + content_h then
+        local font = page_fonts[op.font] or page_fonts.medium or fonts.medium
+        local opts
+        if op.color ~= nil then
+          opts = { font = font, color = op.color }
+        else
+          opts = opts_for(font)
+        end
+        g:text(sx(op.x), y, op.text, opts)
+      end
+    elseif op.kind == 'circle' then
+      local y = top + sy(op.y) - shifted(op)
+      if y + op.r >= top and y - op.r <= top + content_h then
+        local opts
+        if op.color ~= nil then
+          opts = { line_width = 1, color = op.color }
+        else
+          opts = { line_width = 1 }
+        end
+        g:circle(sx(op.x), y, math.max(1, math.floor(op.r * scale + 0.5)), opts)
+      end
+    elseif op.kind == 'outline' then
+      local y = top + sy(op.y) - shifted(op)
+      local h = sw(op.h)
+      if y + h >= top and y <= top + content_h then
+        local opts
+        if op.color ~= nil then
+          opts = { line_width = 1, color = op.color }
+        else
+          opts = { line_width = 1 }
+        end
+        g:rect(sx(op.x), y, sw(op.w), h, opts)
+      end
+    elseif op.kind == 'link' then
+      local y = top + sy(op.y) - shifted(op)
+      local h = sw(op.h)
+      if y + h >= top and y <= top + content_h then
+        local x, w = sx(op.x), sw(op.w)
+        local ul_y = y + math.max(8, h - 3)
+        g:line(x, ul_y, x + w, ul_y, { line_width = 1 })
+        S.hits[#S.hits + 1] = {
+          x = x,
+          y = y,
+          w = w,
+          h = h,
+          action = function()
+            Browser.follow(op.href, op.download)
+          end,
+        }
+      end
+    end
+  end
+end
+
 local function draw_content(g, fonts, doc)
+  if doc.rich then
+    return draw_rich(g, fonts, doc)
+  end
   local top, scroll = View.TOP, S.scroll or 0
   local content_h = S.content_h
   local bottom = top + content_h

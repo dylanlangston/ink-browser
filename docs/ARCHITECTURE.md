@@ -23,8 +23,15 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    │       ├─ DOM APIs, events, document.write, timers
    │       └─ mutated DOM serialized back to HTML
    │
+   ├─ else if HTML <= 128 KB and a <style> block uses CSS box/table/
+   │    position rules:
+   │    DOM.build ──► CSSLayout.build
+   │       ├─ CSS style tree (cascade, shorthands, units, error recovery)
+   │       ├─ CSS2 box/table/position/float layout, PNG data-URI images
+   │       └─ monochrome ops, shrink-to-fit scale, link/radio/object ops
+   │
    ▼
-Parser.parse
+Parser.parse (streaming fallback)
    ├─ prescan: collect <style> blocks + detect <main>
    ├─ Tokenizer.run: streaming tokens in 32 KB buffers
    ├─ Adblock.match / Adblock.hidden: skip ad images and ad containers
@@ -94,6 +101,25 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/css.lua`** parses the relevant CSS subset and caches simple-selector
   matches. `@media`/`@supports` blocks are skipped; later and more specific
   rules win.
+- **`src/css_values.lua`**, **`src/css_selector.lua`** and
+  **`src/css_style.lua`** implement the rich CSS pipeline: colour/length
+  parsing, shorthand expansion, property validation and CSS error recovery,
+  selector parsing/matching (including attribute presence/values, escaped
+  attribute values, combinators and `:before`/`:after`), and the
+  stylesheet/UA cascade into a computed style tree.
+- **`src/css_image.lua`** is a bounded pure-Lua PNG decoder for data-URI
+  images (zlib inflate, filters, Adam7 interlace, tRNS alpha), used by
+  background and inline `img`/`object` rendering without consuming host
+  runtime-image slots.
+- **`src/css_inline.lua`**, **`src/css_box.lua`**, **`src/css_paint.lua`**
+  and **`src/css_layout.lua`** build the box tree, calculate content-box
+  margins, padding, borders and fixed/percentage dimensions, collapse margins
+  and place left/right floats and `clear` in block formatting contexts, lay
+  out table rows/cells and anonymous table cells, position relative,
+  absolute and fixed boxes with z-index paint phases, wrap styled inline runs
+  and replaced inline objects/images, and emit bounded draw ops (fills,
+  ordered-dither patterns, border polygons, tiled backgrounds, text, link,
+  control and fixed-position ops).
 - **`src/html/parser.lua`** turns tokens into layout calls. It prefers content
   inside `<main>` when present, skips hidden/skipped subtrees, resolves links
   and images, captures forms (`hidden`, text/search inputs, selected
@@ -142,6 +168,66 @@ Line records are flat and sorted by `y`; the view binary-searches for the
 first visible line. Memory stays bounded by the layout cap and the fact that
 raw HTML is never retained after parsing.
 
+Rich CSS documents keep the same `S.doc` shape with `rich = true`, `scale`,
+`ops` (flat `fill`/`pattern`/`text`/`circle`/`outline`/`link`/`bgtile`
+records, with `fixed` flags for viewport-positioned ops) and empty
+`lines`/`images`. `View.draw` scales positions and hit regions, draws fixed
+ops without scrolling, paints `bgtile` background tiles clipped to their
+element and repeats offscreen ops.
+
+## Rich CSS layout
+
+The rich path is selected only for pages up to 128 KB whose `<style>` block
+uses a CSS box/table/position/background property (or whose inline style uses
+`float`/`position`); normal, scripted and large pages keep the streaming text
+renderer.
+
+- **Viewport and scaling:** layout starts from the 480 px device width (the
+  content area is 480×736 below the 64 px top bar). If fixed content plus its
+  margins is wider than the viewport, the document is re-laid with device text
+  metrics divided by the shrink factor and drawn uniformly scaled: Acid1's
+  520 px body (480 px content + 5 px borders + 15 px margins) gets scale
+  `480/520 ≈ 0.923` and fills the 480 px width. Text is wrapped at the scaled
+  width, hit regions and scroll height use the scaled document, and the html
+  background is painted to the full scaled viewport. Line boxes are floored to
+  the host font's `line_height` so glyphs cannot overlap.
+- **CSS2.1 coverage:** selectors and cascade include attribute presence/value
+  selectors, class/id compounds, child/descendant/adjacent/general-sibling
+  combinators, `!important`, escaped identifiers and CSS error recovery
+  (including stray top-level semicolon recovery and HTML p/table auto-closing
+  in the bounded DOM builder). Data-URI `data:text/css` appendix stylesheets
+  are applied in document order. Layout covers floats, clear, auto and
+  negative margins, sibling and empty-block margin collapsing, min/max
+  overrides, table/row/cell boxes with anonymous cell wrapping, relative,
+  absolute (static/offset/shrink-to-fit) and fixed positioning, z-index paint
+  phases, zero-content border triangles via polygon scanlines, `overflow:
+  hidden` clipping, generated `:before`/`:after` content, inline replaced
+  PNG `object`/`img` fallbacks, and `vertical-align` bottom/top/middle for
+  replaced inline boxes. Backgrounds decode PNG data-URI images: repeated
+  tiles are monochrome-averaged when painted (matching the complementary
+  Acid2 2×2 tiles as a solid yellow fill), while no-repeat/partial-repeat
+  backgrounds become `bgtile` ops that respect repeat, fixed/scroll
+  attachment and resolved position.
+- **Monochrome mapping:** colours are converted to luminance and an ink
+  density from 0 to 100. Density ≤ 4 paints an explicit paper fill (`color=0`,
+  needed for Acid1's white body over its blue canvas); density ≥ 96 paints
+  solid ink (`color=15`); intermediate colours use `g:pattern` ordered dither
+  at that density (Acid1 blue/red/yellow become dense/dark/light patterns).
+  Image pixels are quantised to paper/ink/three dither levels so Acid2's
+  green eyes, white highlights and outline remain legible; light text uses
+  paper ink, dark text uses default ink. The canvas proxy and host dark mode
+  invert paper/ink through the existing `color=0`/`color=15` conventions.
+  Pixel colours, font rasterization and native form-widget art are therefore
+  not matched literally.
+- **Reference chrome difference:** the Acid1 reference image is a 531×501
+  browser window with a 525×429 content area. Ink Browser has a 480×800
+  screen minus its own top bar, so the Acid1 document is scaled to 480 px wide
+  and leaves extra page background below/around the document; it is not
+  padded or letterboxed to the reference window size. Acid2's reference face
+  is a 168×168 crop of the test page; the host screenshot scrolls the page so
+  the fixed scalp bar and document-positioned face align as in the reference,
+  with the face rendered in monochrome dither rather than yellow/red RGB.
+
 ## Reader heuristics and limits
 
 - If the document contains a `<main>` element, only that subtree is laid out
@@ -155,6 +241,20 @@ raw HTML is never retained after parsing.
   fast streaming path. Script caps: 192 KB per script, 12 scripts and 200 KB
   total per page, 80k bytecode instructions compiled, 1M VM steps per script,
   400 timer callbacks and 20 DOM re-renders.
+- Rich CSS layout uses the bounded DOM builder (3500 nodes, 128 KB text) and
+  caps stylesheets at 192 rules / 64 KB, declarations at 96 per block, boxes
+  at 4096, floats and positioned boxes at 256, lines at 4096, PNG data-URI
+  decode at 8192 pixels / 256 KB inflated and draw ops at 8000. It does not
+  fetch linked stylesheets or external background images; tables cover the
+  Acid2 row/cell/anonymous-cell cases rather than full column-spanning table
+  algorithms; inline replaced images are PNG data URIs; flex/grid, SVG and
+  CSS3 media/selector features are not implemented.
+- Acid1 (`http://acid1.acidtests.org/`, W3C test5526c) is covered by
+  `fixtures/acid1.html`, geometry assertions in `tests/test_css_layout.lua`
+  and the end-to-end test in `tests/test_ui.py`. Acid2
+  (`http://acid2.acidtests.org/`) is covered by `fixtures/acid2.html`,
+  style/geometry/paint assertions in `tests/test_css2_layout.lua`, the
+  link/scroll UI test and `screenshots/17-acid2.png`.
 - External scripts are fetched with the normal saved-file network path and
   executed in document order, after adblock filtering; syntax/runtime errors
   are logged and skipped.

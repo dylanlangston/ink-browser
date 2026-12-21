@@ -28,6 +28,7 @@ fixtures remain for deterministic unit/UI edge-case tests).
 | <img src="screenshots/10-js-step.png" width="160" alt="JavaScript single-step overlay"><br>JS stepping | <img src="screenshots/11-hackernews.png" width="160" alt="Hacker News front page"><br>Hacker News | <img src="screenshots/12-duckduckgo.png" width="160" alt="DuckDuckGo Lite search results"><br>DuckDuckGo Lite |
 | <img src="screenshots/13-settings.png" width="160" alt="Settings view with home page, adblock, theme, language and diagnostics"><br>Settings | <img src="screenshots/14-settings-engines.png" width="160" alt="Search engine submenu in Settings"><br>Search engine | <img src="screenshots/15-diagnostics.png" width="160" alt="Diagnostics view with log level, export and clear controls"><br>Diagnostics |
 | <img src="screenshots/16-settings-fr-dark.png" width="160" alt="French localized settings in the dark theme override"><br>Localized + dark override | <img src="screenshots/17-desktop-site.png" width="160" alt="Wikipedia desktop Monobook skin loaded via Request desktop site"><br>Desktop site | <img src="screenshots/18-desktop-site-menu.png" width="160" alt="Menu showing Desktop site enabled"><br>Desktop site enabled |
+| <img src="screenshots/14-acid1.png" width="160" alt="Acid1 CSS1 box, float and clear test rendered in monochrome"><br>Acid1 CSS1 test | <img src="screenshots/17-acid2.png" width="160" alt="Acid2 CSS2.1 smiley face test rendered in monochrome with Hello World text"><br>Acid2 CSS2.1 test | |
 
 | Browse and read | Search |
 |---|---|
@@ -49,10 +50,28 @@ fixtures remain for deterministic unit/UI edge-case tests).
   in order, with timers, event listeners and `document.write`; DOM changes
   re-render the page. Script size, instruction and timer caps keep runaway
   scripts inside the heap and watchdog budget.
-- **A small CSS subset**: compound selectors (`tag`, `.class`, `#id`, with CSS
-  escapes) and `display`, `visibility`, `font-size`, `text-align`,
-  `white-space` and validated `color` rules from inline styles and `<style>`
-  blocks. Linked stylesheets and full CSS layout are not implemented.
+- **CSS1/CSS2 layout for Acid1 and Acid2**: pages up to 128 KB whose
+  `<style>` block (or `float`/`position` inline style) uses CSS box layout
+  switch to a rich renderer: selectors (tag/class/id/attribute presence and
+  values, descendant/child/adjacent/general-sibling, `:before`/`:after`),
+  cascade/specificity/`!important`, shorthand expansion, `px`/`em`/`%`/
+  absolute units, and CSS error recovery. The content-box model covers
+  margins/padding/borders/backgrounds, fixed and percentage sizes, min/max
+  overrides, auto and negative margins, margin collapsing, left/right floats
+  with wrapping and BFC containment, `clear`, `display: table/row/cell` with
+  anonymous cell wrapping, `position: relative/absolute/fixed` containing
+  blocks, z-index painting order, border triangles from zero-content borders,
+  data-URI PNG backgrounds and inline images/objects, `overflow: hidden`,
+  `text-align`, `line-height`, `vertical-align`, `white-space`, links and
+  monochrome radio controls. Both Acid1 (`http://acid1.acidtests.org/`) and
+  Acid2 (`http://acid2.acidtests.org/`) render through this path, with the
+  Acid2 smiley face verified by geometry/paint assertions and the UI scroll
+  test (see [screenshots/14-acid1.png](screenshots/14-acid1.png) and
+  [screenshots/17-acid2.png](screenshots/17-acid2.png)). Normal, large and
+  scripted pages keep the fast streaming text renderer; the small CSS subset
+  (`display`, `visibility`, `font-size`, `text-align`, `white-space`,
+  validated `color`) still applies there. Linked stylesheets are not fetched;
+  the Acid2 appendix stylesheet uses an inline `data:text/css` URI.
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
   URL pill with an in-pill stop/reload control, and a menu with
   Home, Reload, Save page, Zoom, Desktop site, Share, Settings and a
@@ -161,11 +180,25 @@ fixtures remain for deterministic unit/UI edge-case tests).
   the XTOS 26121904 firmware under QEMU. It needs the remaining
   DOM/CSSOM/SVG/RegExp features above to go higher; the score is shown honestly
   rather than hidden.
-- **Acid1 and Acid2 are not supported**: both are pixel-perfect visual CSS
-  layout tests (CSS1 box/float/clear and CSS2.1 positioning/generated
-  content/backgrounds). This text-first renderer has no box model, floats,
-  borders or CSS backgrounds, so it does not pass either test.
-- No linked stylesheets, full CSS box model, flex/grid, tables-as-grid or SVG.
+- **Rich CSS layout is a focused CSS1/CSS2.1 engine, not a full browser.**
+  Linked stylesheets are not fetched (data-URI CSS links are); backgrounds are
+  decoded from PNG data URIs, with repeated/transparent tiles approximated as
+  monochrome fills/patterns and no external background downloads; table
+  layout covers the row/cell/anonymous-cell cases used by Acid2 rather than
+  full spanning and column-width algorithms; inline replaced objects support
+  PNG data URIs. There is no flex/grid, SVG, CSS3 selector/media engine,
+  multi-column or full vertical-align/line-box model.
+- **Rich CSS layout is monochrome and fit-to-width**: CSS colour is mapped to
+  1-bit paper, ink or ordered-dither patterns by luminance; host fonts are
+  mapped to `small`/`medium`/`large` and cannot scale below 17 px, so visible
+  text line boxes are floored to host font height while exact CSS line-height
+  drives empty/generated boxes. When fixed CSS content is wider than the
+  480 px screen (Acid1's body is 520 px with margins), the whole document is
+  uniformly scaled down to fit and text wraps using the scaled width. Acid2's
+  yellow/red/green palette becomes light/dark/green-density dither patterns so
+  the face stays legible on 1-bit e-ink screens. Pixel-exact browser chrome,
+  font rasterization, reference 531x501 scaling and native form widgets are not
+  attempted; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#rich-css-layout).
 - Single-step JS mode pauses before each bytecode instruction and advances one
   instruction per tap (menu → Step JS); it is meant for debugging small pages.
 - No cookies/auth UI yet (the network layer supports basic auth headers).
@@ -209,6 +242,10 @@ The current compliance baseline is tracked in [docs/COMPLIANCE.md](docs/COMPLIAN
 (24/47 WPT-style smoke checks). Code layout and limits are described in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 and [docs/HOST.md](docs/HOST.md). Style rules follow [docs/STYLE.md](docs/STYLE.md).
+`fixtures/acid1.html` is the W3C CSS1 test5526c document captured from
+`http://acid1.acidtests.org/` and `fixtures/acid2.html` is the Acid2 test
+document captured from `http://acid2.acidtests.org/` for the automated layout
+tests.
 
 ## License
 

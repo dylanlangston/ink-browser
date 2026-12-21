@@ -111,7 +111,7 @@ local function encode(cp)
   )
 end
 
-function Entities.decode(text)
+function Entities.decode(text, keep_nbsp)
   if type(text) ~= 'string' or not text:find('&', 1, true) then
     return text or ''
   end
@@ -130,6 +130,9 @@ function Entities.decode(text)
       end
       local hit = NAMED[body]
       if hit ~= nil then
+        if keep_nbsp and body == 'nbsp' then
+          return '\194\160'
+        end
         return hit
       end
       return '&' .. body .. ';'
