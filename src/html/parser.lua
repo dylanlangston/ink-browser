@@ -588,7 +588,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
       end
     end
     local w, h = parse_number(attrs.width), parse_number(attrs.height)
-    if (w > 0 and w <= 2) or (h > 0 and h <= 2) then
+    if (attrs.width ~= nil and w <= 2) or (attrs.height ~= nil and h <= 2) then
       return
     end
     if not data_uri and w > 0 and h > 0 and w <= 48 and h <= 48 then

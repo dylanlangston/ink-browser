@@ -148,15 +148,30 @@ local imgs = parse([[
 <img src="/pixel.gif" width="1" height="1" alt="pixel">
 <img src="/tiny.png" width="16" height="16" alt="tiny">
 <img src="/photo.png" width="200" height="100" alt="Photo">
+<img src="/spacer.gif" width="0" height="10" alt="">
+<img src="/auto.png" alt="Auto">
 </main>
 ]])
-eq(#imgs.images, 2, 'svg, pixel and tiny icons skipped')
+eq(#imgs.images, 3, 'svg, pixel, tiny icons and zero-width spacers skipped')
 eq(imgs.images[1].url, 'https://cdn.example.org/cover.jpg', 'protocol-relative image resolved')
 eq(imgs.images[1].href, 'https://example.org/book', 'image link kept')
 eq(imgs.images[1].alt, 'Cover', 'image alt kept')
 eq(imgs.images[1].loading, true, 'image starts in loading placeholder state')
 eq(imgs.images[2].w, 200, 'normal image width kept')
 eq(imgs.images[1].box.x >= 16, true, 'image box placed on page')
+
+local quoted = parse(
+  [[<main><p><a href="/ok" title="a > b &amp; c">Quoted link</a> <span title='it > s'>Tail</span></p></main>]]
+)
+check(has_text(quoted, 'Quoted link'), 'quoted attribute with > parses link')
+check(has_text(quoted, 'Tail'), 'single-quoted attribute with > parses following text')
+local quoted_link
+for _, line in ipairs(quoted.lines) do
+  for _, link in ipairs(line.links or {}) do
+    quoted_link = link
+  end
+end
+eq(quoted_link and quoted_link.href, 'https://example.org/ok', 'link after attribute quote kept')
 
 local pre = parse('<main><pre>line one\n  line two &lt;x&gt;</pre></main>')
 check(has_text(pre, 'line one'), 'pre line rendered')

@@ -106,6 +106,44 @@ ap:write('TAIL')
 ap:close()
 eq(store['copy.bin'], big .. 'TAIL', 'append writer adds to the end')
 
+local limited = {}
+local write_calls = 0
+local limit_files = {
+  size = function(_, name)
+    return limited[name] and #limited[name] or 0
+  end,
+  write = function(_, name, d)
+    write_calls = write_calls + 1
+    if #d > 65536 then
+      return false
+    end
+    limited[name] = d
+    return true
+  end,
+  append = function(_, name, d)
+    write_calls = write_calls + 1
+    if #d > 65536 then
+      return false
+    end
+    limited[name] = (limited[name] or '') .. d
+    return true
+  end,
+  exists = function(_, name)
+    return limited[name] ~= nil
+  end,
+  remove = function(_, name)
+    limited[name] = nil
+    return true
+  end,
+}
+local lw = Stream.writer({ files = limit_files }, 'large.bin', { chunk = 32768 })
+local wrote, werr = lw:write(big)
+eq(wrote, true, 'single large write is sliced into bounded calls')
+eq(werr, nil, 'large write has no error')
+eq(lw:close(), true, 'close after large write')
+check(limited['large.bin'] == big, 'large write content preserved')
+check(write_calls >= 4, 'large write issues several bounded writes')
+
 local sum = Stream.fold(Stream.reader(ctx, 'big.bin'):chunks(), 0, function(acc, chunk)
   return acc + #chunk
 end)

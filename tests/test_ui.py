@@ -1141,6 +1141,38 @@ class BrowserTest(unittest.TestCase):
         error_host.draw()
         self.assertTrue(any('No page to bookmark' in t for t in error_host.toasts), error_host.toasts)
 
+    def test_large_scripted_page_rewrite_survives_bounded_writes(self):
+        page = (
+            b'<html><head><title>Big</title></head><body>'
+            b'<main><p>Big page survives rewrite</p></main>'
+            b'<script>document.title="Big ready";</script>'
+            b'<style>/*' + b'a' * 210000 + b'*/</style></body></html>'
+        )
+
+        class BoundedWriteHost(Host):
+            def storage_write(self, name, data):
+                if len(data) > 65536:
+                    key = name.decode() if isinstance(name, bytes) else name
+                    self.sandbox_path(key).write_bytes(b'')
+                    return False
+                return super().storage_write(name, data)
+
+            def storage_append(self, name, data):
+                if len(data) > 65536:
+                    return False
+                return super().storage_append(name, data)
+
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-big-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = BoundedWriteHost(ROOT, work, net=router({HOME: (200, page, {'content-type': 'text/html'})}))
+        pump(host, 5000)
+        texts = host.texts()
+        self.assertTrue(any('Big page survives rewrite' in t for t in texts), texts)
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('page: ready', log)
+        self.assertNotIn('page: failed', log)
+
     def test_loading_dots_animate_and_stop_after_page_ready(self):
         host = boot(router(portal_routes()))
         host.net_busy = 50

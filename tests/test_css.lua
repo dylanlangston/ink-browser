@@ -9,6 +9,10 @@ local function el(tag, classes, id)
   return { tag = tag, id = id, classes = list, set = set }
 end
 
+local empty = CSS.new()
+eq(CSS.decls(empty, el('div', 'a', 'x')), nil, 'empty stylesheet matches nothing')
+eq(empty.caches, 0, 'empty stylesheet skips selector traversal and caching')
+
 local sheet = CSS.new()
 CSS.parse(
   sheet,

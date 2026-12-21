@@ -240,13 +240,35 @@ function Stream.Writer:write(data)
   if self.token and self.token.cancelled then
     return nil, 'cancelled'
   end
-  if type(data) ~= 'string' or data == '' then
+  if type(data) ~= 'string' then
+    return nil, 'invalid'
+  end
+  if data == '' then
     return true
   end
-  self.parts[#self.parts + 1] = data
-  self.len = self.len + #data
-  if self.len >= self.chunk then
-    return self:flush()
+  local at, len = 1, #data
+  while at <= len do
+    if self.token and self.token.cancelled then
+      return nil, 'cancelled'
+    end
+    local take = math.min(self.chunk - self.len, len - at + 1)
+    if take <= 0 then
+      local ok, err = self:flush()
+      if not ok then
+        return nil, err
+      end
+      take = math.min(self.chunk, len - at + 1)
+    end
+    local part = data:sub(at, at + take - 1)
+    self.parts[#self.parts + 1] = part
+    self.len = self.len + #part
+    at = at + #part
+    if self.len >= self.chunk then
+      local ok, err = self:flush()
+      if not ok then
+        return nil, err
+      end
+    end
   end
   return true
 end

@@ -262,18 +262,18 @@ function Layout:add_text(text, href, download)
   if type(text) ~= 'string' or text == '' then
     return
   end
-  local i, n = 1, #text
-  while i <= n do
-    local ws = text:find('%s+', i)
-    if ws == i then
-      local _, e = text:find('%s+', i)
+  local at, n = 1, #text
+  while at <= n do
+    local ts, te = text:find('%S+', at)
+    if not ts then
       self.pending_space = true
-      i = e + 1
-    else
-      local stop = ws and (ws - 1) or n
-      self:add_token(text:sub(i, stop), href, download)
-      i = stop + 1
+      break
     end
+    if ts > at then
+      self.pending_space = true
+    end
+    self:add_token(text:sub(ts, te), href, download)
+    at = te + 1
   end
 end
 

@@ -287,6 +287,9 @@ local function node_key(node)
 end
 
 CSS.decls = function(sheet, el)
+  if sheet.count == 0 then
+    return nil
+  end
   local node = match_node(el)
   local key = node_key(node)
   local hit = key and sheet.cache[key]

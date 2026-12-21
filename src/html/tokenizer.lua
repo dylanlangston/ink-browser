@@ -27,10 +27,14 @@ Tokenizer.VOID = {
 Tokenizer.RAW = { script = true, style = true, title = true, textarea = true, svg = true }
 
 local function skip_space(s, i, stop)
-  while i <= stop and s:sub(i, i):match('%s') do
-    i = i + 1
+  if i > stop then
+    return i
   end
-  return i
+  local at = s:find('[^%s]', i)
+  if not at or at > stop then
+    return stop + 1
+  end
+  return at
 end
 
 local KEEP_ATTRS = {
@@ -163,7 +167,7 @@ local function parse_attrs(s, at, stop)
         if #value > 8192 then
           value = value:sub(1, 8192)
         end
-        attrs[name] = Entities.decode(value)
+        attrs[name] = value:find('&', 1, true) and Entities.decode(value) or value
       end
     end
   end
@@ -171,20 +175,29 @@ local function parse_attrs(s, at, stop)
 end
 
 local function find_tag_end(s, start)
-  local i, quote = start + 1, nil
+  local i = start + 1
   local limit = math.min(#s, start + Tokenizer.MAX_TAG)
   while i <= limit do
-    local c = s:sub(i, i)
-    if quote then
-      if c == quote then
-        quote = nil
+    local q = s:find('["\']', i)
+    local gt = s:find('>', i, true)
+    if gt and (not q or gt < q) then
+      if gt <= limit then
+        return gt
       end
-    elseif c == '"' or c == "'" then
-      quote = c
-    elseif c == '>' then
-      return i
+      i = limit + 1
+      break
     end
-    i = i + 1
+    if not q or q > limit then
+      i = limit + 1
+      break
+    end
+    local quote = s:sub(q, q)
+    local close = s:find(quote, q + 1, true)
+    if not close or close > limit then
+      i = limit + 1
+      break
+    end
+    i = close + 1
   end
   if i > limit and #s >= limit then
     return nil, 'too_long'
@@ -216,12 +229,10 @@ function Tokenizer.run(ctx, name, h, opts)
 
   local function emit(text, tag)
     if text ~= '' then
-      if tag == 'script' or tag == 'style' or tag == 'svg' then
+      if tag == 'script' or tag == 'style' or tag == 'svg' or not text:find('&', 1, true) then
         h.text(text, tag)
-      elseif h.keep_nbsp then
-        h.text(Entities.decode(text, true), tag)
       else
-        h.text(Entities.decode(text), tag)
+        h.text(Entities.decode(text, h.keep_nbsp or nil), tag)
       end
     end
   end

@@ -144,19 +144,23 @@ local function remove(name)
 end
 
 local function write_file(name, text)
-  local files = S.ctx.files
-  local chunk = 200000
-  if #text <= chunk then
-    files:write(name, text)
-    return
+  local writer = Stream.writer(S.ctx, name, { chunk = Stream.CHUNK })
+  local ok, err = writer:write(text)
+  if not ok then
+    return nil, err
   end
-  files:write(name, text:sub(1, chunk))
-  local at = chunk
-  while at < #text do
-    local part = text:sub(at + 1, math.min(#text, at + chunk))
-    files:append(name, part)
-    at = at + #part
+  ok, err = writer:close()
+  if not ok then
+    return nil, err
   end
+  local size = 0
+  pcall(function()
+    size = tonumber(S.ctx.files:size(name) or 0)
+  end)
+  if size ~= #text then
+    return nil, 'short_write'
+  end
+  return true
 end
 
 local function read_file(name, size)
@@ -1177,9 +1181,18 @@ function Browser.load(url, opts)
       end
       if ran then
         collect_gc()
-        write_file(temp, DOM.serialize(dom))
-        page.dom.dirty = false
-        charset = nil
+        local serialized = 'd' .. tostring(counter % 1000) .. '.tmp'
+        remove(serialized)
+        local written = write_file(serialized, DOM.serialize(dom))
+        if written then
+          remove(temp)
+          temp = serialized
+          page.dom.dirty = false
+          charset = nil
+        else
+          remove(serialized)
+          LOG.debug('page', 'dom rewrite write failed')
+        end
         collect_gc()
       else
         page.cancelled = true
