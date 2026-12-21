@@ -192,9 +192,10 @@ On the Licorice 26121904 emulator with the network agent:
   DuckDuckGo Lite fetched its external stylesheet and rendered 109-line results
   and a 145-line Next Page submit flow with selected filter labels. Mobile
   captures also verify the Hacker News orange header band via HTML `bgcolor`
-  halftone shading and DuckDuckGo `Search`/`Next Page >` controls rendered as
-  rounded buttons (Search beside the query field) rather than links. Mobile
-  captures are in `screenshots/qemu/mobile/` with Chrome 480x800 comparisons in
+  halftone shading with paper backdrop plates behind its text and DuckDuckGo
+  `Search`/`Next Page >` controls rendered as rounded buttons (Search beside
+  the query field) rather than links. Mobile captures are in
+  `screenshots/qemu/mobile/` with Chrome 480x800 comparisons in
   `screenshots/compare/`.
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot
   to override the home page and search engine; the Settings view showed the
