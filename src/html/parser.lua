@@ -269,9 +269,9 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local style_buf = nil
   local title_buf = {}
   local image_count = 0
-  local progress_lines, progress_ms = 0, -1000
+  local progress_lines, progress_ms, progress_count = 0, -1000, 0
   local function progress()
-    if not opts.on_progress then
+    if not opts.on_progress or progress_count >= 32 then
       return
     end
     local n = #layout.lines
@@ -282,10 +282,11 @@ function Parser.parse(ctx, filename, base, layout, opts)
     pcall(function()
       ms = tonumber(ctx.clock:millis()) or 0
     end)
-    if n - progress_lines < 6 and ms - progress_ms < 120 then
+    if n - progress_lines < 48 and ms - progress_ms < 250 then
       return
     end
     progress_lines, progress_ms = n, ms
+    progress_count = progress_count + 1
     opts.on_progress(layout)
     Async.yield()
   end

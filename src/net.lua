@@ -53,6 +53,7 @@ local saved_file = function(ctx, save, headers, status, done)
     return tonumber(reader:size(save.name) or 0)
   end)
   if not ok or not size then
+    LOG.warn('net', 'save size failed ' .. tostring(save.name))
     return done(nil, 'io_error')
   end
   if size > (save.max_bytes or 786432) then
@@ -103,6 +104,14 @@ function Net.get(ctx, url, opts, cb)
   local settled, hops, cancelled, job, busies = false, 0, false, nil, 0
   local method, payload = opts.method, opts.body
   local final_url = url
+  local retried_cache = false
+  local function remove_save()
+    if opts.save and opts.save.to ~= 'storage' and ctx and ctx.files then
+      pcall(function()
+        ctx.files:remove(opts.save.name)
+      end)
+    end
+  end
   local function done(body, err, resp_headers, nbytes, status, at_url)
     if settled or cancelled then
       return
@@ -167,20 +176,29 @@ function Net.get(ctx, url, opts, cb)
       if entry then
         Cache.refresh(ctx, entry, resp.headers)
         local rbody, rerr, rheaders, rbytes, rstatus = Cache.replay(ctx, entry, opts.save)
-        if rerr then
-          return done(nil, rerr, rheaders, rbytes or entry.size, rstatus or 200)
-        end
-        if not opts.save and type(rbody) == 'string' then
-          local charset = Charset.from_headers(rheaders)
-          if charset then
-            rbody = Charset.decode(rbody, charset)
+        if not rerr then
+          if not opts.save and type(rbody) == 'string' then
+            local charset = Charset.from_headers(rheaders)
+            if charset then
+              rbody = Charset.decode(rbody, charset)
+            end
           end
+          return done(rbody, nil, rheaders, rbytes, rstatus)
         end
-        return done(rbody, nil, rheaders, rbytes, rstatus)
+        LOG.warn('net', 'cache replay failed ' .. target .. ' ' .. tostring(rerr))
+        Cache.remove(ctx, target)
+        headers['If-None-Match'] = nil
+        headers['If-Modified-Since'] = nil
+        remove_save()
+        if not retried_cache then
+          retried_cache = true
+          return send(target)
+        end
       end
     end
     if opts.save then
       if resp.saved == false then
+        LOG.warn('net', 'save failed ' .. target)
         return done(nil, 'io_error')
       end
       if get_request and st == 200 and opts.cache ~= false and opts.save.to ~= 'storage' then
@@ -209,6 +227,7 @@ function Net.get(ctx, url, opts, cb)
     if settled or cancelled then
       return
     end
+    remove_save()
     if (method == nil or method == 'GET') and opts.cache ~= false and not fixed_cond then
       local fresh = Cache.fresh(ctx, target)
       if fresh then
@@ -222,6 +241,9 @@ function Net.get(ctx, url, opts, cb)
           end
           return done(rbody, nil, rheaders, rbytes or fresh.size, rstatus or 200)
         end
+        LOG.warn('net', 'cache replay failed ' .. target .. ' ' .. tostring(rerr))
+        Cache.remove(ctx, target)
+        remove_save()
       end
     end
     if opts.user_agent_for and not fixed_ua then

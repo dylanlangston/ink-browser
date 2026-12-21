@@ -11,11 +11,11 @@ local Stream = dofile('src/stream.lua')
 local Layout = dofile('src/layout.lua')
 local QR = dofile('src/qr.lua')
 local Parser = dofile('src/html/parser.lua')
-local DOM = dofile('src/js/dom.lua')
+local DOM
 local Lazy = dofile('src/lazy.lua')
 local History = dofile('src/history.lua')
-local JSVM = dofile('src/js/vm.lua')
-local JSV = JSVM.V
+local JSVM
+local JSV
 local Images = dofile('src/images.lua')
 local Downloads = dofile('src/downloads.lua')
 local Cache = dofile('src/http_cache.lua')
@@ -324,6 +324,18 @@ local function needs_rich_layout(filename)
 end
 
 local schedule_timer
+
+local function load_js()
+  if DOM and JSVM and JSV then
+    return true
+  end
+  local js = Lazy.js()
+  if not (js and js.dom and js.vm and js.vm.V) then
+    return false
+  end
+  DOM, JSVM, JSV = js.dom, js.vm, js.vm.V
+  return true
+end
 
 local function collect_gc()
   pcall(function()
@@ -1005,6 +1017,7 @@ function Browser.load(url, opts)
   LOG.flush()
   counter = counter + 1
   local temp = 'p' .. tostring(counter % 1000) .. '.tmp'
+  remove(temp)
   local function cleanup()
     remove(temp)
   end
@@ -1115,7 +1128,7 @@ function Browser.load(url, opts)
         charset = Charset.sniff(head)
       end)
     end
-    local scripts = size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp)
+    local scripts = size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp) and load_js()
     if scripts then
       local dom = DOM.build(S.ctx, temp, base, {
         max_nodes = 3500,
@@ -1146,7 +1159,7 @@ function Browser.load(url, opts)
     elseif size <= 131072 and needs_rich_layout(temp) then
       local web = Lazy.web()
       local CSSLayout = web and web.css_layout
-      if CSSLayout then
+      if CSSLayout and load_js() then
         local dom = DOM.build(S.ctx, temp, base, {
           max_nodes = 3500,
           max_text = 131072,
@@ -1202,7 +1215,7 @@ function Browser.load(url, opts)
       if n == progress_lines then
         return
       end
-      if n - progress_lines < 6 and ms - progress_ms < 120 then
+      if n - progress_lines < 48 and ms - progress_ms < 250 then
         return
       end
       local first = progress_lines == 0

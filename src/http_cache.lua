@@ -244,6 +244,16 @@ function Cache.stats(ctx)
   return { count = state.count, total = state.total }
 end
 
+function Cache.remove(ctx, key)
+  local state = ensure(ctx)
+  if not state.entries[key] then
+    return false
+  end
+  remove_entry(state, ctx, key)
+  Index.persist(ctx, state)
+  return true
+end
+
 function Cache.clear(ctx)
   local state = ensure(ctx)
   for key in pairs(state.entries) do

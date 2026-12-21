@@ -8,13 +8,15 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 894 KB package (597 KB entry + 106 KB lazy CSS/SVG
-  module = 703 KB code, plus 188 KB DATA) launched and ran in QEMU on XTOS
-  Licorice 26121904; the bundle still has to fit the Lua heap and per-file
-  streamed limit. Keeping the rich CSS pipeline and SVG painter in the lazy
-  module keeps the entry chunk small enough for live scripted pages; a
-  previous single 692 KB entry bundle hit `not enough memory` on the captured
-  Wikipedia portal with its scripts.
+  package and the current 888 KB package (295 KB entry + 297 KB lazy JS/DOM
+  module + 106 KB lazy CSS/SVG module = 698 KB code, plus 188 KB DATA) launched
+  and ran in QEMU on XTOS Licorice 26121904; the bundle still has to fit the
+  Lua heap and per-file streamed limit. Keeping the rich CSS pipeline, SVG
+  painter and JS/DOM runtime in lazy modules keeps the entry chunk small
+  enough for live scripted and large desktop pages; a previous single 692 KB
+  entry bundle hit `not enough memory` on the captured Wikipedia portal, and
+  a 391 KB desktop Wikipedia capture hit it while progressively laying out
+  1409 lines. Both pages now load on QEMU without errors.
 - **No `io`, `os`, `package`, `load`, `loadstring` or `collectgarbage`.** The
   host runs Lua 5.5 with `ctx.gc:collect()` if GC is ever needed.
 - **`ctx.files` is rooted at `/AppFiles/<app_id>`** (`/AppFiles/inkbrowser`).
@@ -86,9 +88,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   styles resolve inline and stylesheet values for width/height, float,
   position, flex/grid and other declarations, and expose bounded canvas
   2D/video element APIs. Streaming pages publish throttled partial layout
-  snapshots (at least 6 new lines or 120 ms) through `Parser.parse`'s
-  `on_progress` callback and `Layout:snapshot`, flushing the first
-  `page: progress` debug marker so long pages paint before `page: ready`.
+  snapshots (48 new lines or 250 ms, capped at 32 per page) through
+  `Parser.parse`'s `on_progress` callback and `Layout:snapshot`, flushing the
+  first `page: progress` debug marker so long pages paint before
+  `page: ready` without OOM on large documents.
 - **Watchdog/budget:** long work is sliced through `Async` checkpoints
   (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
   parsing, image decoding and JS VM execution can yield. The JS layer adds

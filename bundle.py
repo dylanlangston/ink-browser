@@ -15,10 +15,6 @@ ORDER = [
     'url', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
     'cookies/parse', 'cookies/store', 'cookies', 'web_storage',
     'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'html/entities', 'html/tokenizer', 'css_selector', 'css', 'layout', 'html/parser',
-    'js/opcodes', 'js/lexer', 'js/compiler', 'js/values', 'js/regex', 'js/url_builtins', 'js/builtins_extra',
-    'web_window', 'web_client', 'web_xhr', 'web_fetch', 'web_js', 'js/builtins', 'js/vm',
-    'js/dom_selectors', 'js/dom_attrs', 'js/dom_events', 'js/dom_forms', 'js/dom_tables',
-    'js/dom_traversal', 'js/dom',
     'qr/tables', 'qr/reedsolomon', 'qr/encode', 'qr/pattern', 'qr/data', 'qr/penalty', 'qr/matrix', 'qr',
     'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'ui/history', 'view', 'ui/canvas', 'main',
 ]
@@ -26,6 +22,37 @@ LAZY_WEB = [
     'image/chars', 'css_values', 'image/svg', 'css_image', 'css_style', 'css_inline',
     'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout',
 ]
+LAZY_JS = [
+    'js/values', 'js/regex', 'js/url_builtins', 'js/builtins_extra', 'js/builtins',
+    'web_client', 'web_xhr', 'web_fetch', 'web_window', 'web_js',
+    'js/dom_selectors', 'js/dom_attrs', 'js/dom_events', 'js/dom_forms',
+    'js/dom_tables', 'js/dom_traversal', 'js/dom',
+    'js/opcodes', 'js/lexer', 'js/compiler', 'js/vm',
+]
+LAZY_SPECS = {
+    'lazy_web': {
+        'modules': LAZY_WEB,
+        'external': [
+            ('ui/text', 'Text', 'TEXT'),
+            ('css_selector', 'Selector', 'CSS_SELECTOR'),
+            ('url', 'URL', 'URL'),
+            ('async', 'Async', 'ASYNC'),
+        ],
+        'return': 'return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG }',
+    },
+    'lazy_js': {
+        'modules': LAZY_JS,
+        'external': [
+            ('html/tokenizer', 'Tokenizer', 'TOKENIZER'),
+            ('url', 'URL', 'URL'),
+            ('html/entities', 'Entities', 'ENTITIES'),
+            ('net', 'NET', 'NET'),
+            ('web_storage', 'Storage', 'STORAGE'),
+            ('cookies', 'Cookies', 'COOKIES'),
+        ],
+        'return': 'return { values = JS_VALUES, dom = JS_DOM, vm = JS_VM }',
+    },
+}
 IMPORT = re.compile(r"^local (\w+) = dofile\('src/([\w/]+)\.lua'\)\n?", re.M)
 IMPORT_EXPR = re.compile(r"dofile\('src/([\w/]+)\.lua'\)")
 
@@ -61,27 +88,24 @@ def bundle_entry():
         parts.append(f'local {module_name(name)} = (function()\n{body}\nend)()')
     parts.append(
         'rawset(_G, \'_INK_SHARED\', { TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR,'
-        ' URL = URL, ASYNC = ASYNC })'
+        ' URL = URL, ASYNC = ASYNC, TOKENIZER = HTML_TOKENIZER, ENTITIES = HTML_ENTITIES,'
+        ' NET = NET, STORAGE = WEB_STORAGE, COOKIES = COOKIES })'
     )
     return '\n\n'.join(parts) + '\n'
 
 
-def bundle_lazy(name, modules):
-    shared = {'ui/text': 'Text', 'css_selector': 'Selector', 'url': 'URL', 'async': 'Async'}
-    parts = [
-        "local DEPS = rawget(_G, '_INK_SHARED') or {}\n"
-        'local Text = DEPS.TEXT\n'
-        'local Selector = DEPS.CSS_SELECTOR\n'
-        'local URL = DEPS.URL\n'
-        'local Async = DEPS.ASYNC'
-    ]
+def bundle_lazy(name, spec):
+    modules = spec['modules']
+    external = [(mod, alias) for mod, alias, _ in spec['external']]
+    shared = {mod: alias for mod, alias in external}
+    parts = ["local DEPS = rawget(_G, '_INK_SHARED') or {}"]
+    for _, alias, key in spec['external']:
+        parts.append(f'local {alias} = DEPS.{key}')
+    parts = ['\n'.join(parts)]
     for mod in modules:
         body = rewrite(read(mod), shared)
         parts.append(f'local {module_name(mod)} = (function()\n{body}\nend)()')
-    if name == 'lazy_web':
-        parts.append('return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG }')
-    else:
-        parts.append('return {}')
+    parts.append(spec['return'])
     return '\n\n'.join(parts) + '\n'
 
 
@@ -90,9 +114,10 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(bundle_entry())
     print('wrote', out.relative_to(ROOT))
-    lazy = ROOT / 'build' / 'lazy_web.lua'
-    lazy.write_text(bundle_lazy('lazy_web', LAZY_WEB))
-    print('wrote', lazy.relative_to(ROOT))
+    for name, spec in LAZY_SPECS.items():
+        lazy = ROOT / 'build' / f'{name}.lua'
+        lazy.write_text(bundle_lazy(name, spec))
+        print('wrote', lazy.relative_to(ROOT))
 
 
 if __name__ == '__main__':

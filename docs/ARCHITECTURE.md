@@ -194,16 +194,21 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a smaller entry chunk (`build/index.lua`) plus
-`build/lazy_web.lua` containing the rich CSS pipeline (`css_values`,
-`css_style`, `css_inline`, `css_flex`, `css_grid`, `css_box`, `css_paint`,
-`css_layout`) and SVG/PNG CSS image decoders. The entry exposes shared Text,
-URL, Async and CSS selector modules via `_INK_SHARED`; `src/lazy.lua` calls the
-host `require` loader once and caches the result. The lazy file is only loaded
-for rich CSS pages or SVG images, so scripted/Wikipedia-style streaming pages
-avoid compiling roughly 106 KB of minified code into the 1 MB heap. The
-package carries both Lua files in its streamed code section; the host harness
-provides a sandboxed `require` bridge for the same lazy module during tests.
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~295 KB minified)
+plus two lazy modules: `build/lazy_web.lua` containing the rich CSS pipeline
+(`css_values`, `css_style`, `css_inline`, `css_flex`, `css_grid`, `css_box`,
+`css_paint`, `css_layout`) and SVG/PNG CSS image decoders, and
+`build/lazy_js.lua` containing the JS compiler/VM/DOM and web fetch/XHR bridge.
+The entry exposes shared Text, URL, Async, tokenizer/entities, net, storage,
+cookies and CSS selector modules via `_INK_SHARED`; `src/lazy.lua` calls the
+host `require` loader once per module and caches the result. `lazy_web` loads
+only for rich CSS pages or SVG images; `lazy_js` loads only for scripted pages
+or rich CSS DOM building. Large streaming article/desktop pages therefore
+compile only the compact entry, avoiding the 1 MB heap exhaustion that the
+previous single 692 KB bundle hit on scripted Wikipedia and large desktop
+pages. The package carries all three Lua files in its streamed code section;
+the host harness provides a sandboxed `require` bridge for the lazy modules
+during tests.
 
 ## Document model
 
@@ -316,9 +321,10 @@ renderer.
   400 timer callbacks and 128 DOM re-renders. DOM pages use the bounded
   builder (3500 nodes, 128 KB text) and support storage/cookies/cache/charset
   plus fetch/XHR through the same sliced task and re-render lifecycle.
-  Streaming pages emit throttled `on_progress` snapshots (at least 6 new lines
-  or 120 ms) while parsing so `S.doc` paints partial content before
-  `page: ready`. Desktop-site documents record `viewport_w` (1024px, or up to
+  Streaming pages emit throttled `on_progress` snapshots (48 new lines or
+  250 ms, capped at 32 per page) while parsing so `S.doc` paints partial
+  content before `page: ready` without exhausting memory on long documents.
+  Desktop-site documents record `viewport_w` (1024px, or up to
   2048px for overflowed rich CSS) and are panned with `S.scroll_x`; rich layout
   keeps content at scale 1 up to the cap instead of shrinking to 480px.
 - Rich CSS layout uses the bounded DOM builder (3500 nodes, 128 KB text) and

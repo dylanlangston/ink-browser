@@ -187,6 +187,64 @@ local tiny = fetch(
 )
 eq(tiny.err, 'too_large', 'saved 304 respects save max_bytes')
 
+local fallback_store = {}
+local fallback_body = 'fallback body'
+local fallback_ctx, fallback_seen = net_ctx(function(opts)
+  if opts.headers['If-None-Match'] == '"fb"' then
+    return { ok = true, status = 304, headers = { ETag = '"fb"' }, body = '' }
+  end
+  return {
+    ok = true,
+    status = 200,
+    headers = { ETag = '"fb"', ['Content-Type'] = 'text/html' },
+    body = fallback_body,
+  }
+end, fallback_store)
+fetch(fallback_ctx, 'https://x.test/fallback')
+local original_read = fallback_ctx.files.read
+local fail_cache_read = true
+fallback_ctx.files.read = function(self, name, at, len)
+  if fail_cache_read and name:match('^hc_') then
+    fail_cache_read = false
+    return nil, 'io_error'
+  end
+  return original_read(self, name, at, len)
+end
+local fallback_save = { to = 'files', name = 'fb.tmp', keep = true, max_bytes = 131072 }
+local fallback_result = fetch(fallback_ctx, 'https://x.test/fallback', { save = fallback_save })
+eq(fallback_result.err, nil, 'failed 304 cache replay retries the network')
+eq(fallback_result.status, 200, 'network retry reports 200')
+eq(fallback_store['fb.tmp'], fallback_body, 'network retry restores the saved page')
+eq(fallback_seen[3].headers['If-None-Match'], nil, 'retry drops stale conditional header')
+
+local fresh_fallback_store = {}
+local fresh_fallback_count = 0
+local fresh_fallback_ctx, fresh_fallback_seen = net_ctx(function()
+  fresh_fallback_count = fresh_fallback_count + 1
+  return {
+    ok = true,
+    status = 200,
+    headers = { ['Cache-Control'] = 'max-age=3600' },
+    body = 'fresh-' .. fresh_fallback_count,
+  }
+end, fresh_fallback_store)
+eq(fetch(fresh_fallback_ctx, 'https://x.test/fresh').body, 'fresh-1', 'fresh cache seed')
+local fresh_read = fresh_fallback_ctx.files.read
+local fresh_fail = true
+fresh_fallback_ctx.files.read = function(self, name, at, len)
+  if fresh_fail and name:match('^hc_') then
+    fresh_fail = false
+    return nil, 'io_error'
+  end
+  return fresh_read(self, name, at, len)
+end
+local fresh_save = { to = 'files', name = 'fresh.tmp', keep = true, max_bytes = 131072 }
+local fresh_result = fetch(fresh_fallback_ctx, 'https://x.test/fresh', { save = fresh_save })
+eq(fresh_result.err, nil, 'failed fresh cache replay falls back to the network')
+eq(fresh_result.status, 200, 'fresh fallback reports 200')
+eq(fresh_fallback_store['fresh.tmp'], 'fresh-2', 'fresh fallback saves the new response')
+eq(#fresh_fallback_seen, 2, 'fresh fallback performs one network request')
+
 local cache_store = {}
 local cache_ctx = net_ctx(function()
   return { ok = true, status = 200, headers = {}, body = 'x' }

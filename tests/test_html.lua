@@ -295,7 +295,7 @@ check(not has_text(css_sel, 'hidden descendant'), 'descendant selector hides tex
 check(not has_text(css_sel, 'hidden attribute'), 'attribute selector hides text')
 
 local progress_counts = {}
-local huge_text = string.rep('word ', 600)
+local huge_text = string.rep('word ', 2400)
 local progress_doc = parse('<main><p>' .. huge_text .. '</p></main>', nil, {
   on_progress = function(layout)
     progress_counts[#progress_counts + 1] = #layout.lines

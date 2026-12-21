@@ -24,4 +24,8 @@ function Lazy.web()
   return load('lazy_web')
 end
 
+function Lazy.js()
+  return load('lazy_js')
+end
+
 return Lazy

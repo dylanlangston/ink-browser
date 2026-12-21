@@ -79,16 +79,23 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 893,728 B package (703,018 B streamed code in two files:
-  597 KB entry + 106 KB lazy CSS/SVG module, plus 188,371 B DATA) launched and
-  rendered the suite on the same firmware. The single-file precursor hit
-  `not enough memory` on the captured 122 KB Wikipedia portal after scripts had
-  run; splitting the rich CSS/SVG pipeline into `lazy_web.lua` fixed that page
-  (28 lines, 1 rerender, no errors).
+  sleeps. The current 888,336 B package (697,623 B streamed code in three
+  files: 295 KB entry + 297 KB lazy JS/DOM module + 106 KB lazy CSS/SVG module,
+  plus 188,371 B DATA) launched and rendered the suite on the same firmware.
+  The failures from real-device logs were reproduced locally: a single-file
+  precursor hit `not enough memory` on the captured 122 KB Wikipedia portal
+  after its scripts ran, and a 391 KB desktop Wikipedia capture hit it while
+  progressively laying out 1409 lines. Splitting lazy modules and capping
+  progressive snapshots (48 lines / 250 ms, max 32) fixed both pages; QEMU now
+  lays out the desktop capture fully (1409 lines, 17 progress updates) and the
+  live portal (28 lines, 1 rerender) without errors. A persisted ETag cache +
+  desktop-site settings reboot also revalidated via 304 and replayed cleanly
+  on QEMU; cache-replay read failures are unit-tested to drop the entry and
+  retry the network instead of surfacing `io_error`.
 - Progressive rendering was verified on the firmware with a 242-line local
   page: the first `page: progress` marker flushed before `page: ready`, the
-  log recorded 40 throttled progress snapshots over roughly one second, and
-  the final page settled at 242 lines with no errors. Flex, grid and masonry
+  log recorded throttled progress snapshots (now at most 32 per page, every 48
+  lines or 250 ms), and the final page settled with no errors. Flex, grid and masonry
   layout rendered in the rich CSS path (94 paint ops) with the flex row, grid
   cells and masonry columns visible in the captured screenshot. A module +
   async/await + SVG page ran 2 scripts (353 bytes) without compile/runtime
