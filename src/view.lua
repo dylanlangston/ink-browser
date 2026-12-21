@@ -4,6 +4,7 @@ local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
 local Icons = dofile('src/ui/icons.lua')
 local Name = dofile('src/download_name.lua')
+local Share = dofile('src/ui/share.lua')
 
 local View = {}
 View.TOP = 64
@@ -190,6 +191,12 @@ local function draw_menu(g, fonts)
       label = 'Reload',
       fn = function()
         Browser.reload()
+      end,
+    },
+    {
+      label = 'Share',
+      fn = function()
+        Browser.open_share()
       end,
     },
     {
@@ -528,6 +535,10 @@ function View.draw(g)
   local fonts = S.fonts
   S.hits = S.hits or {}
   S.content_h = math.max(60, S.h - View.TOP)
+  if S.share then
+    Share.draw(g, fonts)
+    return
+  end
   if S.settings_open then
     draw_settings(g, fonts)
   elseif S.doc then

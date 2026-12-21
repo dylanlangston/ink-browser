@@ -49,8 +49,10 @@ Wikipedia portal) and Wikipedia article pages.
   blocks. Linked stylesheets and full CSS layout are not implemented.
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
   URL pill with an in-pill stop/reload control, and a menu with
-  Home, Reload, Save page, Settings and a **Step JS** debug toggle. The address bar is an
-  omnibar: it opens a valid URL directly and falls back to the configured
+  Home, Reload, Save page, Share, Settings and a **Step JS** debug toggle.
+  Share opens an on-screen alert with the current URL and a scannable QR code.
+  The address bar is an omnibar: it opens a valid URL directly and falls back
+  to the configured
   search engine for ordinary words. Tap links to follow them, drag or swipe to
   scroll, and use the host's back key or chevron for history.
 - **Built-in ad/tracker blocking**: a bounded, bundled static rule set blocks

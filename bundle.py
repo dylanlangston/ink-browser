@@ -12,7 +12,8 @@ ORDER = [
     'image/vp8/modes', 'image/vp8/tokens', 'image/vp8/decoder', 'image/codec',
     'url', 'adblock/rules', 'adblock', 'settings', 'net', 'download_name', 'html/entities', 'html/tokenizer', 'css', 'layout', 'html/parser',
     'js/opcodes', 'js/lexer', 'js/compiler', 'js/values', 'js/builtins', 'js/vm', 'js/dom',
-    'state', 'downloads', 'images', 'browser', 'ui/icons', 'view', 'ui/canvas', 'main',
+    'qr/tables', 'qr/reedsolomon', 'qr/encode', 'qr/pattern', 'qr/data', 'qr/penalty', 'qr/matrix', 'qr',
+    'state', 'downloads', 'images', 'browser', 'ui/icons', 'ui/alert', 'ui/share', 'view', 'ui/canvas', 'main',
 ]
 IMPORT = re.compile(r"^local (\w+) = dofile\('src/([\w/]+)\.lua'\)\n?", re.M)
 IMPORT_EXPR = re.compile(r"dofile\('src/([\w/]+)\.lua'\)")

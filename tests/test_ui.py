@@ -9,7 +9,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from harness import Host
+from harness import Host, tget
 
 FIXTURES = ROOT / 'fixtures'
 TMP = '/tmp/opencode' if Path('/tmp/opencode').is_dir() else None
@@ -458,6 +458,127 @@ class BrowserTest(unittest.TestCase):
         pump(host2)
         self.assertIn('https://frogfind.com/?q=dogs', requests)
         self.assertIn('FrogFind results', host2.texts())
+
+    def test_share_menu_shows_url_and_qr_alert(self):
+        host = boot(router(portal_routes()))
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Share' == t for t in host.texts()), host.texts())
+        host.tap_label('Share')
+        host.draw()
+        texts = host.texts()
+        self.assertIn('Share', texts)
+        self.assertIn('https://www.wikipedia.org/', texts)
+        self.assertIn('Close', texts)
+        self.assertTrue(any('Scan with a phone' in t for t in texts), texts)
+        self.assertFalse(any('English 7,275,000+' in t for t in texts), texts)
+        self.assertFalse(any(t in ('Home', 'Reload', 'Settings', 'Step JS: off') for t in texts), texts)
+        qr_rects = []
+        for c in kinds(host, 'rect'):
+            opts = c[5]
+            if opts is not None and tget(opts, 'fill', False) and tget(opts, 'color') is None:
+                qr_rects.append((int(c[1]), int(c[2]), int(c[3]), int(c[4])))
+        self.assertGreater(len(qr_rects), 50)
+        scale = min(h for _, _, _, h in qr_rects)
+        min_x = min(x for x, _, _, _ in qr_rects)
+        min_y = min(y for _, y, _, _ in qr_rects)
+        max_x = max(x + w for x, _, w, _ in qr_rects)
+        max_y = max(y + h for _, y, _, h in qr_rects)
+        n = (max_x - min_x) // scale
+        self.assertEqual(n, 25, 'portal URL QR is version 2')
+        self.assertEqual(n * scale, max_x - min_x)
+        self.assertEqual(n * scale, max_y - min_y)
+        grid = [[False] * n for _ in range(n)]
+        for x, y, w, h in qr_rects:
+            self.assertEqual((x - min_x) % scale, 0)
+            self.assertEqual((y - min_y) % scale, 0)
+            for yy in range((y - min_y) // scale, (y - min_y + h) // scale):
+                for xx in range((x - min_x) // scale, (x - min_x + w) // scale):
+                    grid[yy][xx] = True
+
+        def expect_finder(r0, c0):
+            for r in range(7):
+                for c in range(7):
+                    expected = r in (0, 6) or c in (0, 6) or (2 <= r <= 4 and 2 <= c <= 4)
+                    self.assertEqual(grid[r0 + r][c0 + c], expected, f'finder {r0},{c0} cell {r},{c}')
+
+        expect_finder(0, 0)
+        expect_finder(0, n - 7)
+        expect_finder(n - 7, 0)
+        self.assertTrue(grid[n - 8][8], 'dark module')
+        for c in range(8, n - 8):
+            self.assertEqual(grid[6][c], c % 2 == 0, f'timing column {c}')
+        host.tap_label('Close')
+        host.draw()
+        self.assertIsNone(host.find_text('Close'))
+        self.assertTrue(any('English 7,275,000+' in t for t in host.texts()), host.texts())
+        host.tap(*MENU)
+        host.tap_label('Share')
+        host.draw()
+        self.assertIsNotNone(host.find_text('Close'))
+        host.key('back')
+        host.draw()
+        self.assertIsNone(host.find_text('Close'))
+        self.assertTrue(any('English 7,275,000+' in t for t in host.texts()), host.texts())
+
+    def test_share_alert_wraps_url_and_handles_too_long(self):
+        long_url = 'https://example.org/' + 'a' * 140
+        too_long = 'https://example.org/' + 'b' * 600
+        page = b'<html><head><title>Wrapped</title></head><body><main><p>Wrapped page</p></main></body></html>'
+        routes = {
+            HOME: (200, b'<html><head><title>Home</title></head><body><main><p>Home page</p></main></body></html>',
+                   {'content-type': 'text/html'}),
+            long_url: (200, page, {'content-type': 'text/html'}),
+            too_long: (200, page, {'content-type': 'text/html'}),
+        }
+        host = boot(router(routes))
+        host.tap(*ADDRESS)
+        host.type_text(long_url)
+        pump(host)
+        host.tap(*MENU)
+        host.tap_label('Share')
+        host.draw()
+        texts = host.texts()
+        caption = next(i for i, t in enumerate(texts) if t.startswith('Scan with a phone'))
+        self.assertEqual(''.join(texts[1:caption]), long_url, 'alert shows the complete wrapped URL')
+        host.tap_label('Close')
+        host.draw()
+        host.tap(*ADDRESS)
+        host.type_text(too_long)
+        pump(host)
+        host.tap(*MENU)
+        host.tap_label('Share')
+        host.draw()
+        texts = host.texts()
+        self.assertTrue(any('too long to show as a QR code' in t for t in texts), texts)
+        qr_rects = [
+            c for c in kinds(host, 'rect')
+            if c[5] is not None and tget(c[5], 'fill', False) and tget(c[5], 'color') is None
+        ]
+        self.assertEqual(qr_rects, [], 'no QR grid is drawn for an oversized URL')
+        self.assertIn('Close', texts)
+
+    def test_share_qr_keeps_dark_modules_on_light_paper_in_dark_mode(self):
+        host = boot(router(portal_routes()), dark=True)
+        host.tap(*MENU)
+        host.tap_label('Share')
+        host.draw()
+        backing = [
+            c for c in kinds(host, 'rect')
+            if c[5] is not None and tget(c[5], 'fill', False) and tget(c[5], 'color') is None
+        ]
+        self.assertEqual(len(backing), 1, 'QR has one light backing square')
+        x, y, w, h = (int(v) for v in backing[0][1:5])
+        self.assertEqual(w, h)
+        scale = w // 33
+        self.assertEqual(scale * 33, w)
+        path = Path(tempfile.mkdtemp(dir=TMP)) / 'share-dark.png'
+        host.screenshot(path)
+        im = Image.open(path)
+        self.assertEqual(im.getpixel((x + 4 * scale + scale // 2, y + 4 * scale + scale // 2)), 0,
+                         'QR dark module stays black in dark mode')
+        self.assertEqual(im.getpixel((x + scale, y + scale)), 255,
+                         'QR quiet zone stays white in dark mode')
 
     def test_article_images_load_including_lua_webp_and_release(self):
         webp_bytes = webp(32, 32, 90)

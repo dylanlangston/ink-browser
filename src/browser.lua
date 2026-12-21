@@ -7,6 +7,7 @@ local Adblock = dofile('src/adblock.lua')
 local Settings = dofile('src/settings.lua')
 local Stream = dofile('src/stream.lua')
 local Layout = dofile('src/layout.lua')
+local QR = dofile('src/qr.lua')
 local Parser = dofile('src/html/parser.lua')
 local DOM = dofile('src/js/dom.lua')
 local JSVM = dofile('src/js/vm.lua')
@@ -537,6 +538,7 @@ function Browser.load(url, opts)
   S.menu = false
   S.settings_open = false
   S.download = nil
+  S.share = nil
   invalidate()
   LOG.info('page', 'open ' .. target)
   counter = counter + 1
@@ -734,6 +736,10 @@ function Browser.follow(href, download)
 end
 
 function Browser.back()
+  if S.share then
+    Browser.close_share()
+    return true
+  end
   if #S.history == 0 then
     return false
   end
@@ -902,6 +908,26 @@ function Browser.open_settings()
   S.menu = false
   S.settings_open = true
   invalidate()
+end
+
+function Browser.open_share()
+  local url = (S.loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
+  local qr, err
+  if url ~= '' then
+    qr, err = QR.encode(url)
+  else
+    err = 'empty'
+  end
+  S.menu = false
+  S.share = { url = url, qr = qr, err = err }
+  invalidate()
+end
+
+function Browser.close_share()
+  if S.share then
+    S.share = nil
+    invalidate()
+  end
 end
 
 function Browser.close_settings()

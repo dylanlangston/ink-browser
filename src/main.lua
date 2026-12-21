@@ -36,6 +36,7 @@ function on_load(ctx)
   S.scroll, S.doc, S.loading, S.error = 0, nil, false, nil
   S.menu, S.download, S.js_step, S.js_page, S.js_gate, S.js_debug = false, nil, false, nil, nil, nil
   S.settings_open = false
+  S.share = nil
   S.settings_engines = Settings.ENGINES
   S.settings = Settings.load(ctx)
   local sw, sh = 480, 800
