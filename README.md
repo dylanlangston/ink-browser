@@ -14,10 +14,10 @@ Wikipedia portal) and Wikipedia article pages.
 
 <img src="screenshots/flows/00-demo.gif" width="320" alt="A tour: open the portal, follow a link, search, read and switch to dark mode">
 
-Screenshots and GIFs are generated from real captured Wikipedia portal, search
-and article pages plus the original Wikimedia logo and Safari/Chromium images
-in `fixtures/wikipedia-*` (the smaller synthetic fixtures remain for
-deterministic unit/UI edge-case tests).
+Screenshots and GIFs are generated from real captured Wikipedia portal, search,
+mobile article and desktop Monobook-skin pages plus the original Wikimedia logo
+and Safari/Chromium images in `fixtures/wikipedia-*` (the smaller synthetic
+fixtures remain for deterministic unit/UI edge-case tests).
 
 ## More screens
 
@@ -27,7 +27,7 @@ deterministic unit/UI edge-case tests).
 | <img src="screenshots/07-javascript.png" width="160" alt="A scripted page changed by inline and external JavaScript"><br>Scripted page | <img src="screenshots/08-menu.png" width="160" alt="Open browser menu with Home, Reload and Step JS"><br>Menu | <img src="screenshots/09-menu-step-js-on.png" width="160" alt="Menu with Step JS enabled"><br>Step JS enabled |
 | <img src="screenshots/10-js-step.png" width="160" alt="JavaScript single-step overlay"><br>JS stepping | <img src="screenshots/11-hackernews.png" width="160" alt="Hacker News front page"><br>Hacker News | <img src="screenshots/12-duckduckgo.png" width="160" alt="DuckDuckGo Lite search results"><br>DuckDuckGo Lite |
 | <img src="screenshots/13-settings.png" width="160" alt="Settings view with home page, adblock, theme, language and diagnostics"><br>Settings | <img src="screenshots/14-settings-engines.png" width="160" alt="Search engine submenu in Settings"><br>Search engine | <img src="screenshots/15-diagnostics.png" width="160" alt="Diagnostics view with log level, export and clear controls"><br>Diagnostics |
-| <img src="screenshots/16-settings-fr-dark.png" width="160" alt="French localized settings in the dark theme override"><br>Localized + dark override | | |
+| <img src="screenshots/16-settings-fr-dark.png" width="160" alt="French localized settings in the dark theme override"><br>Localized + dark override | <img src="screenshots/17-desktop-site.png" width="160" alt="Wikipedia desktop Monobook skin loaded via Request desktop site"><br>Desktop site | <img src="screenshots/18-desktop-site-menu.png" width="160" alt="Menu showing Desktop site enabled"><br>Desktop site enabled |
 
 | Browse and read | Search |
 |---|---|

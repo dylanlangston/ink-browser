@@ -43,6 +43,18 @@ def routes(query='web browser'):
         data = chromium if 'Chromium' in url else safari
         return 200, data, {'content-type': 'image/png'}
 
+    def article(url, headers, *args):
+        ua = ''
+        for key, value in (headers or {}).items():
+            if str(key).lower() == 'user-agent':
+                ua = str(value)
+                break
+        if 'Opera Mini' in ua or ua == '':
+            data = fixture('wikipedia-article.html')
+        else:
+            data = fixture('wikipedia-desktop.html')
+        return 200, data, {'content-type': 'text/html; charset=utf-8'}
+
     return {
         HOME: (301, b'', {'location': 'https://m.wikipedia.org/'}),
         'https://m.wikipedia.org/': (301, b'', {'location': PORTAL}),
@@ -51,7 +63,7 @@ def routes(query='web browser'):
         SEARCH: search,
         'https://en.m.wikipedia.org/w/index.php': (
             200, fixture('wikipedia-search.html'), {'content-type': 'text/html; charset=utf-8'}),
-        ARTICLE: (200, fixture('wikipedia-article.html'), {'content-type': 'text/html; charset=utf-8'}),
+        ARTICLE: article,
         'https://en.wikipedia.org/': (301, b'', {'location': ARTICLE}),
         'https://en.m.wikipedia.org/wiki/Safari_(web_browser)': (
             302, b'', {'location': ARTICLE}),
