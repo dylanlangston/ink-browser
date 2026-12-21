@@ -1,9 +1,11 @@
 import base64
+import hashlib
 import io
 import os
 import re
 import urllib.error
 import urllib.request
+import zlib
 from pathlib import Path
 
 from lupa import lua54
@@ -233,6 +235,10 @@ ctx.net = {
 ctx.base64 = {
   encode = function(self, s) return py_b64_encode(s) end,
 }
+ctx.hash = {
+  sha256 = function(self, s) return py_sha256(s) end,
+  crc32 = function(self, s) return py_crc32(s) end,
+}
 ctx.input = {
   text = function(self, opts, fn) py_input_text(opts, fn) end,
 }
@@ -356,6 +362,8 @@ class Host:
             'py_folder_list': lambda p: self.L.table_from([x.encode() for x in sorted(x.name for x in (self.user_root / text(p)).iterdir())]),
             'py_net_request': self.net_request,
             'py_b64_encode': lambda s: base64.b64encode(raw(s)),
+            'py_sha256': lambda s: hashlib.sha256(raw(s)).digest(),
+            'py_crc32': lambda s: zlib.crc32(raw(s)) & 0xFFFFFFFF,
             'py_input_text': self.input_text,
             'py_confirm': self.confirm,
             'py_toast': lambda s: self.toasts.append(text(s)),

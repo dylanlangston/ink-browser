@@ -1,5 +1,6 @@
 -- Resumable stack VM for the Lua JavaScript subset.
 local Compiler = dofile('src/js/compiler.lua')
+local Lexer = dofile('src/js/lexer.lua')
 local Op = dofile('src/js/opcodes.lua')
 local V = dofile('src/js/values.lua')
 local Builtins = dofile('src/js/builtins.lua')
@@ -40,6 +41,96 @@ local function needs_extra(source)
     end
   end
   return false
+end
+
+local function is_space_byte(b)
+  return b == 32 or b == 9 or b == 10 or b == 11 or b == 12 or b == 13
+end
+
+local function scan_extra(buf, eof)
+  for _, word in ipairs(EXTRA_TOKENS) do
+    local pattern = '%f[%w_]' .. word .. '%f[^%w_]'
+    local at = 1
+    while true do
+      local start_pos, end_pos = buf:find(pattern, at)
+      if not start_pos then
+        break
+      end
+      if end_pos < #buf or eof then
+        return true
+      end
+      break
+    end
+  end
+  return false
+end
+
+function VM.scan_source(read_fn, size, opts)
+  opts = opts or {}
+  size = math.floor(tonumber(size) or 0)
+  local chunk = math.floor(tonumber(opts.chunk) or 32768)
+  if chunk < 256 then
+    chunk = 256
+  elseif chunk > 65536 then
+    chunk = 65536
+  end
+  local on_chunk = opts.on_chunk
+  local first, last = nil, nil
+  local tail = ''
+  local extra = false
+  local offset = 0
+  while offset < size do
+    local want = math.min(chunk, size - offset)
+    local ok, data = pcall(read_fn, offset, want)
+    if not ok or type(data) ~= 'string' or #data ~= want then
+      return nil, 'read_failed'
+    end
+    if on_chunk then
+      pcall(on_chunk, data)
+    end
+    if not first then
+      local at = data:find('%S')
+      if at then
+        first = offset + at
+      end
+    end
+    local i = #data
+    while i >= 1 and is_space_byte(data:byte(i)) do
+      i = i - 1
+    end
+    if i >= 1 then
+      last = offset + i
+    end
+    if not extra then
+      local eof = offset + #data >= size
+      local buf = tail .. data
+      if scan_extra(buf, eof) then
+        extra = true
+      elseif not eof then
+        if #buf > 16 then
+          tail = buf:sub(-16)
+        else
+          tail = buf
+        end
+      end
+    end
+    offset = offset + #data
+  end
+  return { first = first, last = last, extra = extra }
+end
+
+local function count_instructions(chunk)
+  local count = 0
+  local function walk(c)
+    count = count + #(c.code or {})
+    for _, v in ipairs(c.consts or {}) do
+      if type(v) == 'table' and type(v.code) == 'table' then
+        walk(v)
+      end
+    end
+  end
+  walk(chunk)
+  return count
 end
 
 function VM.ensure_extra(rt)
@@ -1419,16 +1510,7 @@ function VM.compile(source, opts)
     return nil, tostring(chunk)
   end
   if opts and opts.max_instructions then
-    local count = 0
-    local function count_chunk(c)
-      count = count + #(c.code or {})
-      for _, v in ipairs(c.consts or {}) do
-        if type(v) == 'table' and v.code then
-          count_chunk(v)
-        end
-      end
-    end
-    count_chunk(chunk)
+    local count = count_instructions(chunk)
     if count > opts.max_instructions then
       return nil, 'Script too large (' .. count .. ' instructions)'
     end
@@ -1438,6 +1520,35 @@ function VM.compile(source, opts)
   end
   return chunk
 end
+
+function VM.compile_lexer(lexer, opts)
+  local ok, chunk = pcall(Compiler.compile_lexer, lexer, opts)
+  if not ok then
+    return nil, tostring(chunk)
+  end
+  if opts and opts.max_instructions then
+    local count = count_instructions(chunk)
+    if count > opts.max_instructions then
+      return nil, 'Script too large (' .. count .. ' instructions)'
+    end
+  end
+  if type(chunk) == 'table' then
+    chunk.needs_extra = opts and opts.needs_extra == true or nil
+  end
+  return chunk
+end
+
+function VM.compile_stream(read_fn, size, opts)
+  opts = opts or {}
+  local lexer = Lexer.from_reader(read_fn, size, {
+    first = opts.first,
+    last = opts.last,
+    chunk = opts.chunk,
+  })
+  return VM.compile_lexer(lexer, opts)
+end
+
+VM.EXTRA_TOKENS = EXTRA_TOKENS
 
 function VM.drain_microtasks(rt, limit)
   local q = rt.microtasks

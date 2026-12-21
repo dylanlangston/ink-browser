@@ -212,6 +212,16 @@ LAZY_SPECS = {
         ],
         'return': 'return PAGE_STORE',
     },
+    'lazy_bytecode': {
+        'modules': [
+            'js/opcodes',
+            'js/bytecode_io',
+            'js/bytecode',
+            'js/bytecode_cache',
+        ],
+        'external': [],
+        'return': 'return JS_BYTECODE_CACHE',
+    },
     'lazy_script': {
         'modules': ['script_host'],
         'external': [

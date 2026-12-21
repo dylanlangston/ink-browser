@@ -101,6 +101,9 @@ end
 package.preload['lazy_page_store'] = function()
   return dofile('src/page_store.lua')
 end
+package.preload['lazy_bytecode'] = function()
+  return dofile('src/js/bytecode_cache.lua')
+end
 
 local function list_tests()
   local out = {}

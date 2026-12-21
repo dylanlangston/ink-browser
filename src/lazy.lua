@@ -116,6 +116,10 @@ function Lazy.page_store()
   return load('lazy_page_store')
 end
 
+function Lazy.bytecode_cache()
+  return load('lazy_bytecode')
+end
+
 function Lazy.clear()
   cache = {}
   local shared = rawget(_ENV, '_INK_SHARED')

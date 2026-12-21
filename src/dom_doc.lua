@@ -539,6 +539,14 @@ function DOM.script_nodes(doc)
   end, {})
 end
 
+function DOM.script_text(node)
+  local children = node.children or {}
+  if #children == 1 and children[1].type == 'text' then
+    return children[1].data or ''
+  end
+  return text_of(node)
+end
+
 function DOM.release_script_text(doc)
   for _, node in ipairs(DOM.script_nodes(doc)) do
     node.children = {}
@@ -591,6 +599,7 @@ DOM.new_element = new_element
 DOM.append_child = append_child
 DOM.element_children = element_children
 DOM.text_of = text_of
+DOM.script_text = script_text
 DOM.find_first = find_first
 DOM.find_id = find_id
 DOM.collect = collect

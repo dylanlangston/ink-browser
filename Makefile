@@ -118,6 +118,7 @@ bench-browser: bundle ## Run deterministic page-heap and multi-page memory gate.
 bench: bundle bench-browser ## Run packed bytecode, page-heap and execution benchmarks with gates.
 	$(PY) tools/bench_bytecode_host.py
 	$(LUA55) tools/bench_bytecode.lua
+	$(LUA55) tools/bench_script_cache.lua
 
 audit-engines: ## Audit bundled search engines against the live network.
 	$(PY) tools/audit_engines.py

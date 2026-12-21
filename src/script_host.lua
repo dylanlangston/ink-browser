@@ -17,6 +17,9 @@ local Script = {}
 local DOM, JSVM, JSV
 local env
 local schedule_timer
+local script_cache
+
+local STREAM_CHUNK = 65536
 
 local function now_ms()
   local ms = 0
@@ -24,6 +27,167 @@ local function now_ms()
     ms = tonumber(S.ctx.clock:millis()) or 0
   end)
   return ms
+end
+
+local function is_source_space(b)
+  return b == 32 or b == 9 or b == 10 or b == 11 or b == 12 or b == 13
+end
+
+local function trim_text(text)
+  local first = text:find('%S')
+  if not first then
+    return ''
+  end
+  local last = #text
+  while last >= first and is_source_space(text:byte(last)) do
+    last = last - 1
+  end
+  if first == 1 and last == #text then
+    return text
+  end
+  return text:sub(first, last)
+end
+
+local function get_cache()
+  if script_cache then
+    return script_cache
+  end
+  local mod = Lazy.bytecode_cache()
+  if not mod or type(mod.new) ~= 'function' then
+    return nil
+  end
+  local ok, cache = pcall(mod.new, S.ctx)
+  if not ok or type(cache) ~= 'table' then
+    LOG.debug('js', 'script cache unavailable ' .. tostring(cache))
+    return nil
+  end
+  script_cache = cache
+  return cache
+end
+
+local function release_source(src)
+  if type(src) == 'table' and src.kind == 'file' and src.name then
+    local name = src.name
+    src.name = nil
+    env.remove(name)
+  end
+end
+
+local function read_source_chunk(name, offset, len)
+  local ok, data = pcall(function()
+    return S.ctx.files:read(name, offset, len)
+  end)
+  if not ok then
+    return nil
+  end
+  return data
+end
+
+local function prepare_source(raw, module)
+  if type(raw) == 'string' then
+    local text = trim_text(raw)
+    return { kind = 'text', text = text, len = #text, module = module == true }
+  end
+  if type(raw) ~= 'table' or raw.kind ~= 'file' or not raw.name then
+    return nil
+  end
+  local name, size = raw.name, raw.size
+  local cache = get_cache()
+  local hasher = nil
+  if cache then
+    local ok, h = pcall(cache.stream_hasher, cache, module == true)
+    if ok then
+      hasher = h
+    end
+  end
+  local read_fn = function(offset, len)
+    return read_source_chunk(name, offset, len)
+  end
+  local scan, serr = JSVM.scan_source(read_fn, size, {
+    chunk = STREAM_CHUNK,
+    on_chunk = function(chunk)
+      if hasher then
+        hasher:update(chunk)
+      end
+    end,
+  })
+  if not scan then
+    release_source(raw)
+    LOG.warn('js', 'script read failed ' .. tostring(serr))
+    return nil
+  end
+  local len = 0
+  if scan.first and scan.last and scan.last >= scan.first then
+    len = scan.last - scan.first + 1
+  end
+  local key = nil
+  if hasher and len > 0 then
+    local ok, k = pcall(hasher.finish, hasher)
+    if ok then
+      key = k
+    end
+  end
+  raw.first = scan.first or 1
+  raw.last = scan.last or 0
+  raw.len = len
+  raw.key = key
+  raw.needs_extra = scan.extra == true
+  raw.module = module == true
+  return raw
+end
+
+local function compile_prepared(prepared, label)
+  local cache = get_cache()
+  local key = prepared.key
+  if cache and prepared.kind == 'text' then
+    local ok, k = pcall(cache.source_key, cache, prepared.text, prepared.module)
+    if ok then
+      key = k
+    end
+  end
+  if cache and key then
+    local ok, chunk, reason = pcall(cache.get_key, cache, key, {
+      max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS,
+    })
+    if ok and chunk then
+      LOG.debug('js', 'script cache hit ' .. tostring(label))
+      return chunk, nil, true
+    end
+    LOG.debug('js', 'script cache miss ' .. tostring(label) .. ' ' .. tostring(reason))
+  end
+  local chunk, cerr
+  if prepared.kind == 'text' then
+    chunk, cerr = JSVM.compile(prepared.text, {
+      module = prepared.module,
+      max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS,
+    })
+  else
+    local read_fn = function(offset, len)
+      return read_source_chunk(prepared.name, offset, len)
+    end
+    chunk, cerr = JSVM.compile_stream(read_fn, prepared.size, {
+      module = prepared.module,
+      first = prepared.first,
+      last = prepared.last,
+      needs_extra = prepared.needs_extra,
+      max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS,
+      chunk = STREAM_CHUNK,
+    })
+  end
+  if chunk then
+    if cache and key then
+      local ok, stored, reason = pcall(cache.put_key, cache, key, chunk, {
+        max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS,
+      })
+      if ok and stored then
+        LOG.debug('js', 'script cache store ' .. tostring(label))
+      else
+        LOG.debug('js', 'script cache store skipped ' .. tostring(label) .. ' ' .. tostring(reason))
+      end
+    end
+    return chunk, nil, false
+  end
+  return nil, cerr, false
 end
 
 local function write_dom(name, dom)
@@ -377,13 +541,30 @@ local function fetch_script(url, page_url)
     env.remove(tmp)
     return nil
   end
-  local text = env.read_file(tmp, size)
-  env.remove(tmp)
   local charset = Charset.from_headers(result.headers)
-  if charset then
-    text = Charset.decode(text, charset)
+  local normalized = charset and Charset.normalize(charset) or nil
+  if normalized == 'windows-1252' or normalized == 'iso-8859-1' then
+    local text = env.read_file(tmp, size)
+    env.remove(tmp)
+    if charset then
+      text = Charset.decode(text, charset)
+    end
+    return text
   end
-  return text
+  if normalized == 'utf-8' then
+    local bom = false
+    pcall(function()
+      local head = S.ctx.files:read(tmp, 0, 3)
+      bom = type(head) == 'string' and head == '\239\187\191'
+    end)
+    if bom then
+      local text = env.read_file(tmp, size)
+      env.remove(tmp)
+      text = Charset.decode(text, charset)
+      return text
+    end
+  end
+  return { kind = 'file', name = tmp, size = size }
 end
 
 local function decode_base64(s)
@@ -571,7 +752,7 @@ local function run_page_scripts(page)
         url = page.base .. '#module-' .. tostring(index)
       end
     else
-      source, label = DOM.text_of(node), page.base .. '#module-' .. tostring(index)
+      source, label = (DOM.script_text or DOM.text_of)(node), page.base .. '#module-' .. tostring(index)
       url = label
     end
     if not source then
@@ -581,31 +762,35 @@ local function run_page_scripts(page)
     return load_module(page_ref, mod, url or label, source, label or url or 'module', base)
   end
   load_module = function(page_ref, mod, url, source, label, base)
-    if mod.registry[url] then
-      return true
-    end
-    if mod.loading[url] then
+    if mod.registry[url] or mod.loading[url] then
+      release_source(source)
       return true
     end
     if executed >= Browser.MAX_SCRIPTS or total >= Browser.MAX_TOTAL_SCRIPT_BYTES then
+      release_source(source)
       LOG.debug('js', 'skip module ' .. tostring(label) .. ' script limit reached')
       return false
     end
-    source = source:gsub('^%s+', ''):gsub('%s+$', '')
-    if source == '' then
+    local prepared = prepare_source(source, true)
+    if not prepared then
       return false
     end
-    if #source > Browser.MAX_SCRIPT_BYTES or total + #source > Browser.MAX_TOTAL_SCRIPT_BYTES then
-      LOG.debug('js', 'skip module ' .. tostring(label) .. ' ' .. #source .. ' bytes')
+    if prepared.len == 0 then
+      release_source(prepared)
+      return false
+    end
+    if prepared.len > Browser.MAX_SCRIPT_BYTES or total + prepared.len > Browser.MAX_TOTAL_SCRIPT_BYTES then
+      LOG.debug('js', 'skip module ' .. tostring(label) .. ' ' .. prepared.len .. ' bytes')
+      release_source(prepared)
       return false
     end
     mod.loading[url] = true
     mod.executed = mod.executed + 1
     executed = executed + 1
-    total = total + #source
+    total = total + prepared.len
     env.collect_gc()
-    local chunk, cerr =
-      JSVM.compile(source, { module = true, max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
+    local chunk, cerr = compile_prepared(prepared, label)
+    release_source(prepared)
     env.collect_gc()
     if not chunk then
       mod.loading[url] = nil
@@ -632,6 +817,11 @@ local function run_page_scripts(page)
         if not mod.registry[dep_url] then
           local dep_source = fetch_script(dep_url, page.base)
           if dep_source then
+            if Async.cancelled() or page.gen ~= env.gen() then
+              release_source(dep_source)
+              mod.loading[url] = nil
+              return false
+            end
             load_module(page_ref, mod, dep_url, dep_source, dep_url, dep_url)
           end
         end
@@ -692,27 +882,34 @@ local function run_page_scripts(page)
           end
         end
       else
-        source, label = DOM.text_of(node), page.base
+        source, label = (DOM.script_text or DOM.text_of)(node), page.base
       end
       if source then
-        source = source:gsub('^%s+', ''):gsub('%s+$', '')
-        if source ~= '' then
-          if #source > Browser.MAX_SCRIPT_BYTES or total + #source > Browser.MAX_TOTAL_SCRIPT_BYTES then
-            LOG.debug('js', 'skip script ' .. tostring(label) .. ' ' .. #source .. ' bytes')
-          else
-            total = total + #source
-            executed = executed + 1
-            ran = true
-            env.collect_gc()
-            local chunk, cerr = JSVM.compile(source, { max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
-            env.collect_gc()
-            if not chunk then
-              LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
+        local prepared = prepare_source(source, false)
+        if prepared then
+          if prepared.len > 0 then
+            if
+              prepared.len > Browser.MAX_SCRIPT_BYTES
+              or total + prepared.len > Browser.MAX_TOTAL_SCRIPT_BYTES
+            then
+              LOG.debug('js', 'skip script ' .. tostring(label) .. ' ' .. prepared.len .. ' bytes')
             else
-              run_chunk(page, chunk, label)
+              total = total + prepared.len
+              executed = executed + 1
+              ran = true
               env.collect_gc()
+              local chunk, cerr = compile_prepared(prepared, label)
+              env.collect_gc()
+              release_source(prepared)
+              if not chunk then
+                LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
+              else
+                run_chunk(page, chunk, label)
+                env.collect_gc()
+              end
             end
           end
+          release_source(prepared)
         end
       end
     end
@@ -763,6 +960,7 @@ end
 
 function Script.clear_runtime()
   DOM, JSVM, JSV = nil, nil, nil
+  script_cache = nil
 end
 
 function Script.release(page)

@@ -111,17 +111,184 @@ for b = 128, 255 do
   IDENT_PART[b] = true
 end
 
-function Lexer.new(src)
+function Lexer.new(src, len)
   return setmetatable({
     src = src,
     pos = 1,
-    len = #src,
+    len = len or #src,
     line = 1,
     type = nil,
     value = nil,
     flags = nil,
     regex_ok = true,
   }, Lexer)
+end
+
+local WindowSource = {}
+WindowSource.__index = WindowSource
+
+local function window_source(read_fn, size, opts)
+  opts = opts or {}
+  size = math.floor(tonumber(size) or 0)
+  local first = math.max(1, math.floor(tonumber(opts.first) or 1))
+  local last = math.min(size, math.floor(tonumber(opts.last) or size))
+  local chunk = math.floor(tonumber(opts.chunk) or 65536)
+  if chunk < 256 then
+    chunk = 256
+  elseif chunk > 65536 then
+    chunk = 65536
+  end
+  local length = last >= first and last - first + 1 or 0
+  return setmetatable({
+    read_fn = read_fn,
+    first = first,
+    length = length,
+    chunk = chunk,
+    win_start = 0,
+    win = '',
+  }, WindowSource)
+end
+
+function WindowSource:_load(pos, force)
+  if not force and pos >= self.win_start and pos < self.win_start + #self.win then
+    return
+  end
+  local len = math.min(self.chunk, self.length - pos + 1)
+  if len <= 0 then
+    error('SyntaxError: script read failed', 0)
+  end
+  local offset = self.first + pos - 2
+  local ok, data = pcall(self.read_fn, offset, len)
+  if not ok or type(data) ~= 'string' or #data ~= len then
+    error('SyntaxError: script read failed', 0)
+  end
+  self.win_start, self.win = pos, data
+end
+
+function WindowSource:byte(pos)
+  pos = tonumber(pos)
+  if not pos or pos < 1 or pos > self.length then
+    return nil
+  end
+  if pos < self.win_start or pos >= self.win_start + #self.win then
+    self:_load(pos)
+  end
+  return self.win:byte(pos - self.win_start + 1)
+end
+
+function WindowSource:sub(a, b)
+  a = math.floor(tonumber(a) or 1)
+  b = math.floor(tonumber(b) or self.length)
+  if a < 1 then
+    a = 1
+  end
+  if b > self.length then
+    b = self.length
+  end
+  if b < a then
+    return ''
+  end
+  if a >= self.win_start and b < self.win_start + #self.win then
+    local off = a - self.win_start + 1
+    return self.win:sub(off, off + b - a)
+  end
+  local parts, pos = {}, a
+  while pos <= b do
+    if pos < self.win_start or pos >= self.win_start + #self.win then
+      self:_load(pos)
+    end
+    local off = pos - self.win_start + 1
+    local len = math.min(b - pos + 1, #self.win - off + 1)
+    if len <= 0 then
+      error('SyntaxError: script read failed', 0)
+    end
+    parts[#parts + 1] = self.win:sub(off, off + len - 1)
+    pos = pos + len
+  end
+  return table.concat(parts)
+end
+
+function WindowSource:find(needle, init, plain)
+  if type(needle) ~= 'string' then
+    return nil
+  end
+  init = math.max(1, math.floor(tonumber(init) or 1))
+  local n = #needle
+  if n == 0 then
+    return init, init - 1
+  end
+  if init > self.length then
+    return nil
+  end
+  local pos = init
+  while pos <= self.length do
+    if pos < self.win_start or pos >= self.win_start + #self.win then
+      self:_load(pos)
+    end
+    local off = pos - self.win_start + 1
+    local hit = self.win:find(needle, off, plain)
+    if hit then
+      local start = self.win_start + hit - 1
+      return start, start + n - 1
+    end
+    local next_pos = self.win_start + #self.win - n + 1
+    if next_pos <= pos then
+      next_pos = pos + 1
+    end
+    if next_pos > self.length then
+      return nil
+    end
+    self:_load(next_pos, true)
+    pos = next_pos
+  end
+  return nil
+end
+
+function WindowSource:match(pattern, init)
+  init = math.max(1, math.floor(tonumber(init) or 1))
+  if init > self.length then
+    return nil
+  end
+  local size = math.min(self.chunk, self.length - init + 1)
+  while true do
+    local slice = self:sub(init, init + size - 1)
+    local r1, r2 = string.match(slice, pattern)
+    if r1 == nil then
+      return nil
+    end
+    local used = #r1
+    if pattern == '^0[xX](%x+)' then
+      used = 2 + #r1
+    end
+    if used < #slice or init + size - 1 >= self.length then
+      return r1, r2
+    end
+    size = math.min(self.length - init + 1, size * 2)
+  end
+end
+
+function WindowSource:newlines(a, b)
+  a = math.max(1, math.floor(tonumber(a) or 1))
+  b = math.min(self.length, math.floor(tonumber(b) or self.length))
+  local count = 0
+  local pos = a
+  while pos <= b do
+    if pos < self.win_start or pos >= self.win_start + #self.win then
+      self:_load(pos)
+    end
+    local off = pos - self.win_start + 1
+    local limit = math.min(#self.win, off + (b - pos))
+    local piece = self.win:sub(off, limit)
+    local _, hits = piece:gsub('\n', '')
+    count = count + hits
+    pos = pos + (limit - off + 1)
+  end
+  return count
+end
+
+function Lexer.from_reader(read_fn, size, opts)
+  local source = window_source(read_fn, size, opts)
+  return Lexer.new(source, source.length)
 end
 
 function Lexer:fail(msg)
@@ -148,8 +315,12 @@ function Lexer:skip_space()
           self.pos, self.line = pos, line
           self:fail('unterminated comment')
         end
-        for _ in s:sub(pos, close):gmatch('\n') do
-          line = line + 1
+        if s.newlines then
+          line = line + s:newlines(pos, close)
+        else
+          for _ in s:sub(pos, close):gmatch('\n') do
+            line = line + 1
+          end
         end
         pos = close + 2
       else

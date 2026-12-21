@@ -269,6 +269,29 @@ compacted and loaded through the arena round-trips.
   limit it to static rule tables, locale/icon assets and maybe precompiled JS
   caches for repeated scripts.
 
+## App integration follow-up
+
+The packed `IBC1` codec now backs a bounded persistent compiled-script cache in
+`src/js/bytecode_cache.lua` (lazy `build/lazy_bytecode.lua`): entries are keyed
+by content hash with the native `ctx.hash:sha256` helper and a CRC32/Adler32
+runtime fallback, carry the `IJC1` format/version marker and payload checksum,
+persist under `ctx.files` (`jscache.idx` + `jsc_*.bin`), and are capped at 8
+entries / 512 KB total / 256 KB each with LRU eviction. Hits decode packed
+bytecode into the existing flat-table VM chunk instead of recompiling source;
+corrupt/mismatched entries and indexes are removed and fall back to source
+compilation. The cache uses `ctx.files` directly rather than the standalone
+`Arena`/`Platform` modules, keeping the lazy script path smaller.
+
+External scripts/modules without charset transcoding are now scanned and
+compiled from their saved temp file through a bounded 64 KB window lexer
+(`Lexer.from_reader` / `VM.compile_stream`) and a chunked content hash, removing
+the whole-source-string read/compile peak for that path. Inline scripts,
+data-URI scripts and charset-transcoded scripts still use string-backed
+compilation, and the DOM builder still stores inline script text; full
+chunked streaming is not complete. Host-stub/package tests cover cache
+hit/persistence, corruption fallback, caps and streaming boundaries; device
+timing and QEMU execution were not re-run for this integration.
+
 ## Caveats and unverified items
 
 - QEMU numbers are guest `icount` milliseconds from the emulator, not

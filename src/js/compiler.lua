@@ -132,6 +132,10 @@ function Compiler.new(source)
   return setmetatable({ lx = Lexer.new(source), f = nil, root = nil }, Compiler)
 end
 
+function Compiler.new_lexer(lexer)
+  return setmetatable({ lx = lexer, f = nil, root = nil }, Compiler)
+end
+
 function Compiler:fail(msg)
   error('SyntaxError: ' .. msg .. ' (line ' .. self.lx.line .. ')', 0)
 end
@@ -2463,9 +2467,9 @@ function Compiler:finish_function(f)
   }
 end
 
-function Compiler.compile(source, opts)
+function Compiler.compile_lexer(lexer, opts)
   opts = opts or {}
-  local self = Compiler.new(source)
+  local self = Compiler.new_lexer(lexer)
   local root = new_func(nil, opts.module and '<module>' or '<script>', {}, not opts.module)
   root.is_module = opts.module == true
   root.loops = {}
@@ -2475,6 +2479,10 @@ function Compiler.compile(source, opts)
     self:parse_statement()
   end
   return self:finish_function(root)
+end
+
+function Compiler.compile(source, opts)
+  return Compiler.compile_lexer(Lexer.new(source), opts)
 end
 
 return Compiler

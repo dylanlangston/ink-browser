@@ -2177,6 +2177,227 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertIn('lazy_doc', host.requires)
         self.assertNotIn('lazy_js', host.requires)
 
+    def test_script_cache_hits_across_hosts_without_recompiling(self):
+        page = (
+            b'<html><head><title>Cache</title></head><body><main>'
+            b'<p id="a">wait</p><p id="b">wait</p></main>'
+            b'<script>document.getElementById("a").textContent = "inline cached";</script>'
+            b'<script src="/cache.js"></script></body></html>'
+        )
+        external = b'document.getElementById("b").textContent = "external cached";'
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/cache.js': (
+                200,
+                external,
+                {'content-type': 'application/javascript'},
+            ),
+        }
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-script-cache-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = Host(ROOT, work, net=router(routes))
+        pump(host)
+        texts = host.texts()
+        self.assertIn('inline cached', texts)
+        self.assertIn('external cached', texts)
+        logfile = host.sandbox / 'browser.log'
+        log1 = logfile.read_text()
+        self.assertIn('script cache store', log1)
+        self.assertIn('script cache store https://m.wikipedia.com/cache.js', log1)
+        cache_files = sorted(p.name for p in host.sandbox.glob('jsc_*.bin'))
+        self.assertGreaterEqual(len(cache_files), 2)
+        self.assertTrue((host.sandbox / 'jscache.idx').exists())
+        self.assertEqual(list(host.sandbox.glob('*.tmp')), [])
+        index_before = (host.sandbox / 'jscache.idx').read_bytes()
+
+        before = logfile.read_text()
+        host2 = Host(ROOT, work, net=router(routes))
+        pump(host2)
+        texts2 = host2.texts()
+        self.assertIn('inline cached', texts2)
+        self.assertIn('external cached', texts2)
+        tail = logfile.read_text()[len(before) :]
+        self.assertEqual(tail.count('script cache hit'), 2, tail)
+        self.assertNotIn('script cache miss', tail)
+        self.assertNotIn('script cache store', tail)
+        self.assertEqual(sorted(p.name for p in host2.sandbox.glob('jsc_*.bin')), cache_files)
+        self.assertEqual((host2.sandbox / 'jscache.idx').read_bytes(), index_before)
+
+    def test_corrupted_script_cache_falls_back_to_compile(self):
+        page = (
+            b'<html><head><title>Cache fallback</title></head><body><main>'
+            b'<p id="out">wait</p></main><script>'
+            b'document.getElementById("out").textContent = "cache fallback ok";'
+            b'</script></body></html>'
+        )
+        routes = {HOME: (200, page, {'content-type': 'text/html'})}
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-script-badcache-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = Host(ROOT, work, net=router(routes))
+        pump(host)
+        self.assertIn('cache fallback ok', host.texts())
+        entries = list(host.sandbox.glob('jsc_*.bin'))
+        self.assertEqual(len(entries), 1)
+        data = entries[0].read_bytes()
+        entries[0].write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+        logfile = host.sandbox / 'browser.log'
+        before = logfile.read_text()
+        host2 = Host(ROOT, work, net=router(routes))
+        pump(host2)
+        self.assertIn('cache fallback ok', host2.texts())
+        tail = logfile.read_text()[len(before) :]
+        self.assertIn('script cache miss', tail)
+        self.assertIn('script cache store', tail)
+        self.assertNotIn('cache hit', tail)
+        self.assertEqual(list(host2.sandbox.glob('*.tmp')), [])
+        self.assertEqual(entries[0].read_bytes()[:4], b'IJC1')
+
+        (host2.sandbox / 'jscache.idx').write_text('corrupt index\n')
+        before = logfile.read_text()
+        host3 = Host(ROOT, work, net=router(routes))
+        pump(host3)
+        self.assertIn('cache fallback ok', host3.texts())
+        tail = logfile.read_text()[len(before) :]
+        self.assertIn('script cache miss', tail)
+        self.assertIn('script cache store', tail)
+        self.assertTrue((host3.sandbox / 'jscache.idx').read_text().startswith('IJC1\t1'))
+        self.assertEqual(len(list(host3.sandbox.glob('jsc_*.bin'))), 1)
+        self.assertEqual(list(host3.sandbox.glob('*.tmp')), [])
+
+    def test_script_cache_prunes_entries_over_cap(self):
+        routes = {
+            HOME: (
+                200,
+                b'<html><head><title>Home</title></head><body><main>'
+                b'<p>Cache home</p></main></body></html>',
+                {'content-type': 'text/html'},
+            )
+        }
+        for i in range(10):
+            url = f'https://cache.example/p{i}'
+            html = (
+                f'<html><head><title>Page {i}</title></head><body><main>'
+                f'<p id="out">wait</p></main><script>'
+                f'document.getElementById("out").textContent = "cache page {i}";'
+                f'</script></body></html>'
+            ).encode()
+            routes[url] = (200, html, {'content-type': 'text/html'})
+        host = boot(router(routes), settings=settings_cfg(log='debug'))
+        logfile = host.sandbox / 'browser.log'
+
+        def navigate(url):
+            host.tap(*ADDRESS)
+            host.type_text(url)
+            pump(host)
+
+        for i in range(10):
+            navigate(f'https://cache.example/p{i}')
+            self.assertTrue(any(f'cache page {i}' in t for t in host.texts()), host.texts())
+        entries = list(host.sandbox.glob('jsc_*.bin'))
+        self.assertLessEqual(len(entries), 8)
+        index_lines = (host.sandbox / 'jscache.idx').read_text().splitlines()
+        self.assertLessEqual(len(index_lines) - 1, 8)
+        self.assertLessEqual(sum(p.stat().st_size for p in entries), 524288)
+        self.assertEqual(list(host.sandbox.glob('*.tmp')), [])
+
+        before = logfile.read_text()
+        navigate('https://cache.example/p0')
+        self.assertTrue(any('cache page 0' in t for t in host.texts()), host.texts())
+        tail = logfile.read_text()[len(before) :]
+        self.assertIn('script cache miss', tail)
+        self.assertIn('script cache store', tail)
+
+        before = logfile.read_text()
+        navigate('https://cache.example/p9')
+        self.assertTrue(any('cache page 9' in t for t in host.texts()), host.texts())
+        tail = logfile.read_text()[len(before) :]
+        self.assertIn('script cache hit', tail)
+        self.assertNotIn('script cache miss', tail)
+        self.assertNotIn('script cache store', tail)
+
+    def test_missing_script_cache_module_falls_back_to_compile(self):
+        page = (
+            b'<html><head><title>No cache module</title></head><body><main>'
+            b'<p id="out">wait</p></main><script>'
+            b'document.getElementById("out").textContent = "compiled without cache";'
+            b'</script></body></html>'
+        )
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            fail_requires={'lazy_bytecode'},
+        )
+        pump(host)
+        self.assertIn('compiled without cache', host.texts())
+        self.assertIn('lazy_bytecode', host.requires)
+        self.assertEqual(list(host.sandbox.glob('jsc_*.bin')), [])
+        self.assertEqual(list(host.sandbox.glob('*.tmp')), [])
+
+    def test_streamed_external_script_crosses_window_and_cache_hit(self):
+        head = b'var pad = 1;/*'
+        filler = b'x' * (65535 - len(head))
+        long_string = b'a' * 70000
+        script = (
+            head
+            + filler
+            + b'*/ var s="'
+            + long_string
+            + b'"; document.getElementById("out").textContent = '
+            + b'"streamed " + (s.length + pad);'
+        )
+        self.assertGreater(len(script), 65536)
+        page = (
+            b'<html><head><title>Streamed</title></head><body><main>'
+            b'<p id="out">wait</p></main><script src="/big.js"></script></body></html>'
+        )
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/big.js': (
+                200,
+                script,
+                {'content-type': 'application/javascript'},
+            ),
+        }
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-script-stream-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = Host(ROOT, work, net=router(routes))
+        pump(host)
+        self.assertIn(f'streamed {len(long_string) + 1}', host.texts())
+        self.assertEqual(list(host.sandbox.glob('*.tmp')), [])
+        self.assertTrue(list(host.sandbox.glob('jsc_*.bin')))
+        logfile = host.sandbox / 'browser.log'
+        before = logfile.read_text()
+        host2 = Host(ROOT, work, net=router(routes))
+        pump(host2)
+        self.assertIn(f'streamed {len(long_string) + 1}', host2.texts())
+        tail = logfile.read_text()[len(before) :]
+        self.assertIn('script cache hit', tail)
+        self.assertNotIn('script cache store', tail)
+
+    def test_external_script_over_192kb_is_skipped_without_temp(self):
+        script = b'var x="' + (b'x' * (196608 + 16)) + b'";'
+        page = (
+            b'<html><head><title>Too big</title></head><body><main>'
+            b'<p id="out">static cap</p></main><script src="/huge.js"></script></body></html>'
+        )
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/huge.js': (
+                200,
+                script,
+                {'content-type': 'application/javascript'},
+            ),
+        }
+        host = boot(router(routes), settings=settings_cfg(log='debug'))
+        pump(host)
+        texts = host.texts()
+        self.assertIn('static cap', texts)
+        self.assertEqual(list(host.sandbox.glob('*.tmp')), [])
+        self.assertEqual(list(host.sandbox.glob('jsc_*.bin')), [])
+        self.assertEqual(list(host.sandbox.glob('jscache.idx')), [])
+
     def test_external_script_and_timer_update_dom(self):
         requests = []
         routes = {

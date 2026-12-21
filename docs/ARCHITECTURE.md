@@ -275,6 +275,8 @@ plus on-demand modules: `build/lazy_web.lua` containing the rich CSS pipeline
 `build/lazy_dom_{attrs,events,forms,selectors,tables,traversal}.lua` pieces,
 `build/lazy_codec.lua` for the JPEG/PNG/GIF/WebP/BMP streaming decoders and PNG
 encoder, `build/lazy_script.lua` for script execution/timers/rerenders,
+`build/lazy_bytecode.lua` for packed JS bytecode and the persistent
+compiled-script cache,
 `build/lazy_actions.lua` for menu/settings/history/bookmarks/share actions,
 `build/lazy_download.lua` for downloads and filename selection,
 `build/lazy_images.lua` for the background image loader and persistent SVG
@@ -320,10 +322,35 @@ framed record store (`src/arena.lua`, `src/arena/chunks.lua`), and a
 current-firmware-only native-helper seam (`src/platform.lua`). Measurements show
 the packed format cuts cold bytecode storage from ~1.85 MB of Lua tables to
 ~168 KB but direct packed dispatch in Lua is slower than the existing table VM,
-so these modules are kept as the storage/transfer and platform foundation rather
-than replacing the hot table VM. They are covered by `tests/` and `make bench`
-and are not loaded by the app bundle until the cold-cache/page-model integration
-uses them.
+so the hot VM stays on flat tables. `src/js/bytecode_cache.lua` now wires the
+packed codec into the app as a bounded persistent compiled-script cache loaded
+lazily by `lazy_script` on scripted pages: entries are keyed by content hash
+(native `ctx.hash:sha256` with CRC32/Adler32 runtime fallback), carry the `IJC1`
+format/version marker and a payload checksum, are capped at 8 entries / 512 KB
+total / 256 KB each with LRU eviction, and persist in `ctx.files` under
+`jscache.idx` + `jsc_*.bin`. Cache hits decode packed bytecode back to the flat
+table chunk and skip source compilation; corrupt, truncated, key-mismatched or
+version-mismatched entries (and corrupt indexes or stale temp files) are
+removed and fall back to source compilation. Cache temp writes are cleaned on
+success and failure, and the cache instance is dropped from `script_host`
+between pages while the files remain for reloads, back-navigation and relaunch.
+The standalone arena/platform prototypes remain tested by `tests/` and
+`make bench`; the app cache uses `ctx.files` directly so it does not pull the
+arena/platform modules into the lazy script path.
+
+External scripts and modules whose charset needs no transcoding are compiled
+from their saved temp file through a bounded 64 KB window lexer
+(`Lexer.from_reader` / `VM.compile_stream`), with chunked source hashing and
+`needs_extra`/trim scanning done in 64 KB reads rather than reading the whole
+script string; data-URI, windows-1252/iso-8859-1, UTF-8-with-BOM and inline
+scripts still use the text path. Inline script extraction uses the
+single-text-node fast path in `DOM.script_text` and zero-copy trimming when no
+outer whitespace is present. This is a staged streaming slice, not full
+streaming: the DOM builder still holds inline script text as a Lua string and
+the compiler still materializes token strings and the final flat chunk, so the
+remaining work is to spill inline script text to a saved file (or compile from
+the HTML tokenizer stream) and avoid the DOM text buffer peak. Charset-transcoded
+scripts also still need whole-string decoding.
 
 ## Document model
 
@@ -513,7 +540,13 @@ headings, text, links, lists and forms.
   link/scroll UI test and `screenshots/17-acid2.png`.
 - External scripts are fetched with the normal saved-file network path and
   executed in document order, after adblock filtering; syntax/runtime errors
-  are logged and skipped.
+  are logged and skipped. Compiled scripts are cached persistently by content
+  hash (flat-table decode on hits; corrupt/mismatched entries fall back to
+  source compilation); external/inline scripts share the content key. The
+  windowed file lexer removes the whole-source-string compile peak for
+  non-transcoded external scripts and modules, while inline/charset-decoded
+  sources remain string-backed (see the lazy-module section for the remaining
+  streaming steps).
 - The Acid3 suite executes and currently scores 61/100 in the host harness
   (60/100 on the XTOS 26121904 QEMU firmware with the raised 256-re-render cap,
   41 re-renders); the remaining DOM/CSSOM/SVG and layout surface is documented
