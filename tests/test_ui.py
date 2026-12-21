@@ -1675,6 +1675,38 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         pump(host, 1000)
         self.assertIn('stepped', host.texts(), 'switching JS back on reloads and runs scripts')
 
+    def test_menu_items_have_icons(self):
+        host = boot(router(portal_routes()))
+        host.tap(*MENU)
+        host.draw()
+        labels = (
+            'Home',
+            'History',
+            'Bookmarks',
+            'Add bookmark',
+            'Reload',
+            'Save page',
+            'Zoom',
+            'Desktop',
+            'Share',
+            'Settings',
+            'Step JS',
+        )
+        line_calls = kinds(host, 'line')
+        for label in labels:
+            pos = host.find_text(label)
+            self.assertIsNotNone(pos, (label, host.texts()))
+            tx, ty = pos
+            icon_runs = [
+                c
+                for c in line_calls
+                if int(c[2]) == int(c[4])
+                and ty - 4 <= int(c[2]) <= ty + 28
+                and tx - 40 <= int(c[1]) <= tx - 8
+                and tget(c[5], 'line_width', 0) == 1
+            ]
+            self.assertTrue(icon_runs, f'{label} menu row has icon runs')
+
     def test_adblock_blocks_tracker_images_and_scripts(self):
         requests = []
         page = b'''<html><head><title>Adblock</title></head><body><main>
@@ -2149,6 +2181,15 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         share_pos = host.find_text('مشاركة')
         self.assertIsNotNone(share_pos)
         self.assertLess(share_pos[0], host.width / 2, 'RTL menu sits on the left')
+        menu_icon_runs = [
+            c
+            for c in kinds(host, 'line')
+            if tget(c[5], 'line_width', 0) == 1
+            and int(c[2]) == int(c[4])
+            and share_pos[1] - 4 <= int(c[2]) <= share_pos[1] + 28
+            and int(c[1]) > share_pos[0]
+        ]
+        self.assertTrue(menu_icon_runs, 'RTL menu icons sit to the right of the labels')
         host.tap_label('الإعدادات')
         host.draw()
         texts = host.texts()

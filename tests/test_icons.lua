@@ -144,6 +144,17 @@ for _, name in ipairs({
   'blacklist',
   'whitelist',
   'link',
+  'startup',
+  'history',
+  'bookmarks',
+  'bookmark_add',
+  'reload',
+  'save',
+  'zoom',
+  'desktop',
+  'share',
+  'settings',
+  'js',
 }) do
   local icon = shipped[name]
   check(icon ~= nil, 'shipped icons include ' .. name)

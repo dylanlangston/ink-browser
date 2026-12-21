@@ -203,54 +203,63 @@ local function draw_menu(g, fonts)
   }
   local items = {
     {
+      icon = 'home',
       label = T('menu.home'),
       fn = function()
         Browser.home()
       end,
     },
     {
+      icon = 'history',
       label = T('menu.history'),
       fn = function()
         Browser.open_history()
       end,
     },
     {
+      icon = 'bookmarks',
       label = T('menu.bookmarks'),
       fn = function()
         Browser.open_bookmarks()
       end,
     },
     {
+      icon = 'bookmark_add',
       label = T('menu.add_bookmark'),
       fn = function()
         Browser.add_bookmark()
       end,
     },
     {
+      icon = 'reload',
       label = T('menu.reload'),
       fn = function()
         Browser.reload()
       end,
     },
     {
+      icon = 'zoom',
       label = T('menu.zoom', { percent = tostring(Browser.current_zoom()) }),
       fn = function()
         Browser.cycle_zoom()
       end,
     },
     {
+      icon = 'desktop',
       label = Browser.desktop_enabled() and T('menu.desktop_on') or T('menu.desktop_off'),
       fn = function()
         Browser.toggle_desktop()
       end,
     },
     {
+      icon = 'share',
       label = T('menu.share'),
       fn = function()
         Browser.open_share()
       end,
     },
     {
+      icon = 'settings',
       label = S.settings_open and T('menu.close_settings') or T('home.settings'),
       fn = function()
         if S.settings_open then
@@ -261,6 +270,7 @@ local function draw_menu(g, fonts)
       end,
     },
     {
+      icon = 'js',
       label = S.js_off and T('menu.js_off') or (S.js_step and T('menu.step_on') or T('menu.step_off')),
       fn = function()
         Browser.toggle_js_step()
@@ -269,6 +279,7 @@ local function draw_menu(g, fonts)
   }
   if S.doc and not S.loading and not S.settings_open and S.url and S.url ~= '' then
     table.insert(items, 6, {
+      icon = 'save',
       label = T('menu.save_page'),
       fn = function()
         Browser.save_page()
@@ -277,8 +288,9 @@ local function draw_menu(g, fonts)
   end
   local small = fonts.small
   local row_h, max_w = 42, 208
+  local icon_inset, right_pad = 42, 14
   for _, item in ipairs(items) do
-    local width = Text.width(small, item.label) + 32
+    local width = Text.width(small, item.label) + icon_inset + right_pad
     if width > max_w then
       max_w = width
     end
@@ -290,8 +302,13 @@ local function draw_menu(g, fonts)
   g:rect(px, py, pw, ph, { radius = 8, line_width = Widgets.LINE })
   for i, item in ipairs(items) do
     local y = py + 4 + (i - 1) * row_h
-    local label = Text.short(small, item.label, pw - 32)
-    local tx = S.rtl and (px + pw - 16 - Text.width(small, label)) or (px + 16)
+    local label = Text.short(small, item.label, math.max(40, pw - icon_inset - right_pad))
+    local icon = item.icon and type(S.icons) == 'table' and S.icons[item.icon] or nil
+    if icon then
+      local ix = S.rtl and (px + pw - 12 - Icons.SIZE) or (px + 12)
+      Icons.draw(g, icon, ix, y + math.floor((row_h - Icons.SIZE) / 2))
+    end
+    local tx = S.rtl and (px + pw - icon_inset - Text.width(small, label)) or (px + icon_inset)
     g:text(tx, y + 10, label, opts_for(small))
     if i < #items then
       g:line(px + 10, y + row_h, px + pw - 10, y + row_h, { line_width = 1 })
