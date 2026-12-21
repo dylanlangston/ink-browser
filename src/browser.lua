@@ -567,6 +567,7 @@ function Browser.load(url, opts)
   S.menu = false
   S.settings_open = false
   S.diag_open = false
+  S.engines_open = false
   S.settings_scroll = 0
   S.download = nil
   S.share = nil
@@ -780,6 +781,10 @@ function Browser.back()
   end
   if S.link_menu then
     Browser.close_link_menu()
+    return true
+  end
+  if S.engines_open then
+    Browser.close_engines()
     return true
   end
   if S.diag_open then
@@ -1006,6 +1011,7 @@ function Browser.open_settings()
   S.menu = false
   S.settings_open = true
   S.diag_open = false
+  S.engines_open = false
   S.settings_scroll = 0
   invalidate()
 end
@@ -1013,12 +1019,27 @@ end
 function Browser.open_diag()
   S.settings_open = true
   S.diag_open = true
+  S.engines_open = false
   invalidate()
 end
 
 function Browser.close_diag()
   if S.diag_open then
     S.diag_open = false
+    invalidate()
+  end
+end
+
+function Browser.open_engines()
+  S.settings_open = true
+  S.engines_open = true
+  S.diag_open = false
+  invalidate()
+end
+
+function Browser.close_engines()
+  if S.engines_open then
+    S.engines_open = false
     invalidate()
   end
 end
@@ -1132,6 +1153,7 @@ function Browser.close_settings()
   if S.settings_open then
     S.settings_open = false
     S.diag_open = false
+    S.engines_open = false
     invalidate()
   end
 end

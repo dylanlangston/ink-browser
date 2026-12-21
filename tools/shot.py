@@ -118,7 +118,8 @@ def main():
     settings.tap_label('Settings')
     settings.draw()
     shot(settings, '13-settings.png')
-    swipe(settings, -350)
+    settings.tap_label('Search engine')
+    settings.draw()
     shot(settings, '14-settings-engines.png')
 
     diag = Host(ROOT, workdir(), net=router(routes()))

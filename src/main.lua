@@ -29,6 +29,7 @@ function on_load(ctx)
   S.menu, S.download, S.js_step, S.js_page, S.js_gate, S.js_debug = false, nil, false, nil, nil, nil
   S.settings_open = false
   S.diag_open = false
+  S.engines_open = false
   S.settings_scroll = 0
   S.settings_scroll_max = 0
   S.share = nil

@@ -476,13 +476,19 @@ class BrowserTest(unittest.TestCase):
         host.draw()
         texts = host.texts()
         self.assertTrue(any('Home page' in t for t in texts), texts)
-        self.assertTrue(any('DuckDuckGo Lite' in t for t in texts), texts)
+        self.assertTrue(any('Search engine' in t for t in texts), texts)
+        self.assertTrue(any('DuckDuckGo Lite' in t and 'Search engine' not in t for t in texts), texts)
+        host.tap_label('Search engine')
+        host.draw()
+        texts = host.texts()
         self.assertTrue(any('FrogFind' in t for t in texts), texts)
         self.assertTrue(any('Baidu' in t for t in texts), texts)
         self.assertTrue(any('Yandex' in t for t in texts), texts)
         host.tap_label('FrogFind')
         host.draw()
         self.assertTrue(any('FrogFind' in t and '•' in t for t in host.texts()), host.texts())
+        host.tap_label('Back')
+        host.draw()
         host.tap_label('https://m.wikipedia.com/')
         self.assertIsNotNone(host.pending_input)
         self.assertEqual(host.initial_text(), 'https://m.wikipedia.com/')
@@ -1285,7 +1291,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertNotIn('https://googlesyndication.com/ad.js', requests)
         self.assertNotIn('Ad class text', host2.texts())
 
-    def test_settings_scrolling_reveals_all_engines_and_new_fields(self):
+    def test_settings_search_engine_submenu_and_field_order(self):
         work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-settings-scroll-'))
         requests = []
         host = Host(ROOT, work, net=router(portal_routes(), requests))
@@ -1295,13 +1301,20 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.tap_label('Settings')
         host.draw()
         texts = host.texts()
-        for label in ('Home page', 'Theme', 'Language', 'Diagnostics', 'DuckDuckGo Lite'):
+        for label in ('Home page', 'Theme', 'Language', 'Search engine', 'Diagnostics'):
             self.assertTrue(any(label in t for t in texts), (label, texts))
-        scroll_until(host, 'Yahoo Japan')
+        search_y = host.find_text('Search engine')[1]
+        diag_y = host.find_text('Diagnostics')[1]
+        self.assertLess(search_y, diag_y, 'Search engine row is above Diagnostics')
+        self.assertTrue(any('DuckDuckGo Lite' in t for t in texts), texts)
+        host.tap_label('Search engine')
+        host.draw()
+        self.assertTrue(any('Yahoo Japan' in t for t in host.texts()), host.texts())
         host.tap_label('Yahoo Japan')
         host.draw()
+        self.assertTrue(any('Yahoo Japan' in t and '•' in t for t in host.texts()), host.texts())
         self.assertIn('engine=yahoojp', (host.sandbox / 'settings.cfg').read_text())
-        swipe(host, 500)
+        host.tap_label('Back')
         host.draw()
         self.assertTrue(any('Home page' in t for t in host.texts()), host.texts())
         host.tap_label('Done')

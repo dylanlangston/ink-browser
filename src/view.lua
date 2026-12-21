@@ -8,6 +8,7 @@ local Share = dofile('src/ui/share.lua')
 local LinkMenu = dofile('src/ui/link_menu.lua')
 local SettingsPanel = dofile('src/ui/settings.lua')
 local Diag = dofile('src/ui/diag.lua')
+local Engines = dofile('src/ui/engines.lua')
 
 local View = {}
 View.TOP = 64
@@ -516,6 +517,8 @@ function View.draw(g)
   if S.settings_open then
     if S.diag_open then
       Diag.draw(g, fonts, View.TOP, View.M)
+    elseif S.engines_open then
+      Engines.draw(g, fonts, View.TOP, View.M)
     else
       SettingsPanel.draw(g, fonts, View.TOP, View.M)
     end

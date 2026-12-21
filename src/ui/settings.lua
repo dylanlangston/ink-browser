@@ -31,6 +31,16 @@ local function language_label()
   return current
 end
 
+local function engine_label()
+  local current = S.settings and S.settings.engine or 'ddg'
+  for _, engine in ipairs(S.settings_engines or {}) do
+    if engine.id == current then
+      return engine.label
+    end
+  end
+  return current
+end
+
 local function rows()
   local settings = S.settings or {}
   local out = {}
@@ -56,6 +66,15 @@ local function rows()
     value = language_label(),
     action = Browser.cycle_language,
   })
+  local arrow = S.rtl and ' ‹' or ' ›'
+  add({
+    kind = 'field',
+    h = 60,
+    hit_h = 58,
+    label = T('settings.search_engine'),
+    value = engine_label() .. arrow,
+    action = Browser.open_engines,
+  })
   add({
     kind = 'field',
     h = 60,
@@ -64,18 +83,6 @@ local function rows()
     value = S.rtl and '‹' or '›',
     action = Browser.open_diag,
   })
-  add({ kind = 'label', h = 30, text = T('settings.search_engine') })
-  local selected = settings.engine or 'ddg'
-  for _, engine in ipairs(S.settings_engines or {}) do
-    add({
-      kind = 'engine',
-      h = 45,
-      hit_h = 42,
-      id = engine.id,
-      label = engine.label,
-      active = engine.id == selected,
-    })
-  end
   return out
 end
 
