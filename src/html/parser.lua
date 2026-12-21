@@ -1,6 +1,7 @@
 -- Streaming HTML to document layout, with a small CSS cascade and forms.
 local Tokenizer = dofile('src/html/tokenizer.lua')
 local CSS = dofile('src/css.lua')
+local Color = dofile('src/css_color.lua')
 local Media = dofile('src/css_media.lua')
 local ExternalCSS = dofile('src/external_css.lua')
 local URL = dofile('src/url.lua')
@@ -313,6 +314,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     align = 'left',
     font = nil,
     underline = true,
+    bg = nil,
     quote = 0,
     list = {},
     transparent = false,
@@ -321,6 +323,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local form = nil
   local sel = nil
   local sel_opt = nil
+  local button_entry = nil
   local pre_current = nil
   local style_buf = nil
   local title_buf = {}
@@ -403,11 +406,15 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if attrs.style then
       props = CSS.merge(props, CSS.inline(attrs.style))
     end
+    if attrs.bgcolor and (not props or not props['background-color']) then
+      props = props or {}
+      props['background-color'] = attrs.bgcolor
+    end
     return props, classes
   end
 
   local function block_options(indent, extra)
-    local o = { indent = indent, align = st.align, font = st.font }
+    local o = { indent = indent, align = st.align, font = st.font, bg = st.bg }
     if extra then
       for k, v in pairs(extra) do
         o[k] = v
@@ -463,6 +470,26 @@ function Parser.parse(ctx, filename, base, layout, opts)
       end
     end
 
+    if entry.button_entry then
+      local attrs = entry.button_attrs or {}
+      local label = trim(table.concat(entry.button_label):gsub('%s+', ' '))
+      if button_entry == entry then
+        button_entry = nil
+      end
+      if label ~= '' then
+        local kind = tostring(attrs.type or 'submit'):lower()
+        local submit = nil
+        if entry.button_form and kind == 'submit' then
+          submit = { form = entry.button_form, name = attrs.name, value = attrs.value or label }
+        end
+        layout:button({
+          label = label,
+          submit = submit,
+          href = entry.button_prev_href,
+          download = entry.button_prev_download,
+        })
+      end
+    end
     if entry.title_entry then
       parser.title = trim((table.concat(title_buf):gsub('%s+', ' ')))
       title_buf = {}
@@ -494,6 +521,9 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if entry.transparent_changed then
       st.transparent = entry.prev_transparent
     end
+    if entry.bg_changed then
+      st.bg = entry.prev_bg
+    end
     if entry.quote_changed then
       st.quote = st.quote - 1
     end
@@ -513,6 +543,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
           align = 'left',
           indent = entry.pre_indent or 0,
           before = 10,
+          bg = st.bg,
         }, entry.depth)
         local lines = {}
         for line in text:gmatch('([^\n]*)\n?') do
@@ -555,6 +586,12 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local handlers = {}
 
   function handlers.text(text, raw)
+    if button_entry then
+      if #button_entry.button_label < 64 then
+        button_entry.button_label[#button_entry.button_label + 1] = text
+      end
+      return
+    end
     if sel_opt then
       if #sel_opt.text < 64 then
         sel_opt.text[#sel_opt.text + 1] = text
@@ -641,6 +678,17 @@ function Parser.parse(ctx, filename, base, layout, opts)
         st.underline = underline
       end
     end
+    local bg_raw = props['background-color']
+    if bg_raw ~= nil then
+      local color = Color.parse(bg_raw)
+      local density = color and Color.density(color) or nil
+      if density ~= st.bg then
+        entry.bg_changed = true
+        entry.prev_bg = st.bg
+        st.bg = density
+        layout:set_background(density)
+      end
+    end
   end
 
   local function add_image(attrs, props)
@@ -724,7 +772,12 @@ function Parser.parse(ctx, filename, base, layout, opts)
         if form and (kind == 'submit' or kind == 'image') then
           submit = { form = form, name = attrs.name, value = attrs.value or attrs.alt or '' }
         end
-        layout:add_text(label, st.href, st.download, submit, st.underline)
+        layout:button({
+          label = label,
+          submit = submit,
+          href = st.href,
+          download = st.download,
+        })
       end
       return
     end
@@ -880,6 +933,29 @@ function Parser.parse(ctx, filename, base, layout, opts)
       local entry = push(tag, { hidden_added = true })
       if entry then
         st.hidden = st.hidden + 1
+      end
+      return
+    end
+    if tag == 'button' then
+      if attrs.hidden == nil and not display_hidden and not adblock_hidden and not selfclose then
+        local entry = push(tag, {
+          button_entry = true,
+          button_label = {},
+          button_attrs = attrs,
+          button_form = form,
+          button_prev_href = st.href,
+          button_prev_download = st.download,
+          hidden_added = true,
+        })
+        if entry then
+          st.hidden = st.hidden + 1
+          button_entry = entry
+        end
+      elseif not VOID[tag] and not selfclose then
+        local entry = push(tag, { hidden_added = true })
+        if entry then
+          st.hidden = st.hidden + 1
+        end
       end
       return
     end

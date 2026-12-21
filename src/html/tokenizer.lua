@@ -105,6 +105,7 @@ local KEEP_ATTRS = {
   data = true,
   rel = true,
   media = true,
+  bgcolor = true,
   align = true,
   valign = true,
   clear = true,

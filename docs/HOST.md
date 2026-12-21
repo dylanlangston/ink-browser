@@ -86,7 +86,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   orientation/device-pixel-ratio media-query matching; the streaming CSS path
   also applies linked sheets, media rules, `display: block`,
   `text-decoration`, relative `pt`/`%` font sizes and selected `<option>`
-  labels.
+  labels, HTML/CSS row backgrounds as grouped halftone runs, and submit
+  controls as rounded buttons.
   Colours and decoded image pixels become paper/ink fills or ordered-dither
   patterns for the 1-bit display without consuming the 8 runtime-image host
   slots. Colours use linear sRGB/WCAG contrast, snap 4-bit palette colours to

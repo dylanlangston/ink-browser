@@ -495,6 +495,50 @@ local function draw_content(g, fonts, doc)
   local page_fonts = S.page_fonts or fonts
   S.hits[#S.hits + 1] = page_scroll_region(doc, top, content_h)
   local lines = doc.lines
+  local bg_runs, bg_cur = {}, nil
+  for i = 1, #lines do
+    local l = lines[i]
+    local d = l.bg
+    if not bg_cur or bg_cur.density ~= d then
+      if bg_cur then
+        bg_cur.y1 = l.y
+        bg_runs[#bg_runs + 1] = bg_cur
+      end
+      if d then
+        bg_cur = { density = d, y0 = l.y }
+      else
+        bg_cur = nil
+      end
+    end
+  end
+  if bg_cur then
+    local last = lines[#lines]
+    bg_cur.y1 = math.max(bg_cur.y0, last.y + last.h, doc.height or 0)
+    bg_runs[#bg_runs + 1] = bg_cur
+  end
+  for _, run in ipairs(bg_runs) do
+    local d = run.density
+    if S.dark then
+      if d <= 12 then
+        d = nil
+      else
+        d = math.max(4, math.min(24, math.floor((100 - d) * 0.5)))
+      end
+    elseif d > 82 then
+      d = 82
+    end
+    if d and d >= 10 then
+      local y0 = math.max(top, top + run.y0 - scroll)
+      local y1 = math.min(bottom, top + run.y1 - scroll)
+      if y1 > y0 then
+        if d >= 96 and not S.dark then
+          g:rect(0, y0, S.w, y1 - y0, { fill = true, color = 15 })
+        else
+          g:pattern(0, y0, S.w, y1 - y0, { density = d })
+        end
+      end
+    end
+  end
   local lo, hi = 1, #lines
   while lo < hi do
     local mid = math.floor((lo + hi) / 2)
@@ -625,6 +669,40 @@ local function draw_content(g, fonts, doc)
             Browser.edit_field(field)
           end,
         }
+      elseif line.kind == 'button' then
+        local rec = line.button or line.rec
+        local box = rec and rec.box
+        if box then
+          local by = top + box.y - scroll
+          local box_x = box.x - scroll_x
+          g:rect(box_x, by, box.w, box.h, { radius = 8, fill = true, color = 0 })
+          Widgets.shade(g, box_x, by, box.w, box.h, 6)
+          g:rect(box_x, by, box.w, box.h, { radius = 8, line_width = Widgets.LINE })
+          local small = page_fonts.small or fonts.small
+          local label = Text.short(small, rec.label or '', box.w - 20)
+          local tw = Text.width(small, label)
+          g:text(
+            box_x + math.max(8, math.floor((box.w - tw) / 2)),
+            by + math.floor((box.h - (small.line_height or 20)) / 2) + 1,
+            label,
+            opts_for(small)
+          )
+          if (rec.submit and rec.submit.form) or rec.href then
+            S.hits[#S.hits + 1] = {
+              x = box_x,
+              y = by,
+              w = box.w,
+              h = box.h,
+              action = function()
+                if rec.submit and rec.submit.form then
+                  Browser.submit_form({ form = rec.submit.form, name = rec.submit.name }, rec.submit.value)
+                elseif rec.href then
+                  Browser.follow(rec.href, rec.download)
+                end
+              end,
+            }
+          end
+        end
       elseif line.kind == 'placeholder' then
         local rec = line.rec
         local box = rec.box

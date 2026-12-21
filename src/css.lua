@@ -10,6 +10,8 @@ CSS.PROPS = {
   ['text-align'] = true,
   ['white-space'] = true,
   ['color'] = true,
+  ['background-color'] = true,
+  ['background'] = true,
   ['text-decoration'] = true,
 }
 
@@ -100,7 +102,18 @@ local function parse_decls(text)
     if name then
       name = name:lower()
       value = trim(value:gsub('%s*!important%s*$', '')):lower()
-      if CSS.PROPS[name] and (name ~= 'color' or valid_color(value)) then
+      if name == 'background' then
+        local color = nil
+        for tok in value:gmatch('%S+') do
+          if valid_color(tok) then
+            color = tok
+          end
+        end
+        if color then
+          props = props or {}
+          props['background-color'] = color
+        end
+      elseif CSS.PROPS[name] and ((name ~= 'color' and name ~= 'background-color') or valid_color(value)) then
         props = props or {}
         props[name] = value
       end

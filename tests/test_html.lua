@@ -125,18 +125,52 @@ eq(#field.form.hidden, 1, 'hidden form input captured')
 eq(field.form.hidden[1][1], 'family', 'hidden input name')
 eq(field.form.hidden[1][2], 'wikipedia', 'hidden input value')
 eq(field.form.defaults.language, 'en', 'selected option captured')
-local submit_link
+local submit_button, button_tag
 for _, l in ipairs(form.lines) do
-  for _, link in ipairs(l.links or {}) do
-    if link.submit then
-      submit_link = link
-    end
+  if l.kind == 'button' and l.button.label == 'Submit search' then
+    submit_button = l.button
+  elseif l.kind == 'button' and l.button.label == 'Search' then
+    button_tag = l.button
   end
 end
-check(submit_link ~= nil, 'submit input becomes a tappable action')
-eq(submit_link.submit.form, field.form, 'submit action keeps its form')
-eq(submit_link.submit.name, 'go', 'submit button name kept')
-eq(submit_link.submit.value, 'Submit search', 'submit button value kept')
+check(submit_button ~= nil, 'submit input becomes a button')
+check(submit_button.submit ~= nil, 'submit button keeps a tappable action')
+eq(submit_button.submit.form, field.form, 'submit action keeps its form')
+eq(submit_button.submit.name, 'go', 'submit button name kept')
+eq(submit_button.submit.value, 'Submit search', 'submit button value kept')
+check(button_tag ~= nil and button_tag.submit ~= nil, 'button element becomes a submit button')
+eq(button_tag.submit.form, field.form, 'button element keeps its form')
+
+local pair = parse([[
+<main><form action="/s"><input name="q" value="web browser"><input type="submit" value="Search"></form></main>
+]])
+local pair_field, pair_button
+for _, l in ipairs(pair.lines) do
+  if l.kind == 'field' then
+    pair_field = l
+  elseif l.kind == 'button' then
+    pair_button = l
+  end
+end
+check(pair_field and pair_button, 'search field and button both render')
+eq(pair_button.y, pair_field.y, 'search button shares the field row')
+eq(pair_button.button.box.x, pair_field.field.box.x + pair_field.field.box.w + 10, 'save row gap')
+check(pair_button.button.box.x + pair_button.button.box.w <= 464, 'button fits the content width')
+
+local header_bg = parse([[
+<table bgcolor="#f6f6ef">
+<tr><td bgcolor="#ff6600"><span>Orange Header</span></td></tr>
+<tr><td><span>Story row</span></td></tr>
+</table>
+]])
+local hline, sline = line_with(header_bg, 'Orange Header'), line_with(header_bg, 'Story row')
+check(hline ~= nil and hline.bg == 67, 'HTML bgcolor attribute sets header background')
+check(sline ~= nil and sline.bg == 8, 'outer table background carries to content lines')
+local css_bg = parse([[
+<main><div style="background-color: #ff6600"><p>Background CSS</p></div></main>
+]])
+local bline = line_with(css_bg, 'Background CSS')
+check(bline ~= nil and bline.bg == 67, 'streaming CSS background-color sets line background')
 
 local ta = parse([[
 <form action="/go" method="post">
@@ -395,10 +429,8 @@ check(has_text(external, 'Any Time'), 'first option label renders when none sele
 check(not has_text(external, 'All Regions'), 'unselected options do not render')
 local external_submit
 for _, l in ipairs(external.lines) do
-  for _, link in ipairs(l.links or {}) do
-    if link.submit then
-      external_submit = link
-    end
+  if l.kind == 'button' and l.button.label == 'Go' then
+    external_submit = l.button
   end
 end
 check(external_submit ~= nil, 'submit control still works with external CSS')

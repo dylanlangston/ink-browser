@@ -9,6 +9,106 @@ local function clamp(v, lo, hi)
   return v
 end
 
+local NAMED = {
+  black = { 0, 0, 0 },
+  white = { 1, 1, 1 },
+  red = { 1, 0, 0 },
+  green = { 0, 0.502, 0 },
+  lime = { 0, 1, 0 },
+  blue = { 0, 0, 1 },
+  yellow = { 1, 1, 0 },
+  orange = { 1, 0.647, 0 },
+  gray = { 0.502, 0.502, 0.502 },
+  grey = { 0.502, 0.502, 0.502 },
+  silver = { 0.753, 0.753, 0.753 },
+  maroon = { 0.502, 0, 0 },
+  purple = { 0.502, 0, 0.502 },
+  teal = { 0, 0.502, 0.502 },
+  navy = { 0, 0, 0.502 },
+  olive = { 0.502, 0.502, 0 },
+  aqua = { 0, 1, 1 },
+  fuchsia = { 1, 0, 1 },
+  magenta = { 1, 0, 1 },
+}
+
+local function trim(s)
+  local out = tostring(s or '')
+  out = out:gsub('^%s+', '')
+  out = out:gsub('%s+$', '')
+  return out
+end
+
+local function channel(value)
+  value = trim(value):lower()
+  local n = tonumber(value:match('^([+-]?%d*%.?%d+)%%?$'))
+  if not n then
+    return nil
+  end
+  if value:sub(-1) == '%' then
+    n = n * 255 / 100
+  end
+  return clamp(n / 255, 0, 1)
+end
+
+function Color.parse(value)
+  if type(value) == 'table' then
+    return value
+  end
+  if type(value) ~= 'string' then
+    return nil
+  end
+  local s = trim(value):lower()
+  if s == '' then
+    return nil
+  end
+  if s == 'transparent' then
+    return { r = 0, g = 0, b = 0, a = 0 }
+  end
+  local hex = s:match('^#(%x%x%x%x%x%x)$') or s:match('^#(%x%x%x)$')
+  if hex then
+    if #hex == 3 then
+      hex = hex:sub(1, 1):rep(2) .. hex:sub(2, 2):rep(2) .. hex:sub(3, 3):rep(2)
+    end
+    return {
+      r = tonumber(hex:sub(1, 2), 16) / 255,
+      g = tonumber(hex:sub(3, 4), 16) / 255,
+      b = tonumber(hex:sub(5, 6), 16) / 255,
+      a = 1,
+    }
+  end
+  local fn, body = s:match('^([a-z]+)%s*%((.-)%)$')
+  if fn == 'rgb' or fn == 'rgba' then
+    local parts = {}
+    for part in body:gmatch('[^,%s]+') do
+      parts[#parts + 1] = part
+    end
+    if #parts >= 3 then
+      local r, g, b = channel(parts[1]), channel(parts[2]), channel(parts[3])
+      if r and g and b then
+        local a = 1
+        if #parts >= 4 then
+          local raw = trim(parts[4]):lower()
+          local n = tonumber(raw:match('^([+-]?%d*%.?%d+)%%?$'))
+          if not n then
+            return nil
+          end
+          if raw:sub(-1) == '%' then
+            n = n / 100
+          end
+          a = clamp(n, 0, 1)
+        end
+        return { r = r, g = g, b = b, a = a }
+      end
+    end
+    return nil
+  end
+  local named = NAMED[s]
+  if named then
+    return { r = named[1], g = named[2], b = named[3], a = 1 }
+  end
+  return nil
+end
+
 local function linear(v)
   v = clamp(tonumber(v) or 0, 0, 1)
   if v <= 0.04045 then

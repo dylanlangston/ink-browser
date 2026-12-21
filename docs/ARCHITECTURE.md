@@ -168,11 +168,15 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   text/search inputs, selected `<option>`), keeps an ancestor stack for full
   selector matching and special-cases `<pre>`, lists and tables.
 - **`src/layout.lua`** does the word wrapping and stores only positioned lines
-  and compact link spans (with per-link underline state). Long tokens are split
-  at UTF-8 boundaries; images reserve fixed boxes so loading does not reflow
-  text. **`src/html/parser.lua`** prescans inline and linked stylesheets
+  and compact link spans (with per-link underline state), row background
+  densities and rounded button/field boxes. Long tokens are split at UTF-8
+  boundaries; images reserve fixed boxes so loading does not reflow text.
+  **`src/html/parser.lua`** prescans inline and linked stylesheets
   (`src/css_media.lua`) and `src/external_css.lua` scans bounded linked
-  stylesheet references for the browser to fetch.
+  stylesheet references for the browser to fetch. Streaming `bgcolor`/CSS
+  backgrounds carry a dither density through block lines (grouped into runs by
+  `src/view.lua`), and submit inputs/`<button>` controls emit button records
+  that share a row with a preceding field.
 - **`src/images.lua`** downloads image URLs sequentially (or decodes data
   URIs locally), decodes JPEG/PNG/BMP up to 512 KB input natively at the layout
   box size (capped at 480 px), handles WebP/GIF with the Lua codecs and

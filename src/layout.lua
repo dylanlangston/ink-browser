@@ -92,6 +92,12 @@ function Layout:set_font(font_name)
   end
 end
 
+function Layout:set_background(density)
+  if self.block then
+    self.block.bg = density
+  end
+end
+
 function Layout:space()
   if self.width > 0 then
     self.pending_space = true
@@ -117,6 +123,7 @@ function Layout:begin_block(kind, opts, owner)
     indent = indent,
     bullet = opts.bullet,
     owner = owner,
+    bg = opts.bg,
     first = true,
   }
   self.segs = {}
@@ -213,6 +220,7 @@ function Layout:flush_line()
     line_height = lh,
     links = links,
     block = block.kind,
+    bg = block.bg,
   }
   self.y = self.y + step
   self.segs = {}
@@ -355,7 +363,8 @@ function Layout:image(rec)
   rec.box = { x = bx, y = self.y, w = w, h = h }
   self.images[#self.images + 1] = rec
   rec.index = #self.images
-  self.lines[#self.lines + 1] = { kind = 'image', y = self.y, h = h + 12, rec = rec, x = bx, w = w }
+  self.lines[#self.lines + 1] =
+    { kind = 'image', y = self.y, h = h + 12, rec = rec, x = bx, w = w, bg = block.bg }
   self.y = self.y + h + 12
   self.pending_space = false
   self.after_break = true
@@ -410,8 +419,66 @@ function Layout:field(field)
   local x = self.margin + block.indent
   local h = 44
   field.box = { x = x, y = self.y, w = w, h = h }
-  self.lines[#self.lines + 1] = { kind = 'field', y = self.y, h = h + 12, field = field, x = x, w = w }
+  self.lines[#self.lines + 1] =
+    { kind = 'field', y = self.y, h = h + 12, field = field, x = x, w = w, bg = block.bg }
   self.y = self.y + h + 12
+  self.pending_space = false
+  block.first = false
+end
+
+function Layout:button(rec)
+  if not self.block then
+    self:begin_block('p', {}, nil)
+  end
+  self:flush_line()
+  local block = self.block
+  local avail = self.screen_w - 2 * self.margin - block.indent
+  local label = rec.label or ''
+  local bw = math.min(avail, math.max(64, math.floor(self:measure('small', label)) + 32))
+  local last = self.lines[#self.lines]
+  if
+    last
+    and last.kind == 'field'
+    and last.field
+    and last.field.box
+    and self.y == last.y + last.h
+    and avail >= 180
+  then
+    local gap = 10
+    local fw = math.max(80, math.min(last.field.box.w, avail - bw - gap))
+    local button_w = math.min(bw, avail - fw - gap)
+    last.field.box.w = fw
+    last.w = fw
+    local bx = last.field.box.x + fw + gap
+    rec.box = { x = bx, y = last.field.box.y, w = button_w, h = last.field.box.h }
+    self.lines[#self.lines + 1] = {
+      kind = 'button',
+      y = last.y,
+      h = last.h,
+      x = bx,
+      w = button_w,
+      button = rec,
+      rec = rec,
+      bg = block.bg,
+    }
+    self.pending_space = false
+    block.first = false
+    return
+  end
+  local x = self.margin + block.indent
+  local h = 40
+  rec.box = { x = x, y = self.y, w = bw, h = h }
+  self.lines[#self.lines + 1] = {
+    kind = 'button',
+    y = self.y,
+    h = h + 10,
+    x = x,
+    w = bw,
+    button = rec,
+    rec = rec,
+    bg = block.bg,
+  }
+  self.y = self.y + h + 10
   self.pending_space = false
   block.first = false
 end
@@ -426,7 +493,15 @@ function Layout:placeholder(text, key, source)
   local w = self.screen_w - self.margin - x
   local h = 40
   local rec = { text = text, key = key, source = source, box = { x = x, y = self.y, w = w, h = h } }
-  self.lines[#self.lines + 1] = { kind = 'placeholder', y = self.y, h = h + 10, rec = rec, x = x, w = w }
+  self.lines[#self.lines + 1] = {
+    kind = 'placeholder',
+    y = self.y,
+    h = h + 10,
+    rec = rec,
+    x = x,
+    w = w,
+    bg = block.bg,
+  }
   self.y = self.y + h + 10
   self.pending_space = false
   block.first = false
@@ -442,6 +517,7 @@ function Layout:rule()
     h = 12,
     x = self.margin,
     w = self.inner,
+    bg = self.block and self.block.bg,
   }
   self.y = self.y + 18
   self.pending_space = false

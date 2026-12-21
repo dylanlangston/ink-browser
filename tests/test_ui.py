@@ -2752,6 +2752,38 @@ body{margin:0}
         )
         self.assertTrue(any('High contrast' in t for t in host.texts()))
 
+    def test_streaming_button_and_header_background(self):
+        page = b'''<html><head><title>Streaming</title></head><body>
+<table bgcolor="#ff6600"><tr><td><span>Header Bar</span></td></tr></table>
+<form action="/go"><input name="q" value="web browser"><input type="submit" value="Search"></form>
+</body></html>'''
+        routes = {HOME: (200, page, {'content-type': 'text/html'})}
+        host = boot(router(routes), dark=False)
+        self.assertTrue(any('Header Bar' in t for t in host.texts()))
+        self.assertTrue(any('Search' in t for t in host.texts()))
+        patterns = kinds(host, 'pattern')
+        self.assertTrue(
+            any(int(c[1]) == 0 and int(c[3]) == 480 and int(tget(c[5], 'density', 0)) == 67 for c in patterns),
+            patterns,
+        )
+        rects = kinds(host, 'rect')
+        self.assertTrue(
+            any(
+                tget(c[5], 'fill', False)
+                and int(tget(c[5], 'radius', 0)) == 8
+                and int(c[3]) < 200
+                for c in rects
+            ),
+            rects,
+        )
+        dark = Host(ROOT, Path(tempfile.mkdtemp(dir=TMP, prefix='ink-stream-dark-')), net=router(routes), dark=True)
+        pump(dark)
+        dark_patterns = kinds(dark, 'pattern')
+        self.assertTrue(
+            any(int(c[1]) == 0 and int(c[3]) == 480 and int(tget(c[5], 'density', 0)) == 16 for c in dark_patterns),
+            dark_patterns,
+        )
+
     def test_acid1_css_layout_renders_boxes_floats_and_links(self):
         requests = []
         routes = {

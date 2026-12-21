@@ -7,13 +7,13 @@ ORDER = [
     'image/chars', 'image', 'image/bmp_write',
     'i18n_data/en',
     'data', 'i18n', 'theme',
-    'url', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
+    'url', 'css_color', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
     'cookies/parse', 'cookies/store', 'cookies', 'web_storage',
     'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css_media', 'css', 'external_css', 'layout', 'html/parser',
     'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/loading', 'ui/placeholder', 'ui/icons', 'view', 'ui/canvas', 'main',
 ]
 LAZY_WEB = [
-    'css_media', 'image/chars', 'css_values', 'image/svg', 'css_image', 'css_color', 'css_style',
+    'css_media', 'image/chars', 'css_values', 'image/svg', 'css_image', 'css_style',
     'css_inline', 'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout',
 ]
 LAZY_JS = [
@@ -73,6 +73,7 @@ LAZY_SPECS = {
             ('ui/text', 'Text', 'TEXT'),
             ('css_selector', 'Selector', 'CSS_SELECTOR'),
             ('url', 'URL', 'URL'),
+            ('css_color', 'Color', 'CSS_COLOR'),
             ('async', 'Async', 'ASYNC'),
         ],
         'return': 'return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG }',
@@ -125,7 +126,7 @@ def bundle_entry():
         parts.append(f'local {module_name(name)} = (function()\n{body}\nend)()')
     parts.append(
         'rawset(_G, \'_INK_SHARED\', { TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR,'
-        ' URL = URL, ASYNC = ASYNC, TOKENIZER = HTML_TOKENIZER, ENTITIES = HTML_ENTITIES,'
+        ' CSS_COLOR = CSS_COLOR, URL = URL, ASYNC = ASYNC, TOKENIZER = HTML_TOKENIZER, ENTITIES = HTML_ENTITIES,'
         ' NET = NET, STORAGE = WEB_STORAGE, COOKIES = COOKIES,'
         ' IMAGE = IMAGE, IMAGE_CHARS = IMAGE_CHARS, STATE = STATE, BROWSER = BROWSER,'
         ' UI_WIDGETS = UI_WIDGETS, UI_ICONS = UI_ICONS, I18N = I18N, THEME = THEME,'
