@@ -2108,6 +2108,20 @@ class PackageDataTest(unittest.TestCase):
         self.assertEqual(unpacked['locale_tr.txt'], by_name['locale_tr.txt'])
         self.assertEqual(unpacked['icons.tsv'], by_name['icons.tsv'])
 
+    def test_streamed_code_section_above_in_ram_limit(self):
+        import json
+
+        import xtpack
+
+        manifest = json.loads((ROOT / 'manifest.json').read_text())
+        big = [('index.lua', b'return 1\n'), ('module.lua', b'--' + b'x' * 530000 + b'\n')]
+        plain = xtpack.xtapp.build_xtco(big)
+        self.assertGreater(len(plain), xtpack.xtapp.LICORICE_INMEM_MAX)
+        self.assertLessEqual(len(plain), xtpack.xtapp.LICORICE_FILE_MAX)
+        pkg, _ = xtpack.build_container(manifest, xtpack.device_pubkey(), big, [])
+        sec = xtpack.xtapp.licorice_sections(pkg)
+        self.assertGreater(sec['code'][1], xtpack.xtapp.LICORICE_INMEM_MAX)
+
 
 if __name__ == '__main__':
     unittest.main()

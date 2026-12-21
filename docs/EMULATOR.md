@@ -69,6 +69,12 @@ On the Licorice 26121904 emulator with the network agent:
   `settings.title` to `Ayarlar X` while unoverridden keys came from the
   packaged catalog. The data section held 24 locale catalogs plus `banks.tsv`
   (128,736 B) while the code section dropped to ~346 KB.
+- Streamed code sections were verified on the same firmware: a 544,537 B
+  two-file package (532 KB second module) and a 560,121 B single-entry bundle
+  with the 158,816 B DATA section both launched from InkApp. The larger bundle
+  fetched live `https://www.wikipedia.org/`, ran its scripts and laid out the
+  portal. This removes the old 512 KB in-RAM code-section packing ceiling; the
+  host still streams each code file with a 1 MB limit and keeps the 1 MB heap.
 - Google's current pages are JS-only (or an unsupported-browser page for old
   user agents) and old Reddit returned HTTP 403 from this network, so neither
   was validated as working.

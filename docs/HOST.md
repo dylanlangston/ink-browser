@@ -5,6 +5,11 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 
 - **Heap is about 1 MB.** Keep raw HTML out of memory: write responses to a
   saved file and stream-parse it. Layout stores only compact positioned lines.
+- **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
+  sections (up to the 1 MB streamed-file limit) are streamed from the card and
+  decrypted per file. A 560 KB single-entry bundle and a 544 KB two-file
+  streamed package both launched and ran in QEMU on XTOS Licorice 26121904; the
+  bundle still has to fit the Lua heap and per-file streamed limit.
 - **No `io`, `os`, `package`, `load`, `loadstring` or `collectgarbage`.** The
   host runs Lua 5.5 with `ctx.gc:collect()` if GC is ever needed.
 - **`ctx.files` is rooted at `/AppFiles/<app_id>`** (`/AppFiles/inkbrowser`).

@@ -4,10 +4,11 @@
 
 APP_DIR holds manifest.json and index.lua; every *.lua under it (except under data/ and src/, the
 sources an app's bundle.py turns into index.lua) goes into the
-code section. If APP_DIR/data/ exists, its *.txt / *.tsv / *.csv files go into the package's DATA
-section, readable on the device through ctx.package (read / open_text / size / exists) or the
-older ctx.data API; a generated banks.tsv lists them ("name<TAB>line count<TAB>stride<TAB>label").
-A RECORD file (nearly
+code section. Code sections up to 512 KB are read into RAM by the host; larger sections up to the
+1 MB streamed-file limit are streamed from the card (verified on XTOS Licorice 26121904). If
+APP_DIR/data/ exists, its *.txt / *.tsv / *.csv files go into the package's DATA section, readable
+on the device through ctx.package (read / open_text / size / exists) or the older ctx.data API; a
+generated banks.tsv lists them ("name<TAB>line count<TAB>stride<TAB>label"). A RECORD file (nearly
 every line the same length, e.g. a puzzle bank) is reduced to those lines so an app can seek to
 record N at N * stride; any other file is kept line for line with stride 0. An APP_DIR/icon.png
 becomes the app's icon in the Ink App grid (1 bpp, dark pixels black, scaled to the slot).
@@ -203,8 +204,8 @@ def build_container(manifest_obj, pubkey, code_files, data_files, icons=None):
     obj['wrapped_dek_pack'] = wrapped.hex()
     iv = os.urandom(16)
     plain = xtapp.build_xtco(code_files)
-    if len(plain) > xtapp.LICORICE_INMEM_MAX:
-        raise SystemExit(f'code section {len(plain)} bytes exceeds the in-RAM limit {xtapp.LICORICE_INMEM_MAX}')
+    if len(plain) > xtapp.LICORICE_FILE_MAX:
+        raise SystemExit(f'code section {len(plain)} bytes exceeds the streamed-file limit {xtapp.LICORICE_FILE_MAX}')
     code = xtapp.licorice_ctr(dek, iv, plain)
     obj['iv_code'] = iv.hex()
     obj['hmac_code'] = xtapp.licorice_section_hmac(dek, code).hex()
