@@ -117,6 +117,30 @@ def main():
     settings.tap_label('Settings')
     settings.draw()
     shot(settings, '13-settings.png')
+    swipe(settings, -350)
+    shot(settings, '14-settings-engines.png')
+
+    diag = Host(ROOT, workdir(), net=router(routes()))
+    pump(diag)
+    diag.tap(*MENU)
+    diag.draw()
+    diag.tap_label('Settings')
+    diag.draw()
+    diag.tap_label('Diagnostics')
+    diag.draw()
+    shot(diag, '15-diagnostics.png')
+
+    localized = Host(ROOT, workdir(), net=router(routes()))
+    pump(localized)
+    localized.tap(*MENU)
+    localized.draw()
+    localized.tap_label('Settings')
+    localized.draw()
+    for _ in range(8):
+        localized.tap(240, 372)
+    for _ in range(2):
+        localized.tap(240, 312)
+    shot(localized, '16-settings-fr-dark.png')
 
 
 if __name__ == '__main__':
