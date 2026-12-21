@@ -6,6 +6,7 @@ local Fonts = {}
 
 local META = setmetatable({}, { __mode = 'k' })
 local CACHE = setmetatable({}, { __mode = 'k' })
+local FACES = setmetatable({}, { __mode = 'k' })
 local MIN_PX = 8
 local MAX_PX = 96
 local MAX_SAMPLE = 256
@@ -14,6 +15,9 @@ local MAX_CACHE = 64
 function Fonts.clear()
   for key in pairs(CACHE) do
     CACHE[key] = nil
+  end
+  for key in pairs(FACES) do
+    FACES[key] = nil
   end
 end
 
@@ -109,6 +113,36 @@ function Fonts.resolve(fonts, role, sample)
   end)
   if not ok or not valid_font(font) then
     font = base
+  end
+  local face_key
+  if ok and valid_font(font) then
+    local fields_ok, name, fpx, lh = pcall(function()
+      return font.name, font.px, font.line_height
+    end)
+    if fields_ok and name ~= nil then
+      face_key = tostring(role)
+        .. '\0'
+        .. tostring(px)
+        .. '\0'
+        .. tostring(name)
+        .. '\0'
+        .. tostring(fpx)
+        .. '\0'
+        .. tostring(lh)
+    end
+  end
+  if face_key then
+    local faces = FACES[fonts]
+    if not faces then
+      faces = {}
+      FACES[fonts] = faces
+    end
+    local canonical = faces[face_key]
+    if canonical ~= nil then
+      font = canonical
+    else
+      faces[face_key] = font
+    end
   end
   if cache.n >= MAX_CACHE then
     cache = { n = 0 }

@@ -292,18 +292,28 @@ function Layout:flush_line()
     gap = SMALL_GAP
   end
   local step = math.max(self:line_step(font_name), max_lh + gap)
+  local text = table.concat(parts)
+  local line_font = font_name
+  local line_runs_out = line_runs
+  if #line_runs == 1 and line_runs[1].dx == 0 and line_runs[1].text == text then
+    local resolved = line_runs[1].font
+    if resolved ~= nil and resolved ~= font then
+      line_font = resolved
+    end
+    line_runs_out = nil
+  end
   block.first = false
   self.lines[#self.lines + 1] = {
     kind = 'text',
-    text = table.concat(parts),
+    text = text,
     x = x,
     w = self.width,
     y = self.y,
     h = step,
-    font = font_name,
+    font = line_font,
     line_height = math.max(lh, max_lh),
     links = links,
-    runs = line_runs,
+    runs = line_runs_out,
     block = block.kind,
     bg = block.bg,
   }

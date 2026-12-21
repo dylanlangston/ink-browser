@@ -88,10 +88,12 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   100/125/150% zoom, with a guarded fallback to built-in fonts and per-role
   target px metadata for **`src/fonts.lua`**. `src/fonts.lua` splits page text
   into script/emoji/symbol fallback runs, selects fonts with
-  `ctx.fonts:size(px, sample)` over 8..96 px (bounded cache, sanitized
-  ≤256-byte samples, guarded fallback to the base role), and exposes resolved
-  font objects to both layout paths; CSS weight/italic/family have no host
-  selector, and text colour remains 1-bit paper/ink.
+  `ctx.fonts:size(px, sample)` over 8..96 px (bounded 64-entry cache, sanitized
+  ≤256-byte samples, equivalent host faces canonicalized to one object per
+  role/px/face, guarded fallback to the base role), and exposes resolved font
+  objects to both layout paths; single-run streaming lines collapse to one
+  `line.font` reference instead of a per-run table. CSS weight/italic/family
+  have no host selector, and text colour remains 1-bit paper/ink.
   **`src/ui/settings.lua`** renders Settings and its Search engine, Ad
   blocking and Diagnostics submenus with a fixed footer and scrollable rows;
   **`src/ui/icons.lua`** loads bounded 1-bpp glyph definitions from

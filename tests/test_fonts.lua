@@ -201,7 +201,38 @@ eq(#flag_runs, 1, 'regional indicator pair stays one run')
 eq(flag_runs[1].text, '🇺🇸', 'flag text preserved')
 eq(flag_runs[1].font.name, 'Symbols', 'flag uses symbol coverage font')
 
+local fresh_roles = base_fonts()
+local fresh_calls, fresh_made = 0, 0
+local fresh_host = {
+  size = function(_, px)
+    fresh_calls = fresh_calls + 1
+    fresh_made = fresh_made + 1
+    return make_font('Custom', px, px + 4, 10)
+  end,
+}
+Fonts.bind(fresh_roles, fresh_host, { small = 17, medium = 20, large = 26 })
+local fresh_a = Fonts.resolve(fresh_roles, 'medium', 'Hello')
+local fresh_b = Fonts.resolve(fresh_roles, 'medium', 'World')
+eq(fresh_a, fresh_b, 'equivalent host faces share one canonical object')
+eq(fresh_made, 2, 'distinct samples each queried the host once')
+local calls_before_repeat = fresh_calls
+eq(Fonts.resolve(fresh_roles, 'medium', 'Hello'), fresh_a, 'sample cache hits return canonical face')
+eq(fresh_calls, calls_before_repeat, 'sample cache hit avoids host call')
+local stable = true
+for i = 1, 80 do
+  if Fonts.resolve(fresh_roles, 'medium', 'sample' .. i) ~= fresh_a then
+    stable = false
+  end
+end
+check(stable, 'canonical face survives sample cache resets')
+eq(fresh_calls, calls_before_repeat + 80, 'each distinct sample queries the host once')
+local calls_before_clear = fresh_calls
+
 Fonts.clear()
 local after_clear = Fonts.runs(roles, 'medium', 'Latin')
 eq(#after_clear, 1, 'font resolution still works after cache clear')
 eq(after_clear[1].font.name, 'Latin', 'cleared cache resolves the same face')
+Fonts.clear()
+local after_fresh_clear = Fonts.resolve(fresh_roles, 'medium', 'Hello')
+eq(after_fresh_clear.name, 'Custom', 'cache clear rebuilds canonical faces')
+eq(fresh_calls, calls_before_clear + 1, 'cache clear drops cached samples')

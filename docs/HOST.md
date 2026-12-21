@@ -8,8 +8,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 947,888 B package (740,180 B streamed code in five
-  files: 230,510 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy
+  package and the current 948,448 B package (740,748 B streamed code in five
+  files: 245,591 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy
   image-codec module + 297,356 B lazy JS/DOM module + 112,707 B lazy CSS/SVG
   module, plus 205,373 B DATA) launched and ran in QEMU on XTOS Licorice
   26121904; the bundle still has to fit the Lua heap and per-file streamed
@@ -82,8 +82,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   are computed but the host exposes no selector for them; CSS `font-size` maps
   to the small/medium/large roles. `src/fonts.lua` splits page runs by
   script/emoji/symbol clusters, resolves sample-aware fallback through
-  `size(px, sample)` with a bounded cache and guarded base-role fallback, and
-  `src/zoom.lua` binds 100/125/150% target px metadata. Both text renderers
+  `size(px, sample)` with a bounded 64-entry cache, canonicalizes equivalent
+  host faces to one object per role/px/face, and uses guarded base-role
+  fallback; single-run lines omit per-run tables. `src/zoom.lua` binds
+  100/125/150% target px metadata. Both text renderers
   measure and draw per-run fonts and floor line boxes to the selected font's
   `line_height`; UI chrome stays on `ctx.fonts.small/medium/large`. No custom
   image atlas is bundled: per-glyph 1-bpp XIC images are impractical for
