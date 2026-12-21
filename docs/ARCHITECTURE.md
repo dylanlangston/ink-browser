@@ -20,7 +20,8 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    ├─ if HTML <= 256 KB and contains <script>:
    │    DOM.build ──► JSVM (bytecode compile + sliced execution)
    │       ├─ inline scripts + adblock-filtered external scripts
-   │       ├─ DOM APIs, events, document.write, timers
+   │       ├─ modern JS subset + DOM APIs, events, forms, tables, traversal
+   │       ├─ WebState storage/cookies/cache/charset + fetch/XHR
    │       └─ mutated DOM serialized back to HTML
    │
    ├─ else if HTML <= 128 KB and a <style> block uses CSS box/table/
@@ -35,7 +36,7 @@ Parser.parse (streaming fallback)
    ├─ prescan: collect <style> blocks + detect <main>
    ├─ Tokenizer.run: streaming tokens in 32 KB buffers
    ├─ Adblock.match / Adblock.hidden: skip ad images and ad containers
-   ├─ CSS.decls: small stylesheet cascade
+   ├─ CSS.decls: shared selector engine + small stylesheet cascade
    └─ Layout: wrap words into positioned lines, link spans, image boxes
    │
    ▼
@@ -74,8 +75,13 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   mode and cycles auto/light/dark.
 - **`src/net.lua`** wraps `ctx.net:request`: one in-flight request, `busy`
   retry timer, manual redirect handling, per-host User-Agent selection (mobile
-  by default, desktop override), saved-file size checks, error mapping and
-  cancellation.
+  by default, desktop override), saved-file size checks, response charset
+  decoding, persistent HTTP cache (validators plus `Cache-Control: max-age`
+  freshness), cookies, error mapping and cancellation.
+  **`src/http_cache*.lua`**, **`src/cookies*.lua`**, **`src/charset.lua`**,
+  **`src/web_state*.lua`**, **`src/web_fetch.lua`**, **`src/web_xhr.lua`** and
+  **`src/web_client.lua`** hold the cache index/body, cookie parser/store, text
+  charset sniffing/transcoding, Web Storage, and async fetch/XHR bridge.
 - **`src/adblock.lua`**, **`src/adblock/pattern.lua`**,
   **`src/adblock/lists.lua`**, **`src/adblock/parse.lua`**,
   **`src/adblock/store.lua`** and **`src/adblock/rules.lua`** provide the
@@ -98,9 +104,10 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   callbacks. It handles comments, raw-text elements (`script`, `style`,
   `title`, `svg`, `textarea`), quoted attributes and chunk boundaries. Only
   layout-relevant attributes are kept.
-- **`src/css.lua`** parses the relevant CSS subset and caches simple-selector
-  matches. `@media`/`@supports` blocks are skipped; later and more specific
-  rules win.
+- **`src/css.lua`** parses the relevant CSS subset for the streaming text
+  path, using `src/css_selector.lua` for full selector matching and caching
+  per-element/ancestor/attribute signatures. `@media`/`@supports` blocks are
+  skipped; later and more specific rules win.
 - **`src/css_values.lua`**, **`src/css_selector.lua`** and
   **`src/css_style.lua`** implement the rich CSS pipeline: colour/length
   parsing, shorthand expansion, property validation and CSS error recovery,
@@ -122,18 +129,25 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   control and fixed-position ops).
 - **`src/html/parser.lua`** turns tokens into layout calls. It prefers content
   inside `<main>` when present, skips hidden/skipped subtrees, resolves links
-  and images, captures forms (`hidden`, text/search inputs, selected
-  `<option>`) and special-cases `<pre>`, lists and tables.
+  and images (including bounded data-URI images), captures forms (`hidden`,
+  text/search inputs, selected `<option>`), keeps an ancestor stack for full
+  selector matching and special-cases `<pre>`, lists and tables.
 - **`src/layout.lua`** does the word wrapping and stores only positioned lines
   and compact link spans. Long tokens are split at UTF-8 boundaries; images
   reserve fixed boxes so loading does not reflow text.
-- **`src/images.lua`** downloads image URLs sequentially, decodes small
-  JPEG/PNG/BMP with the host decoder and larger/WebP/GIF with the Lua codecs,
+- **`src/images.lua`** downloads image URLs sequentially (or decodes data
+  URIs locally), decodes JPEG/PNG/BMP up to 512 KB input natively at the layout
+  box size (capped at 480 px), and handles WebP/GIF with the Lua codecs; it
   tracks live images and releases them on navigation.
-- **`src/js/*`** is the Lua JavaScript subset: `lexer.lua`, `compiler.lua`
-  (single-pass bytecode compiler), `values.lua` (value/object/operator model),
-  `builtins.lua`, `vm.lua` (resumable stack VM with call frames and catch
-  handlers) and `dom.lua` (bounded DOM builder/serializer plus JS DOM bridge).
+- **`src/js/*`** is the Lua JavaScript subset: an optimized byte-scanning
+  `lexer.lua`, `compiler.lua` (single-pass bytecode compiler), `values.lua`
+  (value/object/operator model), `builtins.lua`/`builtins_extra.lua` (modern
+  syntax/builtins, Promise, Map/Set, regex), `vm.lua` (batched resumable stack
+  VM with call frames and catch handlers), `dom.lua` with
+  `dom_selectors/attrs/events/forms/tables/traversal.lua` (bounded DOM
+  builder/serializer and JS DOM bridge including computed styles and canvas/video
+  APIs), plus `web_codec`/`web_storage`/`cookies`/`http_cache`/`charset` and the
+  `web_client`/`web_xhr`/`web_fetch`/`web_window` bridge.
 - **`src/view.lua`** draws the minimal top bar (back/forward chevrons, URL pill
   with stop/reload, menu dots), the menu/JS-step overlay, page
   content, links and forms, and registers hit regions. Page text uses
@@ -233,14 +247,17 @@ renderer.
 - If the document contains a `<main>` element, only that subtree is laid out
   (title/base/CSS still come from the full document). Otherwise the whole body
   is rendered.
-- Images that are SVG, tiny placeholders or smaller than 48×48 icons are
-  skipped so the 6-image per-page budget goes to content.
+- Network images that are SVG, tiny placeholders or smaller than 48×48 icons
+  are skipped so the 6-image per-page budget goes to content; data-URI images
+  bypass the network budget and skip only the 2 px placeholder filter.
 - CSS is evaluated in a prescan so styles that appear after `<main>` (common
   in server-rendered portals) still apply to elements earlier in the document.
 - Pages with scripts use the DOM path only up to 256 KB; larger pages keep the
   fast streaming path. Script caps: 192 KB per script, 12 scripts and 200 KB
   total per page, 80k bytecode instructions compiled, 1M VM steps per script,
-  400 timer callbacks and 20 DOM re-renders.
+  400 timer callbacks and 32 DOM re-renders. DOM pages use the bounded
+  builder (3500 nodes, 128 KB text) and support storage/cookies/cache/charset
+  plus fetch/XHR through the same sliced task and re-render lifecycle.
 - Rich CSS layout uses the bounded DOM builder (3500 nodes, 128 KB text) and
   caps stylesheets at 192 rules / 64 KB, declarations at 96 per block, boxes
   at 4096, floats and positioned boxes at 256, lines at 4096, PNG data-URI
@@ -258,5 +275,6 @@ renderer.
 - External scripts are fetched with the normal saved-file network path and
   executed in document order, after adblock filtering; syntax/runtime errors
   are logged and skipped.
-- The Acid3 suite executes and currently scores 60/100 in the host harness; the
-  remaining DOM/CSSOM/SVG/Range/RegExp surface is documented in the README.
+- The Acid3 suite executes and currently scores 61/100 in the host harness
+  (42/100 on the XTOS 26121904 QEMU firmware); the remaining DOM/CSSOM/SVG and
+  layout surface is documented in the README.

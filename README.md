@@ -23,7 +23,7 @@ fixtures remain for deterministic unit/UI edge-case tests).
 
 |  |  |  |
 |---|---|---|
-| <img src="screenshots/03-article-history.png" width="160" alt="Article features and links"><br>Long articles | <img src="screenshots/05-dark-mode.png" width="160" alt="Dark mode"><br>Dark mode | <img src="screenshots/06-acid3.png" width="160" alt="Acid3 test page running in Ink Browser with a 60/100 score"><br>Acid3 (60/100) |
+| <img src="screenshots/03-article-history.png" width="160" alt="Article features and links"><br>Long articles | <img src="screenshots/05-dark-mode.png" width="160" alt="Dark mode"><br>Dark mode | <img src="screenshots/06-acid3.png" width="160" alt="Acid3 test page running in Ink Browser"><br>Acid3 |
 | <img src="screenshots/07-javascript.png" width="160" alt="A scripted page changed by inline and external JavaScript"><br>Scripted page | <img src="screenshots/08-menu.png" width="160" alt="Open browser menu with Home, Reload and Step JS"><br>Menu | <img src="screenshots/09-menu-step-js-on.png" width="160" alt="Menu with Step JS enabled"><br>Step JS enabled |
 | <img src="screenshots/10-js-step.png" width="160" alt="JavaScript single-step overlay"><br>JS stepping | <img src="screenshots/11-hackernews.png" width="160" alt="Hacker News front page"><br>Hacker News | <img src="screenshots/12-duckduckgo.png" width="160" alt="DuckDuckGo Lite search results"><br>DuckDuckGo Lite |
 | <img src="screenshots/13-settings.png" width="160" alt="Settings view with home page, adblock, theme, language and diagnostics"><br>Settings | <img src="screenshots/14-settings-engines.png" width="160" alt="Search engine submenu in Settings"><br>Search engine | <img src="screenshots/15-diagnostics.png" width="160" alt="Diagnostics view with log level, export and clear controls"><br>Diagnostics |
@@ -37,17 +37,24 @@ fixtures remain for deterministic unit/UI edge-case tests).
 ## What works
 
 - **Real HTTP/HTTPS over the host network API**: redirects, saved-page
-  streaming for pages larger than the 128 KB in-memory response cap, and
-  cancellation.
+  streaming for pages larger than the 128 KB in-memory response cap,
+  cancellation, persistent HTTP cache with ETag/Last-Modified revalidation and
+  `Cache-Control: max-age` freshness reuse, cookies, and response charset
+  decoding (`UTF-8`, header and `<meta>` charset sniffing).
 - **A streaming HTML reader**: tags become a bounded, positioned line layout as
   they are tokenized. `<main>` is preferred when a page has one, with a
   full-body fallback. Pages with inline scripts use a bounded DOM bridge and
   serialize back to the same layout path.
-- **A JavaScript subset and DOM**: a Lua bytecode compiler and resumable VM
-  supports ES5-style values, closures, prototypes, arrays, objects, strings,
-  JSON, basic RegExp/Date, errors, `try`/`catch` and a small DOM API. Inline
-  scripts and same-page external `<script src>` files are downloaded and run
-  in order, with timers, event listeners and `document.write`; DOM changes
+- **A JavaScript subset and DOM**: a fast Lua bytecode compiler and resumable
+  VM supports closures, prototypes, arrays, objects, strings, JSON, classes and
+  inheritance, arrow functions, `let`/`const`, template literals, spread/rest,
+  destructuring, `Map`/`Set`, `Promise` microtasks, RegExp construction and
+  captures, optional chaining, nullish coalescing, errors, `try`/`catch` and a
+  broad bounded DOM API (selectors, attributes, events, forms, tables,
+  traversal/`Range`, `classList`, `dataset`, `StorageEvent`, canvas 2D context
+  and video element methods). Inline scripts and same-page external
+  `<script src>` files are downloaded and run in order, with timers, event
+  listeners, `fetch`/`XMLHttpRequest` and `document.write`; DOM changes
   re-render the page. Script size, instruction and timer caps keep runaway
   scripts inside the heap and watchdog budget.
 - **CSS1/CSS2 layout for Acid1 and Acid2**: pages up to 128 KB whose
@@ -68,10 +75,12 @@ fixtures remain for deterministic unit/UI edge-case tests).
   Acid2 smiley face verified by geometry/paint assertions and the UI scroll
   test (see [screenshots/14-acid1.png](screenshots/14-acid1.png) and
   [screenshots/17-acid2.png](screenshots/17-acid2.png)). Normal, large and
-  scripted pages keep the fast streaming text renderer; the small CSS subset
+  scripted pages keep the fast streaming text renderer, whose CSS path now
+  uses the same selector engine (tag/class/id, attribute and combinator
+  selectors) and supports a bounded subset of layout/styling declarations
   (`display`, `visibility`, `font-size`, `text-align`, `white-space`,
-  validated `color`) still applies there. Linked stylesheets are not fetched;
-  the Acid2 appendix stylesheet uses an inline `data:text/css` URI.
+  validated `color`). Linked stylesheets are not fetched; the Acid2 appendix
+  stylesheet uses an inline `data:text/css` URI.
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
   URL pill with an in-pill stop/reload control, and a menu with
   Home, Reload, Save page, Zoom, Desktop site, Share, Settings and a
@@ -149,18 +158,20 @@ fixtures remain for deterministic unit/UI edge-case tests).
   guard-host toast, and clears the log buffer and file.
 - **Images and unsupported content**: images show a bordered placeholder with
   their alt text while loading (and an unavailable state if decoding or fetching
-  fails). Unsupported embeds such as `iframe`, `object`, `embed`, `video`,
-  `audio` and `canvas` render a labelled placeholder instead of silently
-  vanishing.
+  fails). Data-URI images decode through the native image decoder without a
+  network request. Unsupported markup embeds such as `iframe`, `object`,
+  `embed`, `video`, `audio` and `canvas` render a labelled placeholder instead
+  of silently vanishing; scripts still get bounded DOM canvas/video APIs.
 - **Lightweight forms**: text/search inputs and `<textarea>` fields submit GET
   or POST forms with hidden fields and selected `<select>` defaults — enough
   for the Wikipedia portal search and simple HTML search engines. Real
   captured sites Hacker News and DuckDuckGo Lite are covered by UI tests and
   screenshots; Google's current JS-only SERP is not supported, and old Reddit
   returned HTTP 403 from this network.
-- **Images**: JPEG/PNG/BMP through the host decoder when small; GIF/WebP via
-  the Lua codecs. Images are loaded in the background, capped per page and
-  released on navigation to stay inside the host's 8-image limit.
+- **Images**: JPEG/PNG/BMP through the host decoder up to 512 KB input,
+  decoded at the layout box size (capped at 480 px); GIF/WebP via the Lua
+  codecs. Images are loaded in the background, capped per page and released on
+  navigation to stay inside the host's 8-image limit.
 - **E-ink friendly**: follows the host light/dark display setting by default
   with optional theme override, uses large touch targets and keeps work sliced
   so the watchdog can run. Matching OPDS Browser conventions, the top bar and
@@ -170,17 +181,19 @@ fixtures remain for deterministic unit/UI edge-case tests).
 
 ## Not in this baseline
 
-- **JavaScript is a practical subset, not a complete browser engine.** Modern
-  bundle syntax such as arrow functions, classes, modules, async/await and
-  template literals is rejected (scripts that fail to compile are skipped and
-  logged). There are no getters/setters, no full RegExp engine, no
-  `NodeIterator`/`TreeWalker`/`Range`, no SVG/canvas, and external scripts are
-  limited to 192 KB each / 12 scripts per page.
-- **Acid3 runs** with the built-in suite and currently scores **60/100** in the
-  host test harness ([screenshot](screenshots/06-acid3.png)) and **43/100** on
-  the XTOS 26121904 firmware under QEMU. It needs the remaining
-  DOM/CSSOM/SVG/RegExp features above to go higher; the score is shown honestly
-  rather than hidden.
+- **JavaScript is a practical subset, not a complete browser engine.** It
+  supports the modern syntax and DOM/Web APIs listed above, but ES modules,
+  async/await and some newer syntax are rejected (scripts that fail to compile
+  are skipped and logged). SVG/canvas exist as namespace/context DOM APIs
+  rather than a painted SVG/canvas renderer, and external scripts are limited
+  to 192 KB each / 12 scripts / 200 KB total per page; DOM re-renders are
+  capped at 32.
+- **Acid3 runs** with the built-in suite and currently scores **61/100** in the
+  host test harness and **42/100** on the XTOS 26121904 firmware under QEMU
+  (the screenshot in [screenshots/06-acid3.png](screenshots/06-acid3.png) is
+  refreshed by the screenshot pipeline). It needs the remaining
+  DOM/CSSOM/SVG/RegExp and layout features above to go higher; the score is
+  shown honestly rather than hidden.
 - **Rich CSS layout is a focused CSS1/CSS2.1 engine, not a full browser.**
   Linked stylesheets are not fetched (data-URI CSS links are); backgrounds are
   decoded from PNG data URIs, with repeated/transparent tiles approximated as
@@ -204,12 +217,12 @@ fixtures remain for deterministic unit/UI edge-case tests).
   instruction per tap (menu → Step JS); it is meant for debugging small pages.
 - No cookies/auth UI yet (the network layer supports basic auth headers).
 - **Ad blocking is a bounded filter engine, not a full EasyList
-  implementation.** It filters images and external scripts only (the JS
-  subset has no `fetch`/XHR), parses basic global cosmetic class/id rules and
-  bundled data attributes rather than a CSS selector engine, skips `$` options,
-  regex filters and domain-scoped cosmetic rules, does not auto-update on a
-  schedule, and caps downloaded lists at 256 KB, 512 network rules and 256
-  cosmetic rules to stay inside the heap.
+  implementation.** It filters images and external scripts (not `fetch`/XHR
+  subresources), parses basic global cosmetic class/id rules and bundled data
+  attributes rather than a CSS selector engine, skips `$` options, regex
+  filters and domain-scoped cosmetic rules, does not auto-update on a schedule,
+  and caps downloaded lists at 256 KB, 512 network rules and 256 cosmetic rules
+  to stay inside the heap.
 - Downloads stay in the app file sandbox (`/AppFiles/inkbrowser`), with no
   public Downloads folder, history list or progress bar; Save page re-fetches
   the URL rather than saving script-mutated DOM state.
@@ -231,7 +244,7 @@ make check     # format, lint, Lua unit tests on three number models, UI tests
 make package   # dist/inkbrowser.xtapp
 make shots     # refresh screenshots/ from the demo fixtures
 make flows     # refresh animated GIF tours in screenshots/flows/
-make compliance # run the pinned HTML/CSS/JS feature scorecard (24/47 baseline)
+make compliance # run the pinned HTML/CSS/JS feature scorecard (96/96 baseline)
 ```
 
 The UI tests drive the app through [tools/harness.py](tools/harness.py), a
@@ -240,7 +253,7 @@ host-stub sandbox that mimics the InkApp API. For live testing, see
 firmware under QEMU with the network agent from the `x4pro-emu` fork.
 
 The current compliance baseline is tracked in [docs/COMPLIANCE.md](docs/COMPLIANCE.md)
-(24/47 WPT-style smoke checks). Code layout and limits are described in
+(96/96 WPT-style smoke checks). Code layout and limits are described in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 and [docs/HOST.md](docs/HOST.md). Style rules follow [docs/STYLE.md](docs/STYLE.md).
 `fixtures/acid1.html` is the W3C CSS1 test5526c document captured from

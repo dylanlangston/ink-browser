@@ -8,6 +8,19 @@ Research pass on the XTOS Licorice 26121904 firmware (flash dump patched for net
 as a performance number. All probes and prototypes are in `/tmp/opencode/perf-lab`; the optimized
 VM prototype is committed alongside this report in `docs/perf/`.
 
+## Implementation status (post-report)
+
+The first three performance targets have been implemented after this research
+pass: the batched range-dispatched JS VM and byte scanning lexer are in
+`src/js/vm.lua` and `src/js/lexer.lua`, and native images now decode at the
+layout box size with a 512 KB input cap (`src/images.lua`). In QEMU on the same
+firmware, Acid3 `page: ready` guest time dropped from 23.4 s to 18.3 s and
+`page: settled` dropped from 30.4 s to 24.9 s after those changes. Additional
+web-platform streams landed alongside them (HTTP `max-age` freshness, complex
+CSS selectors/computed styles, data-URI images, canvas/video DOM APIs), moving
+the pinned compliance suite to 96/96. Lazy code-splitting, native QR/JSON
+bridges and layer caching remain future work from the prioritized list.
+
 ## Executive summary
 
 | # | Opportunity | Verified effect | Effort | Risk |

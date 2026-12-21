@@ -65,15 +65,21 @@ On the Licorice 26121904 emulator with the network agent:
 - The new minimal top bar (back/forward chevrons, URL pill with in-pill reload,
   menu dots) rendered on the device.
 - The portal's external JavaScript files were downloaded via the saved-file
-  path; modern bundle syntax failed to compile and was logged/skipped, and the
+  path; an unsupported modern bundle syntax error was logged/skipped and the
   page still rendered. The JavaScript subset, DOM bridge, timers, external
-  scripts, single-step mode and Acid3 (60/100 in the host harness) are covered
+  scripts, single-step mode and Acid3 (61/100 in the host harness) are covered
   by the host-stub UI and Lua tests.
-- Acid3 fetched from a local HTTP server through slirp's `10.0.2.2` gateway
-  runs on the device firmware and settled at **43/100** with no visible FAIL.
-  The timer-driven re-render race during initial layout was found and fixed on
-  this run; `setTimeout` timers and DOM re-renders were also verified with a
-  small local timer page.
+- Acid1 fetched from a local HTTP server through slirp's `10.0.2.2` gateway
+  renders its 74 rich CSS ops on the firmware (screenshot verified). Acid2
+  renders 667 rich ops and the CSS2.1 smiley face on the firmware (scrolled
+  screenshot verified). Acid3 runs on the device firmware, settles after 32
+  DOM re-renders at **42/100** with no visible FAIL and no memory errors after
+  adding guarded `ctx.gc:collect()` calls around serialization/re-renders.
+- The page-lifecycle log markers (`page: open`, `page: ready`, `page: settled`)
+  are emitted and flushed to `browser.log`; the QEMU test driver polls those
+  markers for synchronization instead of relying on fixed sleeps. A 639 KB
+  streamed code-section package (803 KB package with DATA) launched and rendered
+  the Acid suite on the same firmware.
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot
@@ -94,22 +100,22 @@ On the Licorice 26121904 emulator with the network agent:
   fetched live `https://www.wikipedia.org/`, ran its scripts and laid out the
   portal. This removes the old 512 KB in-RAM code-section packing ceiling; the
   host still streams each code file with a 1 MB limit and keeps the 1 MB heap.
-- Google's current pages are JS-only (or an unsupported-browser page for old
-  user agents) and old Reddit returned HTTP 403 from this network, so neither
-  was validated as working.
+- `https://adblock-tester.com/` loaded on the device (139 lines) and its log
+  recorded blocked tracking scripts (for example Google AdSense/GTM, Yandex
+  Metrika and Hotjar). Wikipedia, Hacker News and the adblock test site all
+  emitted both `page: ready` and `page: settled` markers.
+- Old Reddit (`https://old.reddit.com/`) redirected to a login URL
+  (`login/?reason=lor2&...`, one line), and Google's current JS-only page did
+  not validate as working; the latter also failed transiently with a host
+  network error in one run.
 
 The host's `ctx.input:text` keyboard has not been exercised through QEMU yet;
-address/form editing is covered by the host-stub UI suite. The built-in
-ad/tracker blocker and its Settings toggle, and file downloads (streamed
-copies, status banner, cancellation and Save page), have been verified in the
-Lua and host-stub suites but not separately on the QEMU firmware. Per-site
-zoom (including the `ctx.fonts:size` path), per-site desktop User-Agent
-switching, and the long-press link QR menu are also covered by Lua and
-host-stub UI tests only, not yet verified on the QEMU firmware. Acid1 and Acid2
-are rendered by the rich CSS layout path and verified in the Lua geometry/paint
-tests, host-stub UI tests and `screenshots/14-acid1.png` /
-`screenshots/17-acid2.png`; neither has been separately checked on the QEMU
-firmware.
+address/form editing is covered by the host-stub UI suite. File downloads
+(streamed copies, status banner, cancellation and Save page), per-site zoom
+(including the `ctx.fonts:size` path), per-site desktop User-Agent switching
+and the long-press link QR menu are covered by Lua and host-stub UI tests; the
+adblock test site loaded on QEMU, while the Settings toggle itself was
+exercised only through the host-stub suite.
 
 ## Browser emulator / site
 

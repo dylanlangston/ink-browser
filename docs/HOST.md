@@ -7,9 +7,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   saved file and stream-parse it. Layout stores only compact positioned lines.
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
-  decrypted per file. A 560 KB single-entry bundle and a 544 KB two-file
-  streamed package both launched and ran in QEMU on XTOS Licorice 26121904; the
-  bundle still has to fit the Lua heap and per-file streamed limit.
+  decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
+  package and the current 803 KB package (639 KB code + 162 KB DATA) launched
+  and ran in QEMU on XTOS Licorice 26121904; the bundle still has to fit the
+  Lua heap and per-file streamed limit.
 - **No `io`, `os`, `package`, `load`, `loadstring` or `collectgarbage`.** The
   host runs Lua 5.5 with `ctx.gc:collect()` if GC is ever needed.
 - **`ctx.files` is rooted at `/AppFiles/<app_id>`** (`/AppFiles/inkbrowser`).
@@ -46,9 +47,11 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Runtime images:** at most 8 images (524288 bytes total) per session.
   Ink Browser releases all page images on every navigation and caps itself at
   6 loaded images per page.
-- **Native image decoding** handles small JPEG/PNG/BMP (the app only hands it
-  files up to 128 KB). GIF and WebP are decoded by the bundled Lua codecs to
-  BMP/PNG and then decoded natively; lossless WebP (VP8L) is not supported.
+- **Native image decoding** handles JPEG/PNG/BMP (the app passes inputs up to
+  512 KB and decodes at the layout box size with `max_w`/`max_h`, capped at
+  480 px). GIF and WebP are decoded by the bundled Lua codecs to BMP/PNG and
+  then decoded natively; lossless WebP (VP8L) is not supported. Data-URI images
+  are decoded locally through the same native path without network I/O.
 - **Fonts:** `ctx.fonts.small/medium/large` have `measure(text)` and
   `line_height`. Layout measures words during parsing inside sliced async
   tasks; drawing is synchronous. Per-site zoom builds scaled font sizes through
@@ -62,15 +65,21 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   pixels / 256 KB inflated and 8000 draw ops. Fixed content wider than 480 px is
   uniformly shrunk to fit; colours and decoded image pixels become paper/ink
   fills or ordered-dither patterns for the 1-bit display without consuming the
-  8 runtime-image host slots.
+  8 runtime-image host slots. The streaming text path shares the same selector
+  engine for tag/class/id, attribute and combinator selectors; script DOM
+  computed styles resolve inline and stylesheet values for width/height,
+  float, position and other declarations, and expose bounded canvas 2D/video
+  element APIs.
 - **Watchdog/budget:** long work is sliced through `Async` checkpoints
   (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
   parsing, image decoding and JS VM execution can yield. The JS layer adds
   explicit caps: DOM pages up to 256 KB, scripts up to 192 KB each, 12 scripts /
   200 KB total per page, 80k compiled instructions, 1M VM steps per script, 400
-  timer callbacks and 20 DOM re-renders. Timer-driven re-renders serialize the
+  timer callbacks and 32 DOM re-renders. Timer-driven re-renders serialize the
   bounded DOM, write a temporary HTML file, and re-enter the normal parser
-  synchronously from the timer callback.
+  synchronously from the timer callback. `fetch`/XHR responses are scheduled
+  through the page task queue; Web Storage, cookies, HTTP cache and charset
+  decoding share the same `ctx.files` sandbox.
 - **Settings:** stored in `settings.cfg` (max 48 KB, read in one bounded call)
   under the app's `ctx.files` directory (`home`, `engine`, `adblock=on|off`,
   `lang=auto|<locale>`, `theme=auto|light|dark`,
@@ -86,7 +95,7 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Localization and diagnostics:** locale catalogs live in `data/locale_*.txt`
   and are packed into the `.xtapp` DATA section (XTDT, read through
   `ctx.package:read` on 26121904 and `ctx.data:read_text` on older APIs),
-  keeping ~106 KB of minified code out of the 512 KB code section. An optional
+  keeping ~106 KB of minified code out of the code section. An optional
   `locale_<code>.txt` in `ctx.files` (`/AppFiles/inkbrowser/`) overrides
   packaged keys per-key before falling back to the packaged catalog and the
   inline English catalog in `src/i18n_data/en.lua`. Catalogs are selected from
