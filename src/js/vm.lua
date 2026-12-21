@@ -1,7 +1,3 @@
-if package and package.loaded and package.loaded['src/js/vm.lua'] then
-  return package.loaded['src/js/vm.lua']
-end
-
 -- Resumable stack VM for the Lua JavaScript subset.
 local Compiler = dofile('src/js/compiler.lua')
 local Op = dofile('src/js/opcodes.lua')
@@ -1571,9 +1567,5 @@ end
 
 VM.call_native = call_native
 VM.lookup_var = lookup_var
-
-if package and package.loaded then
-  package.loaded['src/js/vm.lua'] = VM
-end
 
 return VM

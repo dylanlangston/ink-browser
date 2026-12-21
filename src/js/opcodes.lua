@@ -1,7 +1,3 @@
-if package and package.loaded and package.loaded['src/js/opcodes.lua'] then
-  return package.loaded['src/js/opcodes.lua']
-end
-
 -- Numeric opcodes shared by the JS compiler and VM.
 local Op = {}
 local names = {
@@ -97,8 +93,4 @@ for i, name in ipairs(names) do
   Op[name] = i
 end
 Op.NAMES = names
-if package and package.loaded then
-  package.loaded['src/js/opcodes.lua'] = Op
-end
-
 return Op

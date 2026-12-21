@@ -1,7 +1,3 @@
-if package and package.loaded and package.loaded['src/js/url_builtins.lua'] then
-  return package.loaded['src/js/url_builtins.lua']
-end
-
 local V = dofile('src/js/values.lua')
 local UNDEF, NULL = V.UNDEF, V.NULL
 
@@ -674,14 +670,6 @@ function UrlExtra.install(rt)
       return resolve_url(input, base) ~= nil
     end, 1)
   )
-
-  if package and package.loaded then
-    package.loaded['src/js/url_builtins.lua'] = UrlExtra
-  end
-end
-
-if package and package.loaded then
-  package.loaded['src/js/url_builtins.lua'] = UrlExtra
 end
 
 return UrlExtra

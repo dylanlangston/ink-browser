@@ -75,6 +75,7 @@ local function build_boxes(node, styles, pseudos, base, counter, parent_style)
     return root
   elseif node.type == 'text' then
     if counter.n >= MAX_BOXES then
+      counter.limited = true
       return nil
     end
     counter.n = counter.n + 1
@@ -85,6 +86,7 @@ local function build_boxes(node, styles, pseudos, base, counter, parent_style)
       return nil
     end
     if counter.n >= MAX_BOXES then
+      counter.limited = true
       return nil
     end
     counter.n = counter.n + 1
@@ -577,6 +579,8 @@ local function place_float(child, side, parent, parent_env, cx, ypos, content_h)
       right = placed_x + ow,
       bottom = candidate + oh,
     }
+  else
+    fctx.limited = true
   end
 end
 
@@ -689,6 +693,8 @@ local function layout_table_box(box, cx, cy, cb_w, cb_h, child_env, env, content
       if cs.position == 'absolute' or cs.position == 'fixed' then
         if #box.positioned < MAX_POSITIONED then
           box.positioned[#box.positioned + 1] = child
+        else
+          box.limited = true
         end
       elseif cs.float == 'none' then
         local d = cs.display
@@ -888,6 +894,8 @@ local function flow_items(box, cx, cy)
         child.static_y = cy + child.m.top
         if #box.positioned < MAX_POSITIONED then
           box.positioned[#box.positioned + 1] = child
+        else
+          box.limited = true
         end
       else
         items[#items + 1] = child
@@ -999,6 +1007,8 @@ layout_box = function(box, x, y, cb_w, cb_h, env, opts)
         if child.style and #inline_items < MAX_ITEMS then
           inline_items[#inline_items + 1] =
             { kind = 'text', text = child.text or '', style = child.style, link = box.link }
+        elseif child.style then
+          box.limited = true
         end
       elseif Inline.is_inline(child) then
         Inline.collect(child, nil, inline_items)
@@ -1012,6 +1022,8 @@ layout_box = function(box, x, y, cb_w, cb_h, env, opts)
             child.static_y = flow_edge + set_value(pending) + child.m.top
             if #box.positioned < MAX_POSITIONED then
               box.positioned[#box.positioned + 1] = child
+            else
+              box.limited = true
             end
           elseif cs.float == 'left' or cs.float == 'right' then
             local float_y = flow_edge + set_value(pending)
@@ -1150,7 +1162,8 @@ function Box.build(doc, fonts, width, height, text_scale, opts)
     height = height,
     stylesheets = opts and opts.stylesheets,
   })
-  local root = build_boxes(doc, styles, pseudos, doc.base, { n = 0 }, nil)
+  local counter = { n = 0 }
+  local root = build_boxes(doc, styles, pseudos, doc.base, counter, nil)
   local html_box = find_tag(root, 'html')
   if not html_box then
     html_box = root
@@ -1165,7 +1178,11 @@ function Box.build(doc, fonts, width, height, text_scale, opts)
   measure_box(html_box, width, { block_flow = true })
   layout_box(html_box, 0, 0, width, height, env, { measured = true, bfc = true })
   local max_x, box_max_x, max_y = width, width, 0
+  local limited = counter.limited == true or env.limited == true or env.fctx.limited == true
   local function scan(box)
+    if box.limited then
+      limited = true
+    end
     if not box.laid then
       return
     end
@@ -1218,6 +1235,7 @@ function Box.build(doc, fonts, width, height, text_scale, opts)
     box_max_x = box_max_x,
     max_y = max_y,
     title = Style.trim(title:gsub('%s+', ' ')),
+    limited = limited,
   }
 end
 

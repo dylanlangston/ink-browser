@@ -38,6 +38,7 @@ function Layout.build(doc, fonts, width, height, opts)
   end
   return {
     rich = true,
+    limited = built.limited == true or ops._limited == true,
     ops = ops,
     scale = scale,
     width = width,

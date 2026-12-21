@@ -1,23 +1,20 @@
 -- Navigation, page loading, JavaScript execution and document lifetime.
 local S = dofile('src/state.lua')
+local Heap = dofile('src/heap.lua')
 local Async = dofile('src/async.lua')
 local NET = dofile('src/net.lua')
 local URL = dofile('src/url.lua')
 local Adblock = dofile('src/adblock.lua')
-local Store = dofile('src/adblock/store.lua')
 local Settings = dofile('src/settings.lua')
 local Zoom = dofile('src/zoom.lua')
 local Stream = dofile('src/stream.lua')
 local Layout = dofile('src/layout.lua')
 local Parser = dofile('src/html/parser.lua')
-local DOM
 local Lazy = dofile('src/lazy.lua')
 local History = dofile('src/history.lua')
 local Bookmarks = dofile('src/bookmarks.lua')
-local JSVM
-local JSV
-local Images = dofile('src/images.lua')
-local Downloads = dofile('src/downloads.lua')
+local Images, Downloads, Store
+local DownloadType = dofile('src/download_type.lua')
 local Cache = dofile('src/http_cache.lua')
 local LOG = dofile('src/log.lua')
 local I18N = dofile('src/i18n.lua')
@@ -41,10 +38,12 @@ Browser.MAX_SCRIPT_STEPS = 1000000
 Browser.MAX_TIMER_RUNS = 400
 Browser.MAX_TIMER_FIRES = 160
 Browser.MAX_RERENDERS = 256
+Browser.SCRIPT_HEAP_RESERVE = 400 * 1024
+Browser.RICH_HEAP_RESERVE = 360 * 1024
 Browser.DESKTOP_WIDTH = 1024
 Browser.DESKTOP_MAX_WIDTH = 2048
 
-local job, gen, counter, render_counter = nil, 0, 0, 0
+local job, gen, counter = nil, 0, 0
 local url_scroll_gen = 0
 
 local function stop_url_scroll()
@@ -149,11 +148,9 @@ local function T(key, vars)
 end
 
 local function toast(msg)
-  if S.ctx and S.ctx.dialog and S.ctx.dialog.toast then
-    pcall(function()
-      S.ctx.dialog:toast(msg)
-    end)
-  end
+  pcall(function()
+    S.ctx.dialog:toast(msg)
+  end)
 end
 
 local function ua_for(url)
@@ -169,6 +166,11 @@ local function remove(name)
       S.ctx.files:remove(name)
     end)
   end
+end
+
+local function next_temp(prefix)
+  counter = counter + 1
+  return prefix .. tostring(counter % 1000) .. '.tmp'
 end
 
 local function write_file(name, text)
@@ -193,45 +195,141 @@ end
 
 local function collect_gc()
   pcall(function()
-    if S.ctx and S.ctx.gc then
-      S.ctx.gc:collect()
-    end
+    S.ctx.gc:collect()
   end)
 end
 
 local function drop_lazy()
-  DOM, JSVM, JSV = nil, nil, nil
+  if Script then
+    Script.clear_runtime()
+  end
   Lazy.clear()
   collect_gc()
 end
 
-local function write_dom(name, dom)
-  local writer = Stream.writer(S.ctx, name, { chunk = Stream.CHUNK })
-  local since_gc = 0
-  local bytes, err = DOM.serialize(dom, function(chunk)
-    local ok = writer:write(chunk)
-    since_gc = since_gc + #chunk
-    if since_gc >= 32768 then
-      since_gc = 0
-      collect_gc()
+local function images_module()
+  if not Images then
+    Images = Lazy.images()
+  end
+  return Images
+end
+
+local function downloads_module()
+  if not Downloads then
+    Downloads = Lazy.downloads()
+  end
+  return Downloads
+end
+
+local function store_module()
+  if not Store then
+    Store = Lazy.store()
+  end
+  return Store
+end
+
+function Browser.downloads_module()
+  return downloads_module()
+end
+
+function Browser.store_module()
+  return store_module()
+end
+
+local function start_images()
+  local doc = S.doc
+  if not doc or not doc.images or #doc.images == 0 then
+    return
+  end
+  local mod = images_module()
+  if mod then
+    mod.start()
+    return
+  end
+  for _, rec in ipairs(doc.images) do
+    rec.loading = false
+    rec.failed = true
+  end
+  invalidate()
+end
+
+local function release_doc(doc)
+  if doc and doc.store and doc.store.remove then
+    pcall(doc.store.remove, doc.store)
+  end
+end
+
+local function next_spill_name()
+  counter = counter + 1
+  return 'w' .. tostring(counter % 1000) .. '.lay'
+end
+
+local function window_covers(lines, scroll, content_h)
+  if not lines or #lines == 0 then
+    return true
+  end
+  local first, last = lines[1], lines[#lines]
+  local top = tonumber(first.y) or 0
+  local bottom = (tonumber(last.y) or 0) + (tonumber(last.h) or 0)
+  return scroll + 16 >= top and scroll + content_h <= bottom + 16
+end
+
+local function maybe_prefetch()
+  local doc = S.doc
+  local store = doc and doc.store
+  if not store or S.loading or doc.rich or doc.prefetch then
+    return
+  end
+  local total = tonumber(doc.total_lines) or store.line_count or 0
+  local stop = doc.window_stop or #(doc.lines or {})
+  if stop >= total then
+    return
+  end
+  local start_line = stop + 1
+  local stop_line = math.min(total, start_line + (store.window_lines or Layout.WINDOW_LINES) - 1)
+  local mygen = gen
+  local doc_ref = doc
+  Async.spawn(function()
+    local lines = store:read_window(start_line, stop_line)
+    if mygen == gen and S.doc == doc_ref and lines and #lines > 0 then
+      doc_ref.prefetch = { start = start_line, stop = start_line + #lines - 1, lines = lines }
     end
-    return ok ~= nil
   end)
-  if bytes == nil then
-    return nil, err
+end
+
+function Browser.ensure_window()
+  local doc = S.doc
+  if not doc or not doc.store or doc.rich then
+    return false
   end
-  local ok, cerr = writer:close()
-  if not ok then
-    return nil, cerr
+  local lines = doc.lines or {}
+  if #lines == 0 then
+    return false
   end
-  local size = 0
-  pcall(function()
-    size = tonumber(S.ctx.files:size(name) or 0)
-  end)
-  if size ~= bytes then
-    return nil, 'short_write'
+  local first = lines[1]
+  local scroll = tonumber(S.scroll) or 0
+  local content_h = tonumber(S.content_h) or math.max(60, (tonumber(S.h) or 800) - 64)
+  if window_covers(lines, scroll, content_h) then
+    return false
   end
-  return true
+  local prefetched = doc.prefetch
+  if prefetched and prefetched.lines and window_covers(prefetched.lines, scroll, content_h) then
+    doc.lines = prefetched.lines
+    doc.window_start = prefetched.start
+    doc.window_stop = prefetched.stop
+    doc.prefetch = nil
+    return true
+  end
+  local total = tonumber(doc.total_lines) or doc.store.line_count or 0
+  local loaded, start_line = doc.store:window_for(scroll, total)
+  if loaded and #loaded > 0 then
+    doc.lines = loaded
+    doc.window_start = start_line
+    doc.window_stop = start_line + #loaded - 1
+    doc.prefetch = nil
+    return true
+  end
+  return false
 end
 
 local function read_file(name, size)
@@ -277,6 +375,74 @@ local function layout_width(url)
     return math.max(Browser.DESKTOP_WIDTH, S.width or 480)
   end
   return S.width or 480
+end
+
+local function heap_reserve(base, size)
+  return base + math.min(math.max(0, tonumber(size) or 0) * 6, 512 * 1024)
+end
+
+local function script_module()
+  if not Script then
+    local mod = Lazy.script()
+    if mod then
+      Script = mod
+      Script.bind({
+        gen = function()
+          return gen
+        end,
+        next_temp = next_temp,
+        collect_gc = collect_gc,
+        drop_lazy = drop_lazy,
+        invalidate = invalidate,
+        remove = remove,
+        ua_for = ua_for,
+        read_file = read_file,
+        max_scroll = max_scroll,
+        max_scroll_x = max_scroll_x,
+        layout_width = layout_width,
+        next_spill = next_spill_name,
+        release_doc = release_doc,
+        ensure_window = function()
+          return Browser.ensure_window()
+        end,
+        start_images = start_images,
+        cancel_images = function()
+          if Images then
+            Images.cancel()
+          end
+        end,
+      })
+    end
+  end
+  return Script
+end
+
+local function release_script_page(page)
+  if Script then
+    Script.release(page)
+  end
+end
+
+local function page_busy(page)
+  return Script ~= nil and Script.busy(page) or false
+end
+
+local function note_settled(page)
+  if Script then
+    Script.note_settled(page)
+  end
+end
+
+local function schedule_rerender(page)
+  if Script then
+    Script.schedule_rerender(page)
+  end
+end
+
+local function cancel_js()
+  if Script then
+    Script.cancel()
+  end
 end
 
 local function fetch_stylesheets(filename, base)
@@ -376,10 +542,11 @@ local function restore_view(previous, fallback_url)
   S.loading = false
   S.loading_url = nil
   S.load_progress = 0
+  Browser.ensure_window()
 end
 
 local function edit_text(title, text, cb)
-  if not S.ctx or not S.ctx.input or not S.ctx.input.text then
+  if not S.ctx then
     return
   end
   pcall(function()
@@ -400,34 +567,6 @@ local function now_ms()
   return ms
 end
 
-local function release_script_page(page)
-  if not page then
-    return
-  end
-  page.cancelled = true
-  for _, timer in pairs(page.timers or {}) do
-    timer.fn = nil
-  end
-  page.timers = {}
-  if page.cancel_web then
-    pcall(page.cancel_web)
-  end
-  page.dom = nil
-  page.rt = nil
-  page.web = nil
-  page.stylesheets = nil
-  page.modules = nil
-  if S.js_page == page then
-    S.js_page = nil
-  end
-end
-
-local function cancel_js()
-  release_script_page(S.js_page)
-  S.js_gate = nil
-  S.js_debug = nil
-end
-
 function Browser.cancel()
   stop_loading_anim()
   gen = gen + 1
@@ -435,9 +574,15 @@ function Browser.cancel()
     Async.cancel(job)
     job = nil
   end
-  Downloads.cancel()
-  Store.cancel()
-  Images.cancel()
+  if Downloads then
+    Downloads.cancel()
+  end
+  if Store then
+    Store.cancel()
+  end
+  if Images then
+    Images.cancel()
+  end
   cancel_js()
 end
 
@@ -523,659 +668,6 @@ local function needs_rich_layout(filename)
   return false
 end
 
-local schedule_timer
-
-local function load_js()
-  if DOM and JSVM and JSV then
-    return true
-  end
-  if not Lazy.doc() then
-    return false
-  end
-  local js = Lazy.js()
-  if not (js and js.dom and js.vm and js.vm.V) then
-    return false
-  end
-  DOM, JSVM, JSV = js.dom, js.vm, js.vm.V
-  return true
-end
-
-local function page_busy(page)
-  if page.rerender_scheduled then
-    return true
-  end
-  if page.dom and page.dom.dirty and page.rerenders < Browser.MAX_RERENDERS then
-    return true
-  end
-  if (page.pending_schedules or 0) > 0 then
-    return true
-  end
-  if page.timers and next(page.timers) ~= nil then
-    return true
-  end
-  if page.web and #page.web.entries > 0 then
-    return true
-  end
-  return false
-end
-
-local function note_settled(page)
-  if not page or not page.ready or page.settled or page_busy(page) then
-    return
-  end
-  page.settled = true
-  LOG.info('page', 'settled ' .. (page.base or '') .. ' ' .. tostring(page.rerenders) .. ' rerenders')
-  LOG.flush()
-end
-
-local function schedule_rerender(page)
-  if not page.ready or page.cancelled then
-    return
-  end
-  if page.rerenders >= Browser.MAX_RERENDERS then
-    if not page.rerender_limited then
-      page.rerender_limited = true
-      LOG.warn('js', 'rerender limit reached')
-      note_settled(page)
-    end
-    return
-  end
-  if page.rerender_scheduled then
-    return
-  end
-  page.mark_active()
-  page.rerender_scheduled = true
-  pcall(S.ctx.after, S.ctx, 40, function()
-    page.rerender_scheduled = false
-    if S.js_page ~= page or page.gen ~= gen or page.cancelled then
-      return
-    end
-    if not page.dom.dirty then
-      note_settled(page)
-      if not page_busy(page) then
-        release_script_page(page)
-        drop_lazy()
-      end
-      return
-    end
-    page.rerenders = page.rerenders + 1
-    render_counter = render_counter + 1
-    local rtmp = 'r' .. tostring(render_counter % 1000) .. '.tmp'
-    collect_gc()
-    local ok, result = pcall(function()
-      local wrote, werr = write_dom(rtmp, page.dom)
-      if not wrote then
-        error(werr or 'serialize failed')
-      end
-      local page_fonts = S.page_fonts or Zoom.fonts(S.ctx, S.zoom)
-      local layout = Layout.new(page_fonts, { width = layout_width(page.base) })
-      local doc = Parser.parse(S.ctx, rtmp, page.base, layout, {
-        max_images = 12,
-        adblock = Adblock.enabled(S.settings),
-        adblock_settings = S.settings,
-        stylesheets = page.stylesheets,
-        viewport_h = S.height or 800,
-      })
-      remove(rtmp)
-      return doc
-    end)
-    remove(rtmp)
-    if not ok then
-      LOG.warn('js', 'rerender error ' .. tostring(result))
-      page.dom.dirty = false
-      note_settled(page)
-      if not page_busy(page) then
-        release_script_page(page)
-        drop_lazy()
-      end
-      return
-    end
-    local doc = result
-    if S.js_page ~= page or page.gen ~= gen or page.cancelled then
-      return
-    end
-    page.dom.dirty = false
-    Images.cancel()
-    S.doc = doc
-    S.base = page.base
-    S.url = page.base
-    S.title = doc.title ~= '' and doc.title or page.base
-    S.scroll = math.min(S.scroll or 0, max_scroll())
-    S.scroll_x = math.min(S.scroll_x or 0, max_scroll_x())
-    LOG.debug('page', 'rerender ' .. tostring(page.rerenders) .. ' ' .. #doc.lines .. ' lines')
-    note_settled(page)
-    if not page_busy(page) then
-      release_script_page(page)
-      drop_lazy()
-    end
-    invalidate()
-    Images.start()
-  end)
-end
-Browser.schedule_rerender = schedule_rerender
-
-local function prepare_js(dom, base, page_gen)
-  local page = {
-    dom = dom,
-    base = base,
-    gen = page_gen,
-    timers = {},
-    seq = 0,
-    timer_runs = 0,
-    rerenders = 0,
-    rerender_scheduled = false,
-    cancelled = false,
-    ready = false,
-    pending_schedules = 0,
-  }
-  page.mark_active = function()
-    page.settled = false
-  end
-  page.schedule = function(fn)
-    page.mark_active()
-    page.pending_schedules = page.pending_schedules + 1
-    local ok = pcall(S.ctx.after, S.ctx, 1, function()
-      if page.cancelled or page.gen ~= gen then
-        return
-      end
-      pcall(fn)
-      pcall(JSVM.drain_microtasks, page.rt)
-      if page.dom and page.dom.dirty then
-        schedule_rerender(page)
-      end
-      page.pending_schedules = page.pending_schedules - 1
-      note_settled(page)
-      if not page_busy(page) then
-        release_script_page(page)
-        drop_lazy()
-      end
-      invalidate()
-    end)
-    if not ok then
-      page.pending_schedules = page.pending_schedules - 1
-    end
-  end
-  schedule_timer = function(pg, timer)
-    local delay = math.max(0, tonumber(timer.delay) or 0)
-    pcall(S.ctx.after, S.ctx, delay, function()
-      if S.js_page ~= pg or pg.gen ~= gen or pg.cancelled then
-        return
-      end
-      if pg.timers[timer.id] ~= timer then
-        return
-      end
-      if not timer.every then
-        pg.timers[timer.id] = nil
-      end
-      timer.runs = timer.runs + 1
-      pg.timer_runs = pg.timer_runs + 1
-      if pg.timer_runs > Browser.MAX_TIMER_RUNS then
-        pg.timers = {}
-        LOG.warn('js', 'timer limit reached')
-        note_settled(pg)
-        return
-      end
-      local ok, err = pcall(pg.rt.call, timer.fn, pg.rt.global, {})
-      if not ok then
-        local ev = type(err) == 'table' and err.__js_error and err.value or err
-        LOG.warn('js', 'timer error ' .. JSV.to_string(pg.rt, ev))
-      end
-      pcall(JSVM.drain_microtasks, pg.rt)
-      if timer.every and timer.runs < Browser.MAX_TIMER_FIRES and pg.timers[timer.id] == timer then
-        schedule_timer(pg, timer)
-      end
-      if pg.dom.dirty then
-        schedule_rerender(pg)
-      end
-      note_settled(pg)
-      if not page_busy(pg) then
-        release_script_page(pg)
-        drop_lazy()
-      end
-      invalidate()
-    end)
-  end
-  local rt = JSVM.new({
-    hooks = {
-      console = function(level, msg)
-        LOG.debug('js', tostring(level) .. ': ' .. tostring(msg))
-      end,
-      set_timer = function(fn, ms, every)
-        if not JSV.is_function(fn) then
-          return 0
-        end
-        page.mark_active()
-        page.seq = page.seq + 1
-        local id = page.seq
-        local timer = { id = id, fn = fn, delay = ms, every = every, runs = 0 }
-        page.timers[id] = timer
-        schedule_timer(page, timer)
-        return id
-      end,
-      clear_timer = function(id)
-        page.timers[tonumber(JSV.to_number(rt, id)) or -1] = nil
-      end,
-      schedule = function(fn)
-        page.schedule(fn)
-      end,
-    },
-    now = now_ms,
-    invoke_limit = 200000,
-  })
-  page.rt = rt
-  DOM.install(rt, dom, { page = page })
-  return page
-end
-
-local function fetch_script(url, page_url)
-  if Adblock.enabled(S.settings) and Adblock.match(url, { page_url = page_url, settings = S.settings }) then
-    LOG.debug('adblock', 'blocked script ' .. url)
-    return nil
-  end
-  counter = counter + 1
-  local tmp = 'j' .. tostring(counter % 1000) .. '.tmp'
-  local result = Async.await(function(resolve)
-    return NET.get(S.ctx, url, {
-      headers = { ['Accept'] = 'application/javascript,text/javascript,*/*;q=0.5' },
-      user_agent = ua_for(url),
-      user_agent_for = ua_for,
-      save = { to = 'files', name = tmp, keep = true, max_bytes = Browser.MAX_SCRIPT_BYTES + 1 },
-      timeout_ms = 15000,
-    }, function(body, err, headers, nbytes, status, final_url)
-      resolve({ err = err, nbytes = nbytes, final = final_url, headers = headers })
-    end)
-  end)
-  if Async.cancelled() then
-    remove(tmp)
-    return nil
-  end
-  if not result or result.err then
-    remove(tmp)
-    LOG.debug('js', 'script fetch failed ' .. url .. ' ' .. tostring(result and result.err))
-    return nil
-  end
-  local size = 0
-  pcall(function()
-    size = tonumber(S.ctx.files:size(tmp) or 0)
-  end)
-  if size <= 0 or size > Browser.MAX_SCRIPT_BYTES then
-    remove(tmp)
-    return nil
-  end
-  local text = read_file(tmp, size)
-  remove(tmp)
-  local charset = Charset.from_headers(result.headers)
-  if charset then
-    text = Charset.decode(text, charset)
-  end
-  return text
-end
-
-local function decode_base64(s)
-  local b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-  s = s:gsub('%s+', '')
-  local out = {}
-  local i = 1
-  while i <= #s do
-    local a = b64:find(s:sub(i, i), 1, true)
-    local b = b64:find(s:sub(i + 1, i + 1), 1, true)
-    local c = s:sub(i + 2, i + 2) ~= '=' and b64:find(s:sub(i + 2, i + 2), 1, true) or nil
-    local d = s:sub(i + 3, i + 3) ~= '=' and b64:find(s:sub(i + 3, i + 3), 1, true) or nil
-    if not a or not b then
-      break
-    end
-    local n = (a - 1) * 262144 + (b - 1) * 4096 + ((c or 1) - 1) * 64 + ((d or 1) - 1)
-    out[#out + 1] = string.char(math.floor(n / 65536) % 256)
-    if c then
-      out[#out + 1] = string.char(math.floor(n / 256) % 256)
-    end
-    if d then
-      out[#out + 1] = string.char(n % 256)
-    end
-    i = i + 4
-  end
-  return table.concat(out)
-end
-
-local function data_uri_source(src)
-  if src:sub(1, 5):lower() ~= 'data:' then
-    return nil
-  end
-  local rest = src:sub(6)
-  local comma = rest:find(',', 1, true)
-  if not comma then
-    return nil
-  end
-  local meta = rest:sub(1, comma - 1):lower()
-  local payload = rest:sub(comma + 1)
-  payload = payload:gsub('%%(%x%x)', function(h)
-    return string.char(tonumber(h, 16))
-  end)
-  if meta:find(';base64', 1, true) then
-    return decode_base64(payload)
-  end
-  return payload
-end
-
-local function run_chunk(page, chunk, label)
-  local state = JSVM.start(page.rt, chunk)
-  while not state.done do
-    if Async.cancelled() or page.gen ~= gen then
-      S.js_gate, S.js_debug = nil, nil
-      return false
-    end
-    if S.js_off then
-      S.js_gate, S.js_debug = nil, nil
-      return false
-    end
-    if S.js_step then
-      S.js_debug = { steps = state.steps, page = page }
-      Async.await(function(resolve)
-        S.js_gate = resolve
-        return function()
-          if S.js_gate == resolve then
-            S.js_gate = nil
-          end
-        end
-      end)
-      if Async.cancelled() or page.gen ~= gen then
-        S.js_gate, S.js_debug = nil, nil
-        return false
-      end
-      if S.js_off then
-        S.js_gate, S.js_debug = nil, nil
-        return false
-      end
-      if S.js_step then
-        JSVM.step(state, 1)
-        pcall(JSVM.drain_microtasks, page.rt)
-        invalidate()
-      end
-    else
-      JSVM.step(state, 2000)
-      pcall(JSVM.drain_microtasks, page.rt)
-      Async.yield()
-    end
-    if state.steps > Browser.MAX_SCRIPT_STEPS then
-      LOG.warn('js', 'step limit ' .. tostring(label))
-      break
-    end
-  end
-  S.js_gate, S.js_debug = nil, nil
-  if state.error then
-    LOG.warn('js', 'runtime error ' .. tostring(label) .. ' ' .. JSV.to_string(page.rt, state.error))
-  end
-  pcall(JSVM.drain_microtasks, page.rt)
-  return true
-end
-
-local function run_page_scripts(page)
-  local scripts = DOM.script_nodes(page.dom)
-  local ran, executed, total = false, 0, 0
-  local modules = {}
-  for _, node in ipairs(scripts) do
-    local attrs = node.attrs
-    local typ = tostring(attrs.type or ''):lower():gsub('%s+', '')
-    if typ == 'module' then
-      modules[#modules + 1] = node
-    end
-  end
-  local function module_runtime()
-    if page.modules then
-      return page.modules
-    end
-    local mod = {
-      registry = {},
-      loading = {},
-      executed = 0,
-      total = 0,
-      current_base = nil,
-      current_exports = nil,
-      tops = {},
-    }
-    mod.import_fn = JSV.native(page.rt, function(_, _, args)
-      local spec = JSV.to_string(page.rt, args[1] or '')
-      local base = mod.current_base or page.base
-      local target = URL.absolute(base, spec)
-      local entry = target and mod.registry[target] or nil
-      if not entry then
-        JSV.throw(page.rt, JSV.type_error(page.rt, 'Module not loaded: ' .. tostring(spec)))
-      end
-      return entry.exports or JSV.UNDEF
-    end, '__module_import', 1)
-    mod.export_fn = JSV.native(page.rt, function(_, _, args)
-      if mod.current_exports then
-        local name = JSV.to_string(page.rt, args[1] or '')
-        JSV.set(page.rt, mod.current_exports, name, args[2])
-      end
-      return JSV.UNDEF
-    end, '__module_export', 2)
-    mod.export_all_fn = JSV.native(page.rt, function(_, _, args)
-      local src = args[1]
-      if mod.current_exports and JSV.is_object(src) then
-        for _, key in ipairs(JSV.keys(page.rt, src)) do
-          if key ~= 'default' then
-            JSV.set(page.rt, mod.current_exports, key, JSV.get(page.rt, src, key))
-          end
-        end
-      end
-      return JSV.UNDEF
-    end, '__module_export_all', 1)
-    JSV.set(page.rt, page.rt.global, '__module_import', mod.import_fn)
-    JSV.set(page.rt, page.rt.global, '__module_export', mod.export_fn)
-    JSV.set(page.rt, page.rt.global, '__module_export_all', mod.export_all_fn)
-    page.modules = mod
-    return mod
-  end
-  local function resolve_module(base, spec)
-    if type(spec) ~= 'string' or spec == '' then
-      return nil
-    end
-    return URL.absolute(base or page.base, spec)
-  end
-  local load_module
-  local function ensure_module(page_ref, mod, node, index)
-    local attrs = node.attrs
-    local source, label, url
-    if attrs.src then
-      source = data_uri_source(attrs.src)
-      label = source and 'data:' or nil
-      if not source then
-        url = resolve_module(page.base, attrs.src)
-        if url then
-          source, label = fetch_script(url, page.base), url
-        end
-      end
-      if not url and source then
-        url = page.base .. '#module-' .. tostring(index)
-      end
-    else
-      source, label = DOM.text_of(node), page.base .. '#module-' .. tostring(index)
-      url = label
-    end
-    if not source then
-      return false
-    end
-    local base = attrs.src and url or page.base
-    return load_module(page_ref, mod, url or label, source, label or url or 'module', base)
-  end
-  load_module = function(page_ref, mod, url, source, label, base)
-    if mod.registry[url] then
-      return true
-    end
-    if mod.loading[url] then
-      return true
-    end
-    if executed >= Browser.MAX_SCRIPTS or total >= Browser.MAX_TOTAL_SCRIPT_BYTES then
-      LOG.debug('js', 'skip module ' .. tostring(label) .. ' script limit reached')
-      return false
-    end
-    source = source:gsub('^%s+', ''):gsub('%s+$', '')
-    if source == '' then
-      return false
-    end
-    if #source > Browser.MAX_SCRIPT_BYTES or total + #source > Browser.MAX_TOTAL_SCRIPT_BYTES then
-      LOG.debug('js', 'skip module ' .. tostring(label) .. ' ' .. #source .. ' bytes')
-      return false
-    end
-    mod.loading[url] = true
-    mod.executed = mod.executed + 1
-    executed = executed + 1
-    total = total + #source
-    collect_gc()
-    local chunk, cerr =
-      JSVM.compile(source, { module = true, max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
-    collect_gc()
-    if not chunk then
-      mod.loading[url] = nil
-      LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
-      return false
-    end
-    local entry = {
-      url = url,
-      base = base or url,
-      label = label or url,
-      chunk = chunk,
-      exports = JSV.new_object(page.rt, page.rt.Object_proto, 'Module'),
-      state = 'loading',
-    }
-    mod.registry[url] = entry
-    mod.tops[#mod.tops + 1] = url
-    for _, spec in ipairs(chunk.imports or {}) do
-      if Async.cancelled() or page.gen ~= gen then
-        mod.loading[url] = nil
-        return false
-      end
-      local dep_url = resolve_module(entry.base, spec)
-      if dep_url then
-        if not mod.registry[dep_url] then
-          local dep_source = fetch_script(dep_url, page.base)
-          if dep_source then
-            load_module(page_ref, mod, dep_url, dep_source, dep_url, dep_url)
-          end
-        end
-      else
-        LOG.warn('js', 'bad module import ' .. tostring(spec) .. ' in ' .. tostring(label))
-      end
-    end
-    mod.loading[url] = nil
-    return true
-  end
-  local evaluating = {}
-  local function eval_module(mod, url)
-    local entry = mod.registry[url]
-    if not entry or entry.state == 'done' then
-      return entry and entry.exports or nil
-    end
-    if evaluating[url] then
-      return entry.exports
-    end
-    evaluating[url] = true
-    entry.state = 'evaluating'
-    for _, spec in ipairs(entry.chunk.imports or {}) do
-      local dep_url = resolve_module(entry.base, spec)
-      if dep_url and mod.registry[dep_url] then
-        eval_module(mod, dep_url)
-      end
-    end
-    local prev_base, prev_exports = mod.current_base, mod.current_exports
-    mod.current_base, mod.current_exports = entry.base or url, entry.exports
-    run_chunk(page, entry.chunk, entry.label)
-    collect_gc()
-    mod.current_base, mod.current_exports = prev_base, prev_exports
-    evaluating[url] = nil
-    entry.state = 'done'
-    return entry.exports
-  end
-  for _, node in ipairs(scripts) do
-    if Async.cancelled() or page.gen ~= gen then
-      return ran
-    end
-    local attrs = node.attrs
-    local typ = tostring(attrs.type or ''):lower():gsub('%s+', '')
-    local is_js = typ == '' or typ:find('javascript', 1, true) or typ:find('ecmascript', 1, true)
-    if
-      is_js
-      and typ ~= 'module'
-      and executed < Browser.MAX_SCRIPTS
-      and total < Browser.MAX_TOTAL_SCRIPT_BYTES
-    then
-      local source, label
-      if attrs.src then
-        source = data_uri_source(attrs.src)
-        label = source and 'data:' or nil
-        if not source then
-          local url = URL.absolute(page.base, attrs.src)
-          if url then
-            source, label = fetch_script(url, page.base), url
-          end
-        end
-      else
-        source, label = DOM.text_of(node), page.base
-      end
-      if source then
-        source = source:gsub('^%s+', ''):gsub('%s+$', '')
-        if source ~= '' then
-          if #source > Browser.MAX_SCRIPT_BYTES or total + #source > Browser.MAX_TOTAL_SCRIPT_BYTES then
-            LOG.debug('js', 'skip script ' .. tostring(label) .. ' ' .. #source .. ' bytes')
-          else
-            total = total + #source
-            executed = executed + 1
-            ran = true
-            collect_gc()
-            local chunk, cerr = JSVM.compile(source, { max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
-            collect_gc()
-            if not chunk then
-              LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
-            else
-              run_chunk(page, chunk, label)
-              collect_gc()
-            end
-          end
-        end
-      end
-    end
-  end
-  if #modules > 0 then
-    local mod = module_runtime()
-    for i, node in ipairs(modules) do
-      if Async.cancelled() or page.gen ~= gen then
-        return ran
-      end
-      local ok = ensure_module(page, mod, node, i)
-      if ok then
-        ran = true
-      end
-    end
-    for _, url in ipairs(mod.tops) do
-      if mod.registry[url] and mod.registry[url].state ~= 'done' then
-        eval_module(mod, url)
-      end
-    end
-  end
-  if ran then
-    local body = DOM.find_first(page.dom, 'body')
-    if body and body.attrs.onload and body.attrs.onload ~= '' then
-      local ok, err = pcall(page.rt.eval_hook, body.attrs.onload)
-      if not ok then
-        local ev = type(err) == 'table' and err.__js_error and err.value or err
-        LOG.warn('js', 'onload error ' .. JSV.to_string(page.rt, ev))
-      end
-    end
-    local onload = rawget(page.rt.global.props, 'onload')
-    if JSV.is_function(onload) then
-      local ok, err = pcall(page.rt.call, onload, page.rt.global, {})
-      if not ok then
-        local ev = type(err) == 'table' and err.__js_error and err.value or err
-        LOG.warn('js', 'window.onload error ' .. JSV.to_string(page.rt, ev))
-      end
-    end
-    pcall(JSVM.drain_microtasks, page.rt)
-  end
-  LOG.debug('js', 'ran ' .. tostring(executed) .. ' script(s), ' .. total .. ' bytes')
-  return ran
-end
-
 function Browser.load(url, opts)
   opts = opts or {}
   local target = URL.normalize_input(url, function(query)
@@ -1200,6 +692,7 @@ function Browser.load(url, opts)
     forward = S.forward,
   }
   if opts.reload then
+    release_doc(previous.doc)
     previous.doc = nil
   end
   if opts.record ~= false and S.url ~= '' and S.url ~= target then
@@ -1219,10 +712,14 @@ function Browser.load(url, opts)
     Async.cancel(job)
     job = nil
   end
-  Downloads.cancel()
+  if Downloads then
+    Downloads.cancel()
+  end
   gen = gen + 1
   local mygen = gen
-  Images.cancel()
+  if Images then
+    Images.cancel()
+  end
   cancel_js()
   if Fonts and Fonts.clear then
     Fonts.clear()
@@ -1265,11 +762,21 @@ function Browser.load(url, opts)
   counter = counter + 1
   local temp = 'p' .. tostring(counter % 1000) .. '.tmp'
   remove(temp)
+  local active_layout = nil
   local function cleanup()
     remove(temp)
   end
+  local function discard_layout()
+    if active_layout and active_layout.store then
+      active_layout.store:discard()
+      active_layout.store = nil
+    end
+  end
   local function fail(why)
     cleanup()
+    discard_layout()
+    release_doc(previous.doc)
+    previous.doc = nil
     if mygen ~= gen then
       return
     end
@@ -1286,7 +793,12 @@ function Browser.load(url, opts)
     invalidate()
   end
   local task = Async.spawn(function()
-    Async.on_cancel(cleanup)
+    Async.on_cancel(function()
+      cleanup()
+      discard_layout()
+      release_doc(previous.doc)
+      previous.doc = nil
+    end)
     local req_headers = { ['Accept'] = NET.ACCEPT }
     if opts.body ~= nil then
       req_headers['Content-Type'] = opts.content_type or 'application/x-www-form-urlencoded'
@@ -1302,7 +814,7 @@ function Browser.load(url, opts)
           to = 'files',
           name = temp,
           keep = true,
-          max_bytes = math.max(Browser.MAX_PAGE_BYTES, Downloads.MAX_BYTES),
+          max_bytes = Browser.MAX_PAGE_BYTES,
         },
         timeout_ms = 30000,
       }, function(body, err, resp_headers, nbytes, status, final_url)
@@ -1316,7 +828,7 @@ function Browser.load(url, opts)
     local err, resp_headers, final_url = result[2], result[3], result[6]
     local base = final_url or target
     if err then
-      if err == 'too_large' and Downloads.should_save(resp_headers) then
+      if err == 'too_large' and DownloadType.should_save(resp_headers) then
         restore_view(previous, base)
         cleanup()
         job = nil
@@ -1333,10 +845,14 @@ function Browser.load(url, opts)
     pcall(function()
       size = tonumber(files:size(temp) or 0)
     end)
-    if Downloads.should_save(resp_headers) then
-      S.download = { state = 'saving', name = Downloads.choose_name(resp_headers, base, {}) }
+    if DownloadType.should_save(resp_headers) then
+      local mod = downloads_module()
+      S.download = { state = 'saving', name = mod and mod.choose_name(resp_headers, base, {}) or '' }
       invalidate()
-      local name, saved = Downloads.save(S.ctx, temp, resp_headers, base, {})
+      local name, saved = nil, 'io_error'
+      if mod then
+        name, saved = mod.save(S.ctx, temp, resp_headers, base, {})
+      end
       if Async.cancelled() or mygen ~= gen then
         cleanup()
         return
@@ -1354,7 +870,7 @@ function Browser.load(url, opts)
       LOG.flush()
       invalidate()
       if S.doc then
-        Images.start()
+        start_images()
       end
       return
     end
@@ -1364,6 +880,7 @@ function Browser.load(url, opts)
     if size > Browser.MAX_PAGE_BYTES then
       return fail('too_large')
     end
+    release_doc(previous.doc)
     previous.doc = nil
     collect_gc()
     advance_progress(30)
@@ -1372,6 +889,7 @@ function Browser.load(url, opts)
     S.zoom = zoom
     S.page_fonts = page_fonts
     local page = nil
+    local script = nil
     local ran = false
     local charset = Charset.from_headers(resp_headers)
     if not charset then
@@ -1403,9 +921,18 @@ function Browser.load(url, opts)
     end
     local scripts_present = not S.js_off and not text_only and has_scripts(temp)
     local scripts = scripts_present and size <= Browser.MAX_JS_PAGE_BYTES
+    if scripts and not Heap.allows(S.ctx, heap_reserve(Browser.SCRIPT_HEAP_RESERVE, size)) then
+      scripts = false
+      scripts_present = false
+      LOG.debug('page', 'scripts skipped heap ' .. tostring(Heap.count(S.ctx)))
+    end
     local script_failed = false
     if scripts then
       local function run_scripts()
+        script = script_module()
+        if not script then
+          return false
+        end
         local Doc = Lazy.doc()
         if not Doc then
           return false
@@ -1424,26 +951,26 @@ function Browser.load(url, opts)
           collect_gc()
           return true
         end
-        if not load_js() then
+        if not script.load_js() then
           dom = nil
           collect_gc()
           return false
         end
-        page = prepare_js(dom, base, mygen)
+        page = script.prepare(dom, base, mygen)
         page.stylesheets = stylesheets
         S.js_page = page
         collect_gc()
-        ran = run_page_scripts(page)
+        ran = script.run(page)
         if Async.cancelled() or mygen ~= gen then
           return true
         end
         if ran then
-          DOM.release_script_text(dom)
+          script.release_dom_text(dom)
           collect_gc()
           if page and page.dom and page.dom.dirty then
             local serialized = 'd' .. tostring(counter % 1000) .. '.tmp'
             remove(serialized)
-            local written = write_dom(serialized, dom)
+            local written = script.write_dom(serialized, dom)
             if written then
               remove(temp)
               temp = serialized
@@ -1488,14 +1015,16 @@ function Browser.load(url, opts)
       drop_lazy()
     end
     advance_progress(45)
-    if
-      not scripts
+    local rich_planned = not scripts
       and not script_failed
       and not text_only
       and not (scripts_present and size > Browser.MAX_JS_PAGE_BYTES)
       and size <= Browser.MAX_RICH_BYTES
-      and needs_rich_layout(temp)
-    then
+    if rich_planned and not Heap.allows(S.ctx, heap_reserve(Browser.RICH_HEAP_RESERVE, size)) then
+      rich_planned = false
+      LOG.debug('page', 'rich skipped heap ' .. tostring(Heap.count(S.ctx)))
+    end
+    if rich_planned and needs_rich_layout(temp) then
       local rich, rich_err = nil, nil
       local ok, failure = pcall(function()
         local Doc = Lazy.doc()
@@ -1531,6 +1060,10 @@ function Browser.load(url, opts)
         cleanup()
         return
       end
+      if rich and rich.limited then
+        LOG.debug('css', 'rich layout limited, falling back to streaming')
+        rich = nil
+      end
       if rich then
         cleanup()
         drop_lazy()
@@ -1563,13 +1096,14 @@ function Browser.load(url, opts)
       drop_lazy()
     end
     local viewport_w = layout_width(base)
-    local layout = Layout.new(page_fonts, { width = viewport_w })
+    local layout = Layout.new(page_fonts, { width = viewport_w, ctx = S.ctx, spill_name = next_spill_name() })
+    active_layout = layout
     local progress_lines, progress_ms = 0, -1000
     local function on_progress()
       if Async.cancelled() or mygen ~= gen then
         return
       end
-      local n = #layout.lines
+      local n = layout:count()
       if n <= 0 then
         return
       end
@@ -1620,19 +1154,42 @@ function Browser.load(url, opts)
       cleanup()
       return
     end
+    if layout.store_failed then
+      if layout.store then
+        layout.store:discard()
+      end
+      collect_gc()
+      local retry_layout = Layout.new(page_fonts, { width = viewport_w })
+      local retry_ok, retry_doc = pcall(Parser.parse, S.ctx, temp, base, retry_layout, {
+        max_images = text_only and 0 or 12,
+        text_only = text_only,
+        adblock = Adblock.enabled(S.settings),
+        adblock_settings = S.settings,
+        charset = charset,
+        stylesheets = stylesheets,
+        viewport_h = S.height or 800,
+      })
+      if retry_ok and retry_doc and (retry_doc.total_lines or #retry_doc.lines) > 0 then
+        layout = retry_layout
+        doc = retry_doc
+        parsed_ok = true
+        LOG.warn('page', 'layout spill failed; kept page in memory')
+      end
+    end
     cleanup()
     if not parsed_ok then
       collect_gc()
       LOG.warn('page', 'parse failed: ' .. tostring(doc))
-      if #layout.lines == 0 then
+      if layout:count() == 0 then
         return fail('crash')
       end
+      layout:seal()
       doc = layout:snapshot()
       doc.title = layout.title ~= '' and layout.title or base
       doc.url = base
       doc.partial = true
     end
-    if #doc.lines == 0 then
+    if (doc.total_lines or #doc.lines) == 0 then
       return fail('empty')
     end
     S.doc = doc
@@ -1645,6 +1202,7 @@ function Browser.load(url, opts)
     S.error = nil
     S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
     S.scroll_x = math.max(0, math.min(max_scroll_x(), tonumber(opts.restore_x) or 0))
+    Browser.ensure_window()
     History.record(S.ctx, base, S.title)
     if page then
       page.ready = true
@@ -1654,7 +1212,8 @@ function Browser.load(url, opts)
       end
     end
     job = nil
-    LOG.info('page', 'ready ' .. base .. ' ' .. #doc.lines .. ' lines')
+    active_layout = nil
+    LOG.info('page', 'ready ' .. base .. ' ' .. tostring(doc.total_lines or #doc.lines) .. ' lines')
     if page then
       note_settled(page)
       if not page_busy(page) then
@@ -1666,12 +1225,14 @@ function Browser.load(url, opts)
       LOG.flush()
     end
     invalidate()
-    Images.start()
+    start_images()
+    maybe_prefetch()
   end, {
     on_error = function(e)
       LOG.error('page', 'task error ' .. tostring(e))
       LOG.flush()
       cleanup()
+      discard_layout()
       cancel_js()
       if mygen == gen then
         job = nil
@@ -1721,7 +1282,10 @@ function Browser.follow(href, download)
   end
   if download ~= nil then
     local target = URL.absolute(S.base or S.url or '', href) or href
-    Downloads.start(target, { suggested = download })
+    local mod = downloads_module()
+    if mod then
+      mod.start(target, { suggested = download })
+    end
     return
   end
   Browser.load(href, { record = true })
@@ -1880,6 +1444,8 @@ function Browser.scroll_by(delta)
     return
   end
   S.scroll = math.max(0, math.min(max_scroll(), (S.scroll or 0) + delta))
+  Browser.ensure_window()
+  maybe_prefetch()
   invalidate()
 end
 
@@ -1903,6 +1469,8 @@ function Browser.scroll_by_xy(dx, dy)
     end
   end
   if changed then
+    Browser.ensure_window()
+    maybe_prefetch()
     invalidate()
   end
 end
@@ -1921,7 +1489,12 @@ function Browser.save_page()
   if S.title and S.title ~= '' then
     opts.suggested = S.title
   end
-  Downloads.start(S.url, opts)
+  local mod = downloads_module()
+  if mod then
+    mod.start(S.url, opts)
+  else
+    S.download = { state = 'error', err = 'io_error' }
+  end
   invalidate()
 end
 
@@ -1934,7 +1507,9 @@ end
 
 function Browser.cancel_download()
   if S.download and S.download.state == 'saving' then
-    Downloads.cancel()
+    if Downloads then
+      Downloads.cancel()
+    end
     S.download = { state = 'error', err = 'cancelled' }
     invalidate()
   end
@@ -2014,235 +1589,19 @@ function Browser.text_only_enabled()
   return Browser.site_mode() == 'text'
 end
 
-function Browser.cycle_zoom()
-  local host = Browser.current_host()
-  if not host then
-    return
-  end
-  S.settings = S.settings or Settings.default()
-  local next_zoom = Settings.next_zoom(Settings.zoom_for(S.settings, host))
-  if not Settings.set_zoom(S.settings, host, next_zoom) then
-    return
-  end
-  Settings.save(S.ctx, S.settings)
-  S.menu = false
-  Browser.reload()
-  invalidate()
-end
-
-function Browser.set_site_mode(mode)
-  local host = Browser.current_host()
-  if not host then
-    return
-  end
-  S.settings = S.settings or Settings.default()
-  if not Settings.set_mode(S.settings, host, mode) then
-    return
-  end
-  Settings.save(S.ctx, S.settings)
-  S.menu = false
-  Browser.reload()
-  invalidate()
-end
-
-function Browser.toggle_desktop()
-  Browser.set_site_mode(Browser.site_mode() == 'desktop' and 'mobile' or 'desktop')
-end
-
-function Browser.open_settings()
-  S.menu = false
-  S.history_open = false
-  S.bookmarks_open = false
-  S.settings_open = true
-  S.diag_open = false
-  S.engines_open = false
-  S.adblock_open = false
-  S.settings_scroll = 0
-  S.adblock_scroll = 0
-  invalidate()
-end
-
-function Browser.open_diag()
-  S.settings_open = true
-  S.diag_open = true
-  S.engines_open = false
-  S.adblock_open = false
-  S.diag_notice = nil
-  invalidate()
-end
-
-function Browser.close_diag()
-  if S.diag_open then
-    S.diag_open = false
-    invalidate()
-  end
-end
-
-function Browser.open_engines()
-  S.settings_open = true
-  S.engines_open = true
-  S.diag_open = false
-  S.adblock_open = false
-  S.engines_scroll = 0
-  S.engines_scroll_max = 0
-  invalidate()
-end
-
-function Browser.close_engines()
-  if S.engines_open then
-    S.engines_open = false
-    invalidate()
-  end
-end
-
-function Browser.scroll_engines(delta)
-  local limit = S.engines_scroll_max or 0
-  S.engines_scroll = math.max(0, math.min(limit, (S.engines_scroll or 0) + delta))
-  invalidate()
-end
-
-function Browser.add_custom_engine()
-  edit_text(T('settings.engine_name'), '', function(name)
-    name = URL.trim(name or '')
-    if name == '' then
-      toast(T('settings.engine_name_invalid'))
-      return
-    end
-    edit_text(T('settings.engine_url'), '', function(raw)
-      S.settings = S.settings or Settings.default()
-      local ok, err = Settings.add_custom_engine(S.settings, name, raw)
-      if not ok then
-        if err == 'name' then
-          toast(T('settings.engine_name_invalid'))
-        elseif err == 'limit' then
-          toast(T('settings.engine_limit'))
-        elseif err == 'duplicate' then
-          toast(T('settings.engine_duplicate'))
-        else
-          toast(T('settings.engine_url_invalid'))
-        end
-        return
-      end
-      Settings.save(S.ctx, S.settings)
-      S.engines_scroll = 0
-      invalidate()
-    end)
-  end)
-end
-
-function Browser.clear_custom_engines()
-  S.settings = S.settings or Settings.default()
-  Settings.clear_custom_engines(S.settings)
-  Settings.save(S.ctx, S.settings)
-  S.engines_scroll = 0
-  invalidate()
-end
-
-function Browser.open_adblock()
-  S.settings_open = true
-  S.adblock_open = true
-  S.diag_open = false
-  S.engines_open = false
-  S.adblock_scroll = 0
-  invalidate()
-end
-
-function Browser.close_adblock()
-  if S.adblock_open then
-    S.adblock_open = false
-    invalidate()
-  end
-end
-
-function Browser.scroll_settings(delta)
-  local limit = S.settings_scroll_max or 0
-  S.settings_scroll = math.max(0, math.min(limit, (S.settings_scroll or 0) + delta))
-  invalidate()
-end
-
-function Browser.scroll_adblock(delta)
-  local limit = S.adblock_scroll_max or 0
-  S.adblock_scroll = math.max(0, math.min(limit, (S.adblock_scroll or 0) + delta))
-  invalidate()
-end
-
-function Browser.cycle_theme()
-  S.settings = S.settings or Settings.default()
-  S.settings.theme = THEME.next(S.settings.theme)
-  Settings.save(S.ctx, S.settings)
-  invalidate()
-end
-
-function Browser.cycle_language()
-  S.settings = S.settings or Settings.default()
-  local list = I18N.languages
-  local at = 1
-  for i, entry in ipairs(list) do
-    if entry[1] == S.settings.lang then
-      at = i
-    end
-  end
-  S.settings.lang = list[at % #list + 1][1]
-  Settings.save(S.ctx, S.settings)
-  local locale = I18N.locale_of(S.ctx)
-  S.t = I18N.new({ setting = S.settings.lang, locale = locale, ctx = S.ctx })
-  S.rtl = I18N.rtl_of(S.settings.lang ~= 'auto' and S.settings.lang or locale)
-  invalidate()
-end
-
-function Browser.cycle_log()
-  S.settings = S.settings or Settings.default()
-  S.settings.log = LOG.next_level()
-  LOG.set_level(S.settings.log)
-  LOG.info('log', 'level ' .. S.settings.log)
-  LOG.flush()
-  Settings.save(S.ctx, S.settings)
-  invalidate()
-end
-
-function Browser.export_logs()
-  local name = LOG.export()
-  if name then
-    local message = T('diag.exported', { name = name })
-    S.diag_notice = message
-    toast(message)
-  else
-    local message = T('diag.export_failed')
-    S.diag_notice = message
-    toast(message)
-  end
-  invalidate()
-end
-
-function Browser.clear_logs()
-  LOG.clear()
-  S.diag_notice = T('diag.cleared')
-  invalidate()
-end
-
-function Browser.clear_http_cache()
-  Cache.clear(S.ctx)
-  S.diag_notice = T('diag.cache_cleared')
-  LOG.info('cache', 'cleared')
-  LOG.flush()
-  invalidate()
-end
-
 function Browser.diag_stats()
   local cache = Cache.stats(S.ctx)
-  local images = Images.stats()
+  local images = Images and Images.stats() or { count = 0, max = 6 }
   local perf = nil
-  if S.ctx and S.ctx.perf and S.ctx.perf.info then
-    local ok, info = pcall(function()
-      return S.ctx.perf:info()
-    end)
-    if ok and type(info) == 'table' then
-      perf = {
-        draw = tonumber(info.draw_us) or 0,
-        frames = tonumber(info.draw_frame) or 0,
-        images = tonumber(info.image_count) or 0,
-      }
-    end
+  local ok, info = pcall(function()
+    return S.ctx.perf:info()
+  end)
+  if ok and type(info) == 'table' then
+    perf = {
+      draw = tonumber(info.draw_us) or 0,
+      frames = tonumber(info.draw_frame) or 0,
+      images = tonumber(info.image_count) or 0,
+    }
   end
   return {
     cache_count = cache.count,
@@ -2253,290 +1612,75 @@ function Browser.diag_stats()
   }
 end
 
-function Browser.open_history()
-  S.menu = false
-  S.bookmarks_open = false
-  S.settings_open = false
-  S.diag_open = false
-  S.engines_open = false
-  S.adblock_open = false
-  S.history_open = true
-  S.history_scroll = 0
-  S.history_scroll_max = 0
-  History.load(S.ctx)
-  invalidate()
+local function actions_module()
+  return Lazy.actions()
 end
 
-function Browser.close_history()
-  if S.history_open then
-    S.history_open = false
-    invalidate()
-  end
-end
+local ACTION_METHODS = {
+  'cycle_zoom',
+  'set_site_mode',
+  'toggle_desktop',
+  'open_settings',
+  'open_diag',
+  'close_diag',
+  'open_engines',
+  'close_engines',
+  'scroll_engines',
+  'add_custom_engine',
+  'clear_custom_engines',
+  'open_adblock',
+  'close_adblock',
+  'scroll_settings',
+  'scroll_adblock',
+  'cycle_theme',
+  'cycle_language',
+  'cycle_log',
+  'export_logs',
+  'clear_logs',
+  'clear_http_cache',
+  'open_history',
+  'close_history',
+  'open_history_entry',
+  'clear_history',
+  'scroll_history',
+  'add_bookmark',
+  'open_bookmarks',
+  'close_bookmarks',
+  'open_bookmark_entry',
+  'remove_bookmark',
+  'scroll_bookmarks',
+  'open_share',
+  'close_share',
+  'open_link_menu',
+  'close_link_menu',
+  'open_link_share',
+  'close_settings',
+  'set_home',
+  'edit_home',
+  'toggle_startup',
+  'toggle_adblock',
+  'set_engine',
+  'edit_adblock_url',
+  'edit_adblock_blacklist',
+  'edit_adblock_whitelist',
+  'update_adblock',
+  'clear_adblock',
+}
 
-function Browser.open_history_entry(url)
-  if not url or url == '' then
-    return
-  end
-  S.history_open = false
-  Browser.load(url, { record = true })
-end
-
-function Browser.clear_history()
-  History.clear(S.ctx)
-  S.history_scroll = 0
-  S.history_scroll_max = 0
-  invalidate()
-end
-
-function Browser.scroll_history(delta)
-  local limit = S.history_scroll_max or 0
-  S.history_scroll = math.max(0, math.min(limit, (S.history_scroll or 0) + delta))
-  invalidate()
-end
-
-function Browser.add_bookmark()
-  S.menu = false
-  local url = S.url or ''
-  if S.loading or S.error or not S.doc or url == '' then
-    toast(T('bookmarks.unavailable'))
-    invalidate()
-    return
-  end
-  local title = S.title ~= '' and S.title or url
-  local ok, err = Bookmarks.add(S.ctx, url, title)
-  if ok then
-    toast(T('bookmarks.added'))
-  elseif err == 'exists' then
-    toast(T('bookmarks.exists'))
-  elseif err == 'limit' then
-    toast(T('bookmarks.limit'))
-  else
-    toast(T('bookmarks.unavailable'))
-  end
-  invalidate()
-end
-
-function Browser.open_bookmarks()
-  S.menu = false
-  S.history_open = false
-  S.settings_open = false
-  S.diag_open = false
-  S.engines_open = false
-  S.adblock_open = false
-  S.bookmarks_open = true
-  S.bookmarks_scroll = 0
-  S.bookmarks_scroll_max = 0
-  Bookmarks.load(S.ctx)
-  invalidate()
-end
-
-function Browser.close_bookmarks()
-  if S.bookmarks_open then
-    S.bookmarks_open = false
-    invalidate()
-  end
-end
-
-function Browser.open_bookmark_entry(url)
-  if not url or url == '' then
-    return
-  end
-  S.bookmarks_open = false
-  Browser.load(url, { record = true })
-end
-
-function Browser.remove_bookmark(url)
-  local ok = Bookmarks.remove(S.ctx, url)
-  if ok then
-    toast(T('bookmarks.removed'))
-  end
-  if #Bookmarks.entries() == 0 then
-    S.bookmarks_scroll = 0
-    S.bookmarks_scroll_max = 0
-  end
-  invalidate()
-end
-
-function Browser.scroll_bookmarks(delta)
-  local limit = S.bookmarks_scroll_max or 0
-  S.bookmarks_scroll = math.max(0, math.min(limit, (S.bookmarks_scroll or 0) + delta))
-  invalidate()
-end
-
-local function qr_encode(text)
-  local ui = Lazy.ui()
-  if ui and ui.qr then
-    return ui.qr.encode(text)
-  end
-  return nil, 'empty'
-end
-
-function Browser.open_share()
-  local url = current_url()
-  local qr, err
-  if url ~= '' then
-    qr, err = qr_encode(url)
-  else
-    err = 'empty'
-  end
-  S.menu = false
-  S.share = { url = url, qr = qr, err = err }
-  invalidate()
-end
-
-function Browser.close_share()
-  if S.share then
-    S.share = nil
-    invalidate()
-  end
-end
-
-function Browser.open_link_menu(href)
-  if not href or href == '' then
-    return
-  end
-  S.menu = false
-  S.link_menu = { href = href }
-  invalidate()
-end
-
-function Browser.close_link_menu()
-  if S.link_menu then
-    S.link_menu = nil
-    invalidate()
-  end
-end
-
-function Browser.open_link_share(href)
-  if not href or href == '' then
-    return
-  end
-  local qr, err = qr_encode(href)
-  S.link_menu = nil
-  S.menu = false
-  S.share = {
-    url = href,
-    qr = qr,
-    err = err,
-    title_key = 'share.link_title',
-    caption_key = 'share.caption_link',
-  }
-  invalidate()
-end
-
-function Browser.close_settings()
-  if S.settings_open then
-    S.settings_open = false
-    S.diag_open = false
-    S.engines_open = false
-    S.adblock_open = false
-    S.adblock_scroll = 0
-    invalidate()
-  end
-end
-
-function Browser.set_home(url)
-  local target = URL.normalize_url(url)
-  if not target then
-    return
-  end
-  S.settings = S.settings or Settings.default()
-  S.settings.home = target
-  Settings.save(S.ctx, S.settings)
-  invalidate()
-end
-
-function Browser.edit_home()
-  local current = (S.settings and S.settings.home) or Settings.DEFAULT_HOME
-  edit_text(T('settings.home'), current, function(value)
-    if URL.trim(value) == '' then
-      Browser.set_home(Settings.DEFAULT_HOME)
-      return
+for _, method in ipairs(ACTION_METHODS) do
+  local name = method
+  Browser[name] = function(...)
+    local mod = actions_module()
+    if mod then
+      return mod[name](...)
     end
-    local target = URL.normalize_url(value)
-    if target then
-      Browser.set_home(target)
-    end
-  end)
-end
-
-function Browser.toggle_startup()
-  S.settings = S.settings or Settings.default()
-  S.settings.startup = Settings.next_startup(S.settings.startup)
-  Settings.save(S.ctx, S.settings)
-  invalidate()
-end
-
-function Browser.toggle_adblock()
-  S.settings = S.settings or Settings.default()
-  S.settings.adblock = not Settings.adblock_enabled(S.settings)
-  Settings.save(S.ctx, S.settings)
-  invalidate()
-end
-
-function Browser.set_engine(id)
-  S.settings = S.settings or Settings.default()
-  if not Settings.engine_by_id(id, S.settings) then
-    return
+    return nil
   end
-  S.settings.engine = id
-  Settings.save(S.ctx, S.settings)
-  invalidate()
-end
-
-function Browser.edit_adblock_url()
-  local current = (S.settings and S.settings.adblock_url) or ''
-  edit_text(T('settings.adblock_url'), current, function(value)
-    S.settings = S.settings or Settings.default()
-    if URL.trim(value) == '' then
-      Settings.set_adblock_url(S.settings, '')
-      Settings.save(S.ctx, S.settings)
-      invalidate()
-      return
-    end
-    if Settings.set_adblock_url(S.settings, value) then
-      Settings.save(S.ctx, S.settings)
-      invalidate()
-    else
-      toast(T('settings.adblock_url_invalid'))
-    end
-  end)
-end
-
-local function edit_adblock_entries(title, key, setter)
-  local current = table.concat((S.settings and S.settings[key]) or {}, ', ')
-  edit_text(title, current, function(value)
-    S.settings = S.settings or Settings.default()
-    local ok = setter(S.settings, value)
-    if ok then
-      Settings.save(S.ctx, S.settings)
-      invalidate()
-    else
-      toast(T('settings.adblock_entries_invalid'))
-    end
-  end)
-end
-
-function Browser.edit_adblock_blacklist()
-  edit_adblock_entries(T('settings.adblock_blacklist'), 'adblock_blacklist', Settings.set_adblock_blacklist)
-end
-
-function Browser.edit_adblock_whitelist()
-  edit_adblock_entries(T('settings.adblock_whitelist'), 'adblock_whitelist', Settings.set_adblock_whitelist)
-end
-
-function Browser.update_adblock()
-  Store.update()
-  invalidate()
-end
-
-function Browser.clear_adblock()
-  Store.clear()
 end
 
 function Browser.leave()
   Browser.cancel()
+  release_doc(S.doc)
   stop_url_scroll()
   LOG.flush()
 end

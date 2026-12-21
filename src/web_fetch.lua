@@ -154,7 +154,7 @@ function Fetch.install(rt, doc, ctx, client)
   local function fetch_native(_, _, args)
     local raw = str(rt, args[1] or '')
     local url = URL.resolve(doc.base or '', raw)
-    if not ctx or not ctx.net or not URL.is_web(url) then
+    if not URL.is_web(url) then
       return rejected(rt, V.make_error(rt, 'TypeError', 'Failed to fetch'))
     end
     local opts = args[2]

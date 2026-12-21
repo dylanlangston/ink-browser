@@ -1,6 +1,6 @@
 local Canvas = {}
 
-local unpack = rawget(table, 'unpack') or unpack
+local unpack = rawget(table, 'unpack')
 
 Canvas.COLOR_KEYS = {
   text = 4,

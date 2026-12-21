@@ -17,7 +17,14 @@ SIZES = {'small': 17, 'medium': 20, 'large': 26}
 STUBS = r'''
 calls = {}
 local __ink_load = load
+local __ink_require_cache = {}
 function require(name)
+  if py_cache_requires and py_cache_requires() then
+    local hit = __ink_require_cache[name]
+    if hit ~= nil then
+      return hit
+    end
+  end
   local src = py_require(name)
   if type(src) ~= 'string' or src == '' then
     error("module '" .. tostring(name) .. "' not found")
@@ -26,7 +33,11 @@ function require(name)
   if not chunk then
     error(err)
   end
-  return chunk()
+  local result = chunk()
+  if py_cache_requires and py_cache_requires() then
+    __ink_require_cache[name] = result
+  end
+  return result
 end
 function rec(kind, ...)
   calls[#calls + 1] = table.pack(kind, ...)
@@ -140,6 +151,11 @@ function ctx.fonts.size(self, n, sample)
   return hit
 end
 
+ctx.gc = {
+  collect = function(self) py_gc_collect() end,
+  count = function(self) return py_gc_count() end,
+}
+
 ctx.storage = {
   read = function(self, n, offset, len) return py_storage_read(n, offset, len) end,
   write = function(self, n, d) return py_storage_write(n, d) end,
@@ -179,16 +195,6 @@ ctx.package = {
   exists = function(self, n) return py_data_exists(n) end,
   size = function(self, n) return py_data_size(n) end,
   read = function(self, n) return py_data_read_text(n) end,
-  open_text = function(self, n)
-    local text, err = py_data_read_text(n)
-    if text == nil then return nil, err end
-    return data_reader(text)
-  end,
-}
-ctx.data = {
-  exists = function(self, n) return py_data_exists(n) end,
-  size = function(self, n) return py_data_size(n) end,
-  read_text = function(self, n) return py_data_read_text(n) end,
   open_text = function(self, n)
     local text, err = py_data_read_text(n)
     if text == nil then return nil, err end
@@ -261,12 +267,7 @@ ctx.save_state = function() end
 ctx.set_tick = function(self, ms) end
 ctx.defer_full_refresh = function(self, n) end
 ctx.after = function(self, ms, fn) py_after(ms, fn) end
-ctx.longtask = {
-  start = function(self) py_longtask('start') end,
-  feed = function(self) py_longtask('feed') end,
-  stop = function(self) py_longtask('stop') end,
-}
-ctx.budget = { extend = function(self) py_longtask('budget') end }
+ctx.budget = { extend = function(self) end }
 ctx.quit = function() end
 ctx.log = function() end
 '''
@@ -303,9 +304,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Host:
-    def __init__(self, app_dir, workdir, net=None, locale='en', width=WIDTH, height=HEIGHT, dark=False, occlusion=None, pattern=True, data_dir=None, font_selector=None, fail_requires=None):
+    def __init__(self, app_dir, workdir, net=None, locale='en', width=WIDTH, height=HEIGHT, dark=False, occlusion=None, pattern=True, data_dir=None, font_selector=None, fail_requires=None, cache_requires=False):
         self.app = Path(app_dir)
         self.fail_requires = set(fail_requires or ())
+        self.cache_requires = cache_requires
+        self.heap_bytes = 0
         self.data_dir = Path(data_dir) if data_dir is not None else self.app / 'data'
         self.workdir = Path(workdir)
         self.net = net
@@ -320,7 +323,6 @@ class Host:
         self.images = {}
         self.live_images = set()
         self.toasts = []
-        self.longtask = []
         self.dialogs = []
         self.pending_input = None
         self.confirm_answer = True
@@ -362,8 +364,10 @@ class Host:
             'py_image_decode': self.image_decode,
             'py_image_release': self.image_release,
             'py_after': self.after,
-            'py_longtask': lambda what: self.longtask.append(text(what)),
             'py_require': self.require_source,
+            'py_cache_requires': lambda: self.cache_requires,
+            'py_gc_count': lambda: self.heap_bytes,
+            'py_gc_collect': lambda: None,
         }
         for name, fn in bridges.items():
             setattr(self.g, name, fn)

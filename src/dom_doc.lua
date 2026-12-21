@@ -1,8 +1,4 @@
 -- Bounded DOM tree builder, serializer and shared node helpers.
-if package and package.loaded and package.loaded['src/dom_doc.lua'] then
-  return package.loaded['src/dom_doc.lua']
-end
-
 local Tokenizer = dofile('src/html/tokenizer.lua')
 local Entities = dofile('src/html/entities.lua')
 
@@ -604,9 +600,5 @@ DOM.camel_to_css = camel_to_css
 DOM.css_to_camel = css_to_camel
 DOM.parse_style = parse_style
 DOM.style_text = style_text
-
-if package and package.loaded then
-  package.loaded['src/dom_doc.lua'] = DOM
-end
 
 return DOM

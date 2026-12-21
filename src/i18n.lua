@@ -1,8 +1,7 @@
 local Data = dofile('src/data.lua')
+local Lazy = dofile('src/lazy.lua')
 
 local I18N = {}
-
-local English = dofile('src/i18n_data/en.lua')
 
 local AUTO = { 'auto', 'Automatic' }
 I18N.languages = {
@@ -45,7 +44,15 @@ local function flatten(node, prefix, out)
   return out
 end
 
-local EnglishFlat = flatten(English, nil, {})
+local EnglishFlat
+
+local function english_flat()
+  if not EnglishFlat then
+    local ok, mod = pcall(Lazy.en)
+    EnglishFlat = ok and type(mod) == 'table' and flatten(mod, nil, {}) or {}
+  end
+  return EnglishFlat
+end
 
 local interpolate = function(s, vars)
   if not s:find('{', 1, true) then
@@ -122,7 +129,6 @@ function I18N.new(opts)
   if packaged then
     chain[#chain + 1] = packaged
   end
-  chain[#chain + 1] = EnglishFlat
   local cache = {}
   local t = function(key, vars)
     local s = cache[key]
@@ -134,6 +140,9 @@ function I18N.new(opts)
           break
         end
       end
+      if s == nil then
+        s = english_flat()[key]
+      end
       s = s or key
       cache[key] = s
     end
@@ -143,6 +152,9 @@ function I18N.new(opts)
   return t
 end
 
-I18N.new({ locale = 'en' })
+I18N.current = function(key)
+  local s = english_flat()[key]
+  return s or key
+end
 
 return I18N

@@ -1,10 +1,3 @@
--- Cooperative async runtime over ctx:after: coroutine tasks run in bounded
--- slices, yield through checkpoints, await callbacks, cancel cooperatively and
--- keep the host longtask/budget fed while any task runs.
-if package and package.loaded and package.loaded['src/async.lua'] then
-  return package.loaded['src/async.lua']
-end
-
 local Async = {}
 
 Async.SLICE_STEPS = 64
@@ -15,30 +8,15 @@ local queue, scheduled, active = {}, false, 0
 local tasks = {}
 
 local function now()
-  local clock = bound and bound.clock
-  if not clock then
+  if not bound then
     return 0
   end
-  local ok, ms = pcall(clock.millis, clock)
+  local ok, ms = pcall(bound.clock.millis, bound.clock)
   return ok and tonumber(ms) or 0
 end
 
-local function watch(method)
-  local task = bound and (bound.longtask or bound.watchdog)
-  if not task then
-    return
-  end
-  local fn = task[method]
-  if fn then
-    pcall(fn, task)
-  end
-end
-
 local function extend()
-  local budget = bound and bound.budget
-  if budget and budget.extend then
-    pcall(budget.extend, budget)
-  end
+  pcall(bound.budget.extend, bound.budget)
 end
 
 local pump
@@ -87,9 +65,6 @@ local function finish(task)
   elseif task.on_done then
     pcall(task.on_done)
   end
-  if active == 0 then
-    watch('stop')
-  end
 end
 
 local function resume_args(co, args, n)
@@ -117,7 +92,6 @@ resume = function(task)
   task.steps = 0
   task.deadline = now() + (task.slice_ms or Async.SLICE_MS)
   extend()
-  watch('feed')
   local n = task.nargs or 0
   local ok, signal = resume_args(task.co, task.args or {}, n)
   task.args, task.nargs = nil, nil
@@ -174,8 +148,6 @@ pump = function()
   end
   if #queue > 0 then
     schedule()
-  elseif active == 0 then
-    watch('stop')
   end
 end
 
@@ -204,9 +176,6 @@ Async.spawn = function(fn, opts, ...)
   }
   task.co = coroutine.create(fn)
   tasks[task] = true
-  if active == 0 then
-    watch('start')
-  end
   active = active + 1
   if not bound then
     enqueue(task)
@@ -302,10 +271,6 @@ Async.on_cancel = function(fn)
   if current and type(fn) == 'function' then
     current.cleanups[#current.cleanups + 1] = fn
   end
-end
-
-if package and package.loaded then
-  package.loaded['src/async.lua'] = Async
 end
 
 return Async

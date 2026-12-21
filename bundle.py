@@ -3,18 +3,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 ORDER = [
-    'log', 'guard', 'ui/text', 'async', 'lazy', 'stream',
+    'log', 'guard', 'heap', 'ui/text', 'async', 'lazy', 'stream',
     'image/chars', 'image', 'image/bmp_write',
-    'i18n_data/en',
     'data', 'i18n', 'theme', 'fonts',
     'url', 'css_color', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
     'cookies/parse', 'cookies/store', 'cookies',
-    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css_media', 'css', 'external_css', 'layout', 'html/parser',
-    'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/loading', 'ui/placeholder', 'ui/icons', 'view', 'ui/canvas', 'main',
+    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_type', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css_media', 'css', 'external_css', 'layout', 'html/parser',
+    'state', 'browser', 'ui/widgets', 'ui/loading', 'ui/placeholder', 'ui/icons', 'view', 'ui/canvas', 'main',
 ]
 LAZY_WEB = [
     'css_media', 'image/chars', 'css_values', 'image/svg', 'css_image', 'css_style',
-    'css_inline', 'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout',
+    'css_inline', 'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout', 'ui/rich',
 ]
 LAZY_JS = [
     'js/values', 'js/regex', 'js/builtins',
@@ -88,8 +87,10 @@ LAZY_SPECS = {
             ('css_color', 'Color', 'CSS_COLOR'),
             ('async', 'Async', 'ASYNC'),
             ('fonts', 'Fonts', 'FONTS'),
+            ('state', 'S', 'STATE'),
+            ('browser', 'Browser', 'BROWSER'),
         ],
-        'return': 'return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG }',
+        'return': 'return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG, rich = UI_RICH }',
     },
     'lazy_doc': {
         'modules': LAZY_DOC,
@@ -127,6 +128,105 @@ LAZY_SPECS = {
             ('web_codec', 'Codec', 'WEB_CODEC'),
         ],
         'return': 'return WEB_JS',
+    },
+    'lazy_en': {
+        'modules': ['i18n_data/en'],
+        'external': [],
+        'return': 'return I18N_DATA_EN',
+    },
+    'lazy_download': {
+        'modules': ['download_name', 'downloads'],
+        'external': [
+            ('download_type', 'Type', 'DOWNLOAD_TYPE'),
+            ('state', 'S', 'STATE'),
+            ('async', 'Async', 'ASYNC'),
+            ('url', 'URL', 'URL'),
+            ('settings', 'Settings', 'SETTINGS'),
+            ('net', 'NET', 'NET'),
+            ('stream', 'Stream', 'STREAM'),
+            ('log', 'LOG', 'LOG'),
+        ],
+        'return': 'return DOWNLOADS',
+    },
+    'lazy_images': {
+        'modules': ['image/raster_cache', 'images'],
+        'external': [
+            ('state', 'S', 'STATE'),
+            ('heap', 'Heap', 'HEAP'),
+            ('adblock', 'Adblock', 'ADBLOCK'),
+            ('url', 'URL', 'URL'),
+            ('settings', 'Settings', 'SETTINGS'),
+            ('net', 'NET', 'NET'),
+            ('async', 'Async', 'ASYNC'),
+            ('stream', 'Stream', 'STREAM'),
+            ('image', 'Image', 'IMAGE'),
+            ('image/bmp_write', 'BMPWrite', 'IMAGE_BMP_WRITE'),
+            ('web_files', 'Files', 'WEB_FILES'),
+            ('web_codec', 'Codec', 'WEB_CODEC'),
+            ('lazy', 'Lazy', 'LAZY'),
+            ('log', 'LOG', 'LOG'),
+        ],
+        'return': 'return IMAGES',
+    },
+    'lazy_store': {
+        'modules': ['adblock/store'],
+        'external': [
+            ('state', 'S', 'STATE'),
+            ('async', 'Async', 'ASYNC'),
+            ('net', 'NET', 'NET'),
+            ('stream', 'Stream', 'STREAM'),
+            ('adblock', 'Adblock', 'ADBLOCK'),
+            ('adblock/parse', 'Parse', 'ADBLOCK_PARSE'),
+            ('settings', 'Settings', 'SETTINGS'),
+            ('log', 'LOG', 'LOG'),
+        ],
+        'return': 'return ADBLOCK_STORE',
+    },
+    'lazy_actions': {
+        'modules': ['ui/actions'],
+        'external': [
+            ('state', 'S', 'STATE'),
+            ('browser', 'Browser', 'BROWSER'),
+            ('url', 'URL', 'URL'),
+            ('settings', 'Settings', 'SETTINGS'),
+            ('zoom', 'Zoom', 'ZOOM'),
+            ('history', 'History', 'HISTORY'),
+            ('bookmarks', 'Bookmarks', 'BOOKMARKS'),
+            ('http_cache', 'Cache', 'CACHE'),
+            ('log', 'LOG', 'LOG'),
+            ('i18n', 'I18N', 'I18N'),
+            ('theme', 'THEME', 'THEME'),
+            ('lazy', 'Lazy', 'LAZY'),
+        ],
+        'return': 'return UI_ACTIONS',
+    },
+    'lazy_page_store': {
+        'modules': ['page_store'],
+        'external': [
+            ('stream', 'Stream', 'STREAM'),
+            ('layout', 'Layout', 'LAYOUT'),
+            ('async', 'Async', 'ASYNC'),
+        ],
+        'return': 'return PAGE_STORE',
+    },
+    'lazy_script': {
+        'modules': ['script_host'],
+        'external': [
+            ('state', 'S', 'STATE'),
+            ('async', 'Async', 'ASYNC'),
+            ('net', 'NET', 'NET'),
+            ('url', 'URL', 'URL'),
+            ('adblock', 'Adblock', 'ADBLOCK'),
+            ('stream', 'Stream', 'STREAM'),
+            ('layout', 'Layout', 'LAYOUT'),
+            ('html/parser', 'Parser', 'HTML_PARSER'),
+            ('zoom', 'Zoom', 'ZOOM'),
+            ('lazy', 'Lazy', 'LAZY'),
+            ('log', 'LOG', 'LOG'),
+            ('charset', 'Charset', 'CHARSET'),
+            ('browser', 'Browser', 'BROWSER'),
+        ],
+        'return': 'return SCRIPT_HOST',
     },
 }
 for _lazy_name, _lazy_mod in LAZY_DOM_OPTIONAL.items():
@@ -172,9 +272,11 @@ def bundle_entry():
         'rawset(_G, \'_INK_SHARED\', { LAZY = LAZY, TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR,'
         ' CSS_COLOR = CSS_COLOR, URL = URL, ASYNC = ASYNC, TOKENIZER = HTML_TOKENIZER, ENTITIES = HTML_ENTITIES,'
         ' NET = NET, WEB_FILES = WEB_FILES, WEB_CODEC = WEB_CODEC, COOKIES = COOKIES, FONTS = FONTS,'
-        ' IMAGE = IMAGE, IMAGE_CHARS = IMAGE_CHARS, STATE = STATE, BROWSER = BROWSER,'
+        ' IMAGE = IMAGE, IMAGE_CHARS = IMAGE_CHARS, IMAGE_BMP_WRITE = IMAGE_BMP_WRITE, STATE = STATE,'
+        ' BROWSER = BROWSER, STREAM = STREAM, ADBLOCK = ADBLOCK, ADBLOCK_PARSE = ADBLOCK_PARSE,'
+        ' DOWNLOAD_TYPE = DOWNLOAD_TYPE, CACHE = HTTP_CACHE, ZOOM = ZOOM, LAYOUT = LAYOUT, HTML_PARSER = HTML_PARSER, CHARSET = CHARSET,'
         ' UI_WIDGETS = UI_WIDGETS, UI_ICONS = UI_ICONS, I18N = I18N, THEME = THEME,'
-        ' LOG = LOG, SETTINGS = SETTINGS, HISTORY = HISTORY, BOOKMARKS = BOOKMARKS })'
+        ' HEAP = HEAP, LOG = LOG, SETTINGS = SETTINGS, HISTORY = HISTORY, BOOKMARKS = BOOKMARKS })'
     )
     return '\n\n'.join(parts) + '\n'
 

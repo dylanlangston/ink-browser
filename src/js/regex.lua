@@ -1,7 +1,3 @@
-if package and package.loaded and package.loaded['src/js/regex.lua'] then
-  return package.loaded['src/js/regex.lua']
-end
-
 local Regex = {}
 
 local function utf8_char(cp)
@@ -659,10 +655,6 @@ function Regex.exec(compiled, s, start, limit)
     end
   end
   return nil
-end
-
-if package and package.loaded then
-  package.loaded['src/js/regex.lua'] = Regex
 end
 
 return Regex

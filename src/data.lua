@@ -20,25 +20,10 @@ end
 
 local function package_text(ctx, name)
   local pkg = ctx and ctx.package
-  if type(pkg) ~= 'table' or type(pkg.read) ~= 'function' then
+  if not pkg then
     return nil, 'not_found'
   end
   local ok, text = pcall(pkg.read, pkg, name)
-  if not ok then
-    return nil, 'error'
-  end
-  if type(text) ~= 'string' or text == '' then
-    return nil, 'not_found'
-  end
-  return text
-end
-
-local function data_text(ctx, name)
-  local data = ctx and ctx.data
-  if type(data) ~= 'table' or type(data.read_text) ~= 'function' then
-    return nil, 'not_found'
-  end
-  local ok, text = pcall(data.read_text, data, name)
   if not ok then
     return nil, 'error'
   end
@@ -54,9 +39,6 @@ function Data.read(ctx, name, max_bytes)
     return nil, 'invalid_name'
   end
   local text, err = package_text(ctx, name)
-  if text == nil then
-    text, err = data_text(ctx, name)
-  end
   if text == nil then
     return nil, err
   end

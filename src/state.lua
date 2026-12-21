@@ -1,8 +1,4 @@
 -- Single browser state table shared by the app modules.
-if package and package.loaded and package.loaded['src/state.lua'] then
-  return package.loaded['src/state.lua']
-end
-
 local S = {
   hits = {},
   history = {},
@@ -71,9 +67,5 @@ local S = {
     sites = {},
   },
 }
-
-if package and package.loaded then
-  package.loaded['src/state.lua'] = S
-end
 
 return S

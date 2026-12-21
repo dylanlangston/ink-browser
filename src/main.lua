@@ -13,7 +13,7 @@ local History = dofile('src/history.lua')
 local Bookmarks = dofile('src/bookmarks.lua')
 local Settings = dofile('src/settings.lua')
 local Adblock = dofile('src/adblock.lua')
-local Store = dofile('src/adblock/store.lua')
+local Lazy = dofile('src/lazy.lua')
 
 local function hit(hits, x, y, field)
   for i = #(hits or {}), 1, -1 do
@@ -64,15 +64,21 @@ function on_load(ctx)
   LOG.set_level(S.settings.log)
   History.load(ctx)
   Bookmarks.load(ctx)
-  S.adblock_status = Store.load_cache(ctx)
-  local sw, sh = 480, 800
+  local cached_adblock = false
   pcall(function()
-    if ctx.screen then
-      sw = tonumber(ctx.screen.width) or sw
-      sh = tonumber(ctx.screen.height) or sh
+    if ctx.files:exists('adblock.txt') then
+      local size = tonumber(ctx.files:size('adblock.txt') or 0)
+      cached_adblock = size ~= nil and size > 0
     end
   end)
-  S.width, S.height = sw, sh
+  if cached_adblock then
+    local store = Lazy.store()
+    if store then
+      S.adblock_status = store.load_cache(ctx)
+    end
+  end
+  S.width = tonumber(ctx.screen.width) or 480
+  S.height = tonumber(ctx.screen.height) or 800
   LOG.info('app', 'started')
   LOG.flush()
   Browser.start()
@@ -84,7 +90,7 @@ local function draw(ctx, g)
     S.hits[i] = nil
   end
   local w, h = g:size()
-  local occ = (ctx.screen and ctx.screen.occlusion) or {}
+  local occ = ctx.screen.occlusion or {}
   local inset = {
     left = occ.left or 0,
     top = occ.top or 0,
@@ -104,6 +110,7 @@ local function draw(ctx, g)
     g:clear(0)
   end
   local canvas = Canvas.proxy(g, invert, inset, system_dark)
+  Browser.ensure_window()
   View.draw(canvas)
 end
 

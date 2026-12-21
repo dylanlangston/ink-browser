@@ -1,6 +1,7 @@
 -- Reflowing text layout into positioned lines, link spans and image boxes.
 local Text = dofile('src/ui/text.lua')
 local Fonts = dofile('src/fonts.lua')
+local Lazy = dofile('src/lazy.lua')
 
 local Layout = {}
 Layout.__index = Layout
@@ -11,6 +12,8 @@ local SMALL_GAP = 4
 local LARGE_GAP = 6
 local MAX_IMAGE_W = 400
 local MAX_IMAGE_H = 280
+Layout.WINDOW_LINES = 240
+Layout.OVERSCAN_PX = 360
 
 local LINE_FIELDS = {
   'kind',
@@ -29,7 +32,7 @@ local LINE_FIELDS = {
   'field',
   'button',
 }
-local LINK_FIELDS = { 'x', 'w', 'href', 'download', 'submit', 'underline' }
+local LINK_FIELDS = { 'x', 'w', 'href' }
 
 local function field_meta(names)
   local index = {}
@@ -56,7 +59,7 @@ end
 
 local LINE_MT = field_meta(LINE_FIELDS)
 local LINK_MT = field_meta(LINK_FIELDS)
-local TEXT_FIELDS = { 'text', 'x', 'w', 'y', 'h', 'font', 'line_height', 'bg' }
+local TEXT_FIELDS = { 'text', 'x', 'w', 'y', 'h', 'font', 'line_height' }
 local TEXT_INDEX = {}
 for i, name in ipairs(TEXT_FIELDS) do
   TEXT_INDEX[name] = i
@@ -83,12 +86,15 @@ local TEXT_MT = {
 }
 
 local function make_text_line(text, x, w, y, h, font, line_height, links, runs, bg)
-  local line = setmetatable({ text, x, w, y, h, font, line_height, bg }, TEXT_MT)
+  local line = setmetatable({ text, x, w, y, h, font, line_height }, TEXT_MT)
   if links then
     rawset(line, 'links', links)
   end
   if runs then
     rawset(line, 'runs', runs)
+  end
+  if bg then
+    rawset(line, 'bg', bg)
   end
   return line
 end
@@ -130,7 +136,17 @@ local function make_line(
 end
 
 local function make_link(x, w, href, download, submit, underline)
-  return setmetatable({ x, w, href, download, submit, underline }, LINK_MT)
+  local link = setmetatable({ x, w, href }, LINK_MT)
+  if download ~= nil then
+    rawset(link, 'download', download)
+  end
+  if submit ~= nil then
+    rawset(link, 'submit', submit)
+  end
+  if underline == false then
+    rawset(link, 'underline', false)
+  end
+  return link
 end
 
 local BEFORE = {
@@ -159,13 +175,30 @@ end
 function Layout.new(fonts, opts)
   opts = opts or {}
   local screen_w = opts.width or 480
+  local ctx = opts.ctx
+  local spill_name = nil
+  if ctx and ctx.files and type(opts.spill_name) == 'string' and opts.spill_name ~= '' then
+    spill_name = opts.spill_name
+  end
   local L = setmetatable({
     fonts = fonts,
     screen_w = screen_w,
     margin = opts.margin or MARGIN,
     inner = screen_w - 2 * (opts.margin or MARGIN),
+    ctx = ctx,
+    spill_name = spill_name,
+    window_lines = math.max(1, tonumber(opts.window_lines) or Layout.WINDOW_LINES),
+    overscan_px = math.max(0, tonumber(opts.overscan_px) or Layout.OVERSCAN_PX),
     lines = {},
     images = {},
+    forms = {},
+    font_refs = {},
+    font_ids = {},
+    line_count = 0,
+    pending_line = nil,
+    last_line = nil,
+    store = nil,
+    store_failed = false,
     y = 0,
     segs = {},
     width = 0,
@@ -175,6 +208,87 @@ function Layout.new(fonts, opts)
     url = '',
   }, Layout)
   return L
+end
+
+function Layout:count()
+  return self.line_count
+end
+
+function Layout:register_form(form)
+  if form and form._lid == nil then
+    self.forms[#self.forms + 1] = form
+    form._lid = #self.forms
+  end
+  return form
+end
+
+function Layout:font_ref(font)
+  if type(font) == 'string' then
+    return font
+  end
+  local id = self.font_ids[font]
+  if not id then
+    self.font_refs[#self.font_refs + 1] = font
+    id = #self.font_refs
+    self.font_ids[font] = id
+  end
+  return id
+end
+
+local function start_spill(self)
+  if self.store or self.store_failed or not self.ctx or not self.spill_name then
+    return
+  end
+  local PageStore = Lazy.page_store and Lazy.page_store()
+  if not PageStore then
+    self.store_failed = true
+    return
+  end
+  local store = PageStore.new(self.ctx, self.spill_name, self, {
+    window_lines = self.window_lines,
+    overscan_px = self.overscan_px,
+  })
+  if not store then
+    self.store_failed = true
+    return
+  end
+  for i = 1, #self.lines do
+    if not store:append(self.lines[i], self) then
+      store:discard()
+      self.store_failed = true
+      return
+    end
+  end
+  self.store = store
+end
+
+function Layout:push_line(line)
+  local previous = self.pending_line
+  if
+    not self.store
+    and not self.store_failed
+    and self.ctx
+    and self.spill_name
+    and self.line_count >= self.window_lines
+  then
+    start_spill(self)
+    if self.store then
+      previous = nil
+    end
+  end
+  if self.store and previous then
+    if not self.store:append(previous, self) then
+      self.store_failed = true
+      self.store:discard()
+      self.store = nil
+    end
+  end
+  self.line_count = self.line_count + 1
+  self.pending_line = line
+  self.last_line = line
+  if not self.store then
+    self.lines[#self.lines + 1] = line
+  end
 end
 
 local function width_of(font, s)
@@ -283,7 +397,7 @@ function Layout:begin_block(kind, opts, owner)
   opts = opts or {}
   kind = kind or 'p'
   local before = opts.before or BEFORE[kind] or 8
-  if #self.lines > 0 and before > 0 then
+  if self.line_count > 0 and before > 0 then
     self.y = self.y + before
   end
   local indent = math.max(0, tonumber(opts.indent) or 0)
@@ -417,17 +531,19 @@ function Layout:flush_line()
     line_runs_out = nil
   end
   block.first = false
-  self.lines[#self.lines + 1] = make_text_line(
-    text,
-    x,
-    self.width,
-    self.y,
-    step,
-    line_font,
-    math.max(lh, max_lh),
-    links,
-    line_runs_out,
-    block.bg
+  self:push_line(
+    make_text_line(
+      text,
+      x,
+      self.width,
+      self.y,
+      step,
+      line_font,
+      math.max(lh, max_lh),
+      links,
+      line_runs_out,
+      block.bg
+    )
   )
   self.y = self.y + step
   self.segs = {}
@@ -573,8 +689,7 @@ function Layout:image(rec)
   rec.box = { x = bx, y = self.y, w = w, h = h }
   self.images[#self.images + 1] = rec
   rec.index = #self.images
-  self.lines[#self.lines + 1] =
-    make_line('image', nil, bx, w, self.y, h + 12, nil, nil, nil, nil, nil, block.bg, rec)
+  self:push_line(make_line('image', nil, bx, w, self.y, h + 12, nil, nil, nil, nil, nil, block.bg, rec))
   self.y = self.y + h + 12
   self.pending_space = false
   self.after_break = true
@@ -631,8 +746,7 @@ function Layout:field(field)
   local x = self.margin + block.indent
   local h = 44
   field.box = { x = x, y = self.y, w = w, h = h }
-  self.lines[#self.lines + 1] =
-    make_line('field', nil, x, w, self.y, h + 12, nil, nil, nil, nil, nil, block.bg, nil, field)
+  self:push_line(make_line('field', nil, x, w, self.y, h + 12, nil, nil, nil, nil, nil, block.bg, nil, field))
   self.y = self.y + h + 12
   self.pending_space = false
   block.first = false
@@ -647,7 +761,7 @@ function Layout:button(rec)
   local avail = self.screen_w - 2 * self.margin - block.indent
   local label = rec.label or ''
   local bw = math.min(avail, math.max(64, math.floor(self:measure('small', label)) + 32))
-  local last = self.lines[#self.lines]
+  local last = self.last_line
   if
     last
     and last.kind == 'field'
@@ -663,8 +777,9 @@ function Layout:button(rec)
     last.w = fw
     local bx = last.field.box.x + fw + gap
     rec.box = { x = bx, y = last.field.box.y, w = button_w, h = last.field.box.h }
-    self.lines[#self.lines + 1] =
+    self:push_line(
       make_line('button', nil, bx, button_w, last.y, last.h, nil, nil, nil, nil, nil, block.bg, rec, nil, rec)
+    )
     self.pending_space = false
     block.first = false
     return
@@ -672,8 +787,9 @@ function Layout:button(rec)
   local x = self.margin + block.indent
   local h = 40
   rec.box = { x = x, y = self.y, w = bw, h = h }
-  self.lines[#self.lines + 1] =
+  self:push_line(
     make_line('button', nil, x, bw, self.y, h + 10, nil, nil, nil, nil, nil, block.bg, rec, nil, rec)
+  )
   self.y = self.y + h + 10
   self.pending_space = false
   block.first = false
@@ -689,8 +805,7 @@ function Layout:placeholder(text, key, source)
   local w = self.screen_w - self.margin - x
   local h = 40
   local rec = { text = text, key = key, source = source, box = { x = x, y = self.y, w = w, h = h } }
-  self.lines[#self.lines + 1] =
-    make_line('placeholder', nil, x, w, self.y, h + 10, nil, nil, nil, nil, nil, block.bg, rec)
+  self:push_line(make_line('placeholder', nil, x, w, self.y, h + 10, nil, nil, nil, nil, nil, block.bg, rec))
   self.y = self.y + h + 10
   self.pending_space = false
   block.first = false
@@ -700,28 +815,46 @@ function Layout:rule()
   if self.block then
     self:flush_line()
   end
-  self.lines[#self.lines + 1] = make_line(
-    'rule',
-    nil,
-    self.margin,
-    self.inner,
-    self.y + 6,
-    12,
-    nil,
-    nil,
-    nil,
-    nil,
-    nil,
-    self.block and self.block.bg
+  self:push_line(
+    make_line(
+      'rule',
+      nil,
+      self.margin,
+      self.inner,
+      self.y + 6,
+      12,
+      nil,
+      nil,
+      nil,
+      nil,
+      nil,
+      self.block and self.block.bg
+    )
   )
   self.y = self.y + 18
   self.pending_space = false
+end
+
+function Layout:seal()
+  if self.store then
+    if self.pending_line then
+      self.store:append(self.pending_line, self)
+      self.pending_line = nil
+    end
+    self.store:finish()
+  end
 end
 
 function Layout:snapshot()
   return {
     lines = self.lines,
     images = self.images,
+    forms = self.forms,
+    font_refs = self.font_refs,
+    total_lines = self.line_count,
+    window_start = 1,
+    window_stop = #self.lines,
+    store = self.store,
     height = self.y,
     width = self.inner,
     viewport_w = self.screen_w,
@@ -735,10 +868,23 @@ function Layout:finish()
   if self.block then
     self:end_block()
   end
+  if self.store then
+    if self.pending_line then
+      self.store:append(self.pending_line, self)
+      self.pending_line = nil
+    end
+    self.store:finish()
+  end
   self.height = self.y
   return {
     lines = self.lines,
     images = self.images,
+    forms = self.forms,
+    font_refs = self.font_refs,
+    total_lines = self.line_count,
+    window_start = 1,
+    window_stop = #self.lines,
+    store = self.store,
     height = self.y,
     width = self.inner,
     viewport_w = self.screen_w,
@@ -746,5 +892,9 @@ function Layout:finish()
     url = self.url,
   }
 end
+
+Layout.make_text_line = make_text_line
+Layout.make_line = make_line
+Layout.make_link = make_link
 
 return Layout

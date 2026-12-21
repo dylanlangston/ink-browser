@@ -26,18 +26,11 @@ local function reader(text)
       end
       return text[name]
     end,
-    read_text = function(self, name)
-      if text[name] == nil then
-        return nil, 'not_found'
-      end
-      return text[name]
-    end,
   }
 end
 
 local ctx = {
   package = reader({ ['locale_en.txt'] = 'app.title\tInk Browser\n' }),
-  data = reader({ ['locale_en.txt'] = 'app.title\tFrom data\n' }),
   files = {
     exists = function(self, name)
       return name == 'override.txt'
@@ -53,6 +46,11 @@ local ctx = {
 
 eq((Data.read(ctx, 'locale_en.txt')), 'app.title\tInk Browser\n', 'reads packaged data through ctx.package')
 eq((Data.read(ctx, 'missing.txt')), nil, 'missing packaged data returns nil')
+eq(
+  (Data.read({ data = reader({ ['locale_en.txt'] = 'legacy' }) }, 'locale_en.txt')),
+  nil,
+  'does not fall back to absent ctx.data API'
+)
 local text, err = Data.read(ctx, '../locale_en.txt')
 eq(text, nil, 'invalid packaged name returns nil')
 eq(err, 'invalid_name', 'invalid packaged name reason')
@@ -60,24 +58,11 @@ text, err = Data.read(ctx, 'locale_en.txt', 4)
 eq(text, nil, 'packaged data respects byte cap')
 eq(err, 'too_large', 'oversized packaged data reason')
 
-local legacy = { data = reader({ ['locale_en.txt'] = 'legacy' }) }
-eq((Data.read(legacy, 'locale_en.txt')), 'legacy', 'falls back to ctx.data read_text')
-local fallback = {
-  package = reader({}),
-  data = reader({ ['locale_en.txt'] = 'legacy fallback' }),
-}
-eq((Data.read(fallback, 'locale_en.txt')), 'legacy fallback', 'missing package entry falls back to ctx.data')
-
 eq((Data.override(ctx, 'override.txt')), 'override!', 'reads files override')
 eq((Data.override(ctx, 'missing.txt')), nil, 'missing override returns nil')
 local broken = {
   package = {
     read = function()
-      error('boom')
-    end,
-  },
-  data = {
-    read_text = function()
       error('boom')
     end,
   },

@@ -53,11 +53,18 @@ fixtures remain for deterministic unit/UI edge-case tests).
   `<button>` controls render as rounded buttons beside fields instead of
   underlined links. Pages with inline scripts use a bounded DOM bridge and
   serialize back to the same layout path (pages over 192 KB skip scripts and
-  rich CSS so very large scripted pages still stream inside the heap); script
-  and rich-layout failures release their page buffers and fall back to
-  streaming layout instead of failing the page. Reloading clears the previous
-  document before fetching and parsing so the old layout is not held alongside
-  the new one.
+  rich CSS so very large scripted pages still stream inside the heap);
+  script and rich-layout failures release their page buffers and fall back to
+  streaming layout instead of failing the page. On low-memory hosts the heap
+  budget also skips scripts/rich CSS before loading lazy modules. Streaming
+  layouts keep a bounded window (240 lines plus overscan), spill older/newer
+  lines to a checkpointed temporary layout file and reload windows on scroll
+  (with async next-window prefetch), so long articles scroll to EOF without a
+  whole-page line cap; spill files are deleted on navigation/cancel/leave and
+  a spill write failure retries in memory. Rich-layout complexity caps fall
+  back to complete streaming text instead of truncating. Reloading clears the
+  previous document before fetching and parsing so the old layout is not held
+  alongside the new one.
 - **A JavaScript subset and DOM**: a fast Lua bytecode compiler and resumable
   VM supports closures, prototypes, arrays, objects, strings, JSON, classes and
   inheritance, arrow functions, `let`/`const`, template literals, spread/rest,
@@ -72,11 +79,15 @@ fixtures remain for deterministic unit/UI edge-case tests).
   `<script src>` files are downloaded and run in order, with timers, event
   listeners, `fetch`/`XMLHttpRequest` and `document.write`; DOM changes
   re-render the page. Script size, instruction, timer and 256 re-render caps
-  keep runaway scripts inside the heap and watchdog budget; heavy JS/DOM/web
-  APIs live in on-demand lazy modules so non-scripted pages and constrained
-  hardware do not load them. Module caches, the DOM/runtime and script-page
-  state are released on navigation and once a scripted page settles, so
-  browsing sequentially across pages does not keep lazy modules resident.
+  keep runaway scripts inside the heap and time budgets; heavy JS/DOM/web
+  APIs, browser actions, downloads and image codecs live in on-demand lazy
+  modules so non-scripted pages do not load them. Because the device `require`
+  caches modules permanently, a heap budget (`ctx.gc:count()`, 960 KB) skips
+  script/rich decoding and large images before loading those modules on
+  constrained hosts and falls back to streaming text. The script-page
+  DOM/runtime is released on navigation and settlement, and cached lazy
+  modules republish their shared DOM/value keys so later lazy Web APIs keep
+  working across pages.
 - **CSS1/CSS2 layout for Acid1 and Acid2**: pages up to 512 KB whose
   `<style>` block (or `float`/`position` inline style) uses CSS box layout
   switch to a rich renderer: selectors (tag/class/id/attribute presence and
@@ -221,7 +232,7 @@ fixtures remain for deterministic unit/UI edge-case tests).
   downloaded filter cache lives in `adblock.txt`.
 - **Localization and RTL**: all interface text comes from 24 locale catalogs
   shipped in the package DATA section (`data/locale_*.txt`, read via
-  `ctx.package` with a `ctx.data` fallback) with per-key `ctx.files` overrides
+  `ctx.package`) with per-key `ctx.files` overrides
   and an inline English fallback (interpolation, automatic locale from
   `ctx.i18n.locale` or an explicit **Language** setting).
   Arabic mirrors the menu, settings, diagnostics, center and notice layouts;
@@ -233,7 +244,7 @@ fixtures remain for deterministic unit/UI edge-case tests).
 - **Diagnostics**: Settings → **Diagnostics** shows the current log level,
   line count, full log path (`/AppFiles/inkbrowser/browser.log`), HTTP cache
   entries/size (tap to clear), runtime image count, and host `ctx.perf:info()`
-  draw/frame statistics when available. It cycles the log level
+  draw/frame statistics. It cycles the log level
   (`off`/`error`/`warn`/`info`/`debug`/`verbose`, default `info`), exports the
   in-memory log to browser.log with an in-app notice and guard-host toast,
   reports export failure, and clears the log buffer and file. Export and
@@ -264,8 +275,8 @@ fixtures remain for deterministic unit/UI edge-case tests).
   stay inside the host's 8-image limit.
 - **E-ink friendly**: follows the host light/dark display setting by default
   with optional theme override, uses large touch targets and keeps work sliced
-  so the watchdog can run. Matching OPDS Browser conventions, the top bar and
-  content placeholders use halftone patterns when the host supports them,
+  so the event loop can run. Matching OPDS Browser conventions, the top bar and
+  content placeholders use halftone patterns,
   regular controls use 2 px outlines with 3 px active/primary emphasis, and
   long-pressing a clipped URL scrolls it across the omnibar.
 
@@ -302,8 +313,8 @@ fixtures remain for deterministic unit/UI edge-case tests).
   text-bearing backgrounds adjusted toward 4.5:1 contrast; CSS text colour is
   only paper/ink/default ink (no gray or hue). Text runs are split by
   script/emoji/symbol and select host fonts through `ctx.fonts:size(px, sample)`
-  when available (a stock-configured SD TTF/OTF is used when it covers the run,
-  otherwise the built-in `small`/`medium`/`large` role); CSS font-weight,
+  (a stock-configured SD TTF/OTF is used when it covers the run, otherwise the
+  built-in `small`/`medium`/`large` role); CSS font-weight,
   font-style and font-family have no host selector and share the selected
   face. Visible text line boxes are floored to the selected host font's
   `line_height` while exact CSS line-height drives empty/generated boxes. When fixed CSS content is wider than the

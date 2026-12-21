@@ -58,9 +58,7 @@ local function replay_save(ctx, entry, save)
     return body
   end
   pcall(function()
-    if reader.remove then
-      reader:remove(save.name)
-    end
+    reader:remove(save.name)
   end)
   if entry.body then
     if not write_to_reader(reader, save.name, entry.body) then

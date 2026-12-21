@@ -339,7 +339,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if not opts.on_progress or progress_count >= 64 then
       return
     end
-    local n = #layout.lines
+    local n = layout:count()
     if n <= progress_lines then
       return
     end
@@ -625,7 +625,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if not in_main or st.hidden > 0 or st.transparent then
       return
     end
-    local before_lines = #layout.lines
+    local before_lines = layout:count()
     if pre_current then
       local used = pre_current.pre_len or 0
       if used < MAX_PRE then
@@ -649,7 +649,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
         end
       end
       layout:add_text(text:sub(pos, stop), st.href, st.download, nil, st.underline)
-      if #layout.lines > before_lines then
+      if layout:count() > before_lines then
         progress()
       end
       pos = stop + 1
@@ -1027,12 +1027,12 @@ function Parser.parse(ctx, filename, base, layout, opts)
         entry.form_entry = true
         entry.prev_form = form
         local action = attrs.action and URL.absolute(parser.base, attrs.action) or parser.base
-        form = {
+        form = layout:register_form({
           action = action,
           method = (attrs.method or 'get'):upper(),
           hidden = {},
           defaults = {},
-        }
+        })
       end
       return
     end
@@ -1162,7 +1162,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
   end
   layout.title = parser.title
   layout.url = parser.base
-  LOG.debug('html', 'layout ' .. #layout.lines .. ' lines, ' .. #layout.images .. ' images')
+  LOG.debug('html', 'layout ' .. layout:count() .. ' lines, ' .. #layout.images .. ' images')
   return layout:finish()
 end
 

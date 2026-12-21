@@ -14,8 +14,11 @@ end
 eq(Theme.detect({}), 'light', 'no signal means light')
 eq(Theme.detect(device(true)), 'dark', 'device:display().dark')
 eq(Theme.detect(device(false)), 'light', 'device:display().dark false')
-eq(Theme.detect({ screen = { dark = true } }), 'dark', 'older screen probe works')
-eq(Theme.detect({ display = { dark = true } }), 'dark', 'display fallback probe works')
+eq(
+  Theme.detect({ screen = { dark = true }, display = { dark = true } }),
+  'light',
+  'ignores absent display probes'
+)
 
 local broken = setmetatable({}, {
   __index = function()

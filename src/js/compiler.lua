@@ -1,7 +1,3 @@
-if package and package.loaded and package.loaded['src/js/compiler.lua'] then
-  return package.loaded['src/js/compiler.lua']
-end
-
 -- Single-pass JavaScript to flat bytecode compiler (ES5-like subset).
 local Lexer = dofile('src/js/lexer.lua')
 local Op = dofile('src/js/opcodes.lua')
@@ -2473,10 +2469,6 @@ function Compiler.compile(source, opts)
     self:parse_statement()
   end
   return self:finish_function(root)
-end
-
-if package and package.loaded then
-  package.loaded['src/js/compiler.lua'] = Compiler
 end
 
 return Compiler

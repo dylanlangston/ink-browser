@@ -1,6 +1,6 @@
 local Async = dofile('src/async.lua')
 
-local clock = { ms = 0, timers = {}, longtask = {}, budget_calls = 0 }
+local clock = { ms = 0, timers = {}, budget_calls = 0 }
 function clock:millis()
   return self.ms
 end
@@ -27,23 +27,12 @@ function clock:advance(to)
   end
   self.ms = to
 end
-clock.longtask = {
-  start = function(self)
-    clock.longtask_calls[#clock.longtask_calls + 1] = 'start'
-  end,
-  feed = function(self)
-    clock.longtask_calls[#clock.longtask_calls + 1] = 'feed'
-  end,
-  stop = function(self)
-    clock.longtask_calls[#clock.longtask_calls + 1] = 'stop'
-  end,
-}
-clock.longtask_calls = {}
 clock.budget = {
   extend = function(self)
     clock.budget_calls = clock.budget_calls + 1
   end,
 }
+clock.clock = clock
 ctx = clock
 Async.bind(clock)
 local function tick(ms)
@@ -73,8 +62,6 @@ eq(table.concat(log), 'ab', 'the task resumes after the sleep')
 tick(6)
 eq(table.concat(log), 'abc', 'and again after the second sleep')
 check(done, 'on_done fires when the task finishes')
-eq(clock.longtask_calls[1], 'start', 'the first task starts the longtask')
-eq(clock.longtask_calls[#clock.longtask_calls], 'stop', 'and the last one stops it')
 check(clock.budget_calls >= 3, 'every slice extends the budget')
 
 local order = {}

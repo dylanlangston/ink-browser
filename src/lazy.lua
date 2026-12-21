@@ -1,54 +1,47 @@
 local Lazy = {}
 
 local cache = {}
-local SOURCES = {
-  lazy_doc = 'src/dom_doc.lua',
-  lazy_js_extra = 'src/js/builtins_extra.lua',
-  lazy_webjs = 'src/web_js.lua',
-  lazy_dom_attrs = 'src/js/dom_attrs.lua',
-  lazy_dom_events = 'src/js/dom_events.lua',
-  lazy_dom_forms = 'src/js/dom_forms.lua',
-  lazy_dom_selectors = 'src/js/dom_selectors.lua',
-  lazy_dom_tables = 'src/js/dom_tables.lua',
-  lazy_dom_traversal = 'src/js/dom_traversal.lua',
-}
-
 local function load(name)
   if cache[name] ~= nil then
     return cache[name] or nil
   end
-  local mod
-  local req = require
-  if type(req) == 'function' then
-    local ok, result = pcall(req, name)
-    if ok and type(result) == 'table' then
-      mod = result
-    end
-  end
-  if type(mod) ~= 'table' then
-    local loader = dofile
-    local path = SOURCES[name]
-    if type(loader) == 'function' and path then
-      local ok, result = pcall(loader, path)
-      if ok and type(result) == 'table' then
-        mod = result
-      end
-    end
-  end
-  if type(mod) ~= 'table' then
+  local ok, result = pcall(require, name)
+  if not ok or type(result) ~= 'table' then
     cache[name] = false
     return nil
   end
-  cache[name] = mod
-  return mod
+  cache[name] = result
+  return result
+end
+
+local function shared_table()
+  local shared = rawget(_ENV, '_INK_SHARED')
+  if type(shared) == 'table' then
+    return shared
+  end
+  return nil
 end
 
 function Lazy.doc()
-  return load('lazy_doc')
+  local mod = load('lazy_doc')
+  if type(mod) == 'table' then
+    local shared = shared_table()
+    if shared then
+      rawset(shared, 'DOM_DOC', mod)
+    end
+  end
+  return mod
 end
 
 function Lazy.js()
-  return load('lazy_js')
+  local mod = load('lazy_js')
+  if type(mod) == 'table' and type(mod.values) == 'table' then
+    local shared = shared_table()
+    if shared then
+      rawset(shared, 'VALUES', mod.values)
+    end
+  end
+  return mod
 end
 
 function Lazy.js_extra()
@@ -93,6 +86,34 @@ end
 
 function Lazy.dom_traversal()
   return load('lazy_dom_traversal')
+end
+
+function Lazy.en()
+  return load('lazy_en')
+end
+
+function Lazy.downloads()
+  return load('lazy_download')
+end
+
+function Lazy.images()
+  return load('lazy_images')
+end
+
+function Lazy.store()
+  return load('lazy_store')
+end
+
+function Lazy.actions()
+  return load('lazy_actions')
+end
+
+function Lazy.script()
+  return load('lazy_script')
+end
+
+function Lazy.page_store()
+  return load('lazy_page_store')
 end
 
 function Lazy.clear()

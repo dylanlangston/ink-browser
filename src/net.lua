@@ -106,7 +106,7 @@ function Net.get(ctx, url, opts, cb)
   local final_url = url
   local retried_cache = false
   local function remove_save()
-    if opts.save and opts.save.to ~= 'storage' and ctx and ctx.files then
+    if opts.save and opts.save.to ~= 'storage' then
       pcall(function()
         ctx.files:remove(opts.save.name)
       end)

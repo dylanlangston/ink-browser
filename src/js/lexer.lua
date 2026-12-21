@@ -1,7 +1,3 @@
-if package and package.loaded and package.loaded['src/js/lexer.lua'] then
-  return package.loaded['src/js/lexer.lua']
-end
-
 -- JavaScript lexer: numbers, strings, identifiers, operators and regex literals.
 local Lexer = {}
 Lexer.__index = Lexer
@@ -630,10 +626,6 @@ function Lexer:next()
     self.regex_ok = true
   end
   return kind
-end
-
-if package and package.loaded then
-  package.loaded['src/js/lexer.lua'] = Lexer
 end
 
 return Lexer

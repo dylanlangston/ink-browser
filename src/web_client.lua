@@ -13,7 +13,7 @@ function Client.new(rt, doc, ctx, page)
         return
       end
     end
-    if ctx and ctx.after then
+    if ctx then
       local ok = pcall(ctx.after, ctx, 1, fn)
       if ok then
         return
@@ -54,16 +54,6 @@ function Client.new(rt, doc, ctx, page)
         pcall(entry.job)
       end
       finish(entry)
-    end
-    if not (ctx and ctx.net) then
-      self.schedule(function()
-        if entry.cancelled then
-          return
-        end
-        finish(entry)
-        cb(nil, 'network')
-      end)
-      return entry
     end
     local called = false
     local function callback(body, err, headers, nbytes, status, final_url)

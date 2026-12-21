@@ -126,7 +126,7 @@ def article_routes(extra=None):
     return routes
 
 
-def boot(net, dark=False, locale='en', settings=None, font_selector=None, fail_requires=None):
+def boot(net, dark=False, locale='en', settings=None, font_selector=None, fail_requires=None, cache_requires=False):
     work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-browser-'))
     if settings is not None:
         (work / 'app').mkdir(parents=True, exist_ok=True)
@@ -139,6 +139,7 @@ def boot(net, dark=False, locale='en', settings=None, font_selector=None, fail_r
         locale=locale,
         font_selector=font_selector,
         fail_requires=fail_requires,
+        cache_requires=cache_requires,
     )
     pump(host)
     return host
@@ -1898,6 +1899,168 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertEqual(host.requires.count('lazy_js'), js_requires)
         self.assertLess(host.lua_gc(), ceiling)
 
+    def test_heap_gate_skips_scripts_rich_and_large_images_then_allows_when_free(self):
+        scripted = (
+            b'<html><head><title>Script</title></head><body><main>'
+            b'<p id="out">script placeholder</p></main><script>'
+            b'document.getElementById("out").textContent = "script ran";'
+            b'</script></body></html>'
+        )
+        rich = (
+            b'<html><head><title>Rich</title><style>'
+            b'#box{width:120px;height:40px;background:#36c;color:#fff;position:relative}'
+            b'</style></head><body><main><div id="box">Rich box</div></main></body></html>'
+        )
+        image = (
+            b'<html><head><title>Image</title></head><body><main>'
+            b'<p>Photo below</p><img src="/pic.png" width="100" height="100" alt="Photo">'
+            b'</main></body></html>'
+        )
+        host = boot(
+            router({
+                'https://m.wikipedia.com/script': (200, scripted, {'content-type': 'text/html'}),
+                'https://m.wikipedia.com/rich': (200, rich, {'content-type': 'text/html'}),
+                'https://m.wikipedia.com/image': (200, image, {'content-type': 'text/html'}),
+                'https://m.wikipedia.com/pic.png': (200, png(100, 100), {'content-type': 'image/png'}),
+            }),
+            settings=settings_cfg(log='debug'),
+        )
+        navigate = lambda url: (host.tap(*ADDRESS), host.type_text(url), pump(host))
+        host.heap_bytes = 620 * 1024
+        navigate('https://m.wikipedia.com/script')
+        self.assertIn('script placeholder', host.texts())
+        self.assertNotIn('script ran', host.texts())
+        self.assertNotIn('lazy_script', host.requires)
+        self.assertNotIn('lazy_js', host.requires)
+        self.assertIn('scripts skipped heap', (host.sandbox / 'browser.log').read_text())
+        navigate('https://m.wikipedia.com/rich')
+        self.assertIn('Rich box', host.texts())
+        self.assertNotIn('lazy_web', host.requires)
+        host.heap_bytes = 930 * 1024
+        navigate('https://m.wikipedia.com/image')
+        self.assertIn('Photo below', host.texts())
+        self.assertFalse(any(c[0] == b'image' for c in host.calls()), host.texts())
+        host.heap_bytes = 100 * 1024
+        navigate('https://m.wikipedia.com/image')
+        pump(host, 1000)
+        host.draw()
+        self.assertTrue(any(c[0] == b'image' for c in host.calls()), host.texts())
+        navigate('https://m.wikipedia.com/script')
+        self.assertIn('script ran', host.texts())
+        self.assertIn('lazy_script', host.requires)
+        self.assertIn('lazy_js', host.requires)
+        navigate('https://m.wikipedia.com/rich')
+        self.assertIn('Rich box', host.texts())
+        self.assertIn('lazy_web', host.requires)
+
+    def test_long_page_windowed_layout_scrolls_to_eof_with_bounded_window(self):
+        parts = [b'<html><head><title>Long</title></head><body><main>']
+        for i in range(320):
+            parts.append(
+                ('<p>Paragraph %d with enough words to wrap across the narrow screen and consume '
+                 'layout lines. <a href="https://m.wikipedia.com/p%d">link %d</a></p>' % (i, i, i)).encode()
+            )
+        parts.append(b'</main></body></html>')
+        host = boot(
+            router({
+                'https://m.wikipedia.com/long': (200, b''.join(parts), {'content-type': 'text/html'}),
+                'https://m.wikipedia.com/p319': (
+                    200,
+                    b'<html><body><main><p>Tail page reached</p></main></body></html>',
+                    {'content-type': 'text/html'},
+                ),
+            }),
+            settings=settings_cfg(log='debug'),
+        )
+        host.tap(*ADDRESS)
+        host.type_text('https://m.wikipedia.com/long')
+        pump(host)
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('page: ready https://m.wikipedia.com/long 960 lines', log)
+        self.assertNotIn('page: truncated', log)
+        info = host.L.eval(
+            'function() local d=rawget(_G,"_INK_SHARED").STATE.doc; '
+            'return table.concat({#d.lines, d.total_lines, d.window_stop, d.store and 1 or 0}, ",") end'
+        )()
+        window, total, stop, has_store = [int(x) for x in info.decode().split(',')]
+        self.assertLessEqual(window, 240)
+        self.assertEqual(total, 960)
+        self.assertEqual(stop, 240)
+        self.assertEqual(has_store, 1)
+        store_name = sorted(p.name for p in host.sandbox.glob('*.lay'))
+        self.assertEqual(len(store_name), 1)
+        for _ in range(80):
+            host.key('right')
+            if any('Paragraph 319' in t for t in host.texts()):
+                break
+        self.assertTrue(any('Paragraph 319' in t for t in host.texts()), host.texts())
+        self.assertTrue(any('link 319' in t for t in host.texts()), host.texts())
+        for _ in range(80):
+            host.key('left')
+            if host.L.eval('function() return (rawget(_G,"_INK_SHARED").STATE.scroll or 0) <= 0 end')():
+                break
+        self.assertTrue(any('Paragraph 0 ' in t for t in host.texts()), host.texts())
+        for _ in range(80):
+            host.key('right')
+        tap_link(host, 'layout lines. link 319', 'link 319')
+        pump(host)
+        self.assertTrue(any('Tail page reached' in t for t in host.texts()), host.texts())
+        self.assertEqual(list(host.sandbox.glob('*.lay')), [], 'old layout spill removed on navigation')
+        host.tap(*BACK)
+        pump(host)
+        self.assertTrue(any('Paragraph 319' in t for t in host.texts()), host.texts())
+        self.assertTrue(list(host.sandbox.glob('*.lay')), 'restored long page recreates its spill store')
+        navigate = lambda url: (host.tap(*ADDRESS), host.type_text(url), pump(host))
+        navigate('https://m.wikipedia.com/')
+        pump(host)
+        self.assertEqual(list(host.sandbox.glob('*.lay')), [], 'layout spill removed after leaving page')
+
+    def test_cached_require_multi_page_script_keeps_shared_values(self):
+        first = (
+            b'<html><head><title>First script</title></head><body><main>'
+            b'<p id="out">wait</p></main><script>'
+            b'document.getElementById("out").textContent = '
+            b'"first " + document.getElementsByTagName("p").length;'
+            b'</script></body></html>'
+        )
+        second = (
+            b'<html><head><title>Second script</title></head><body><main>'
+            b'<p id="out">wait</p></main><script>'
+            b'localStorage.setItem("k", "v");'
+            b'var m = new Map(); m.set("a", 1);'
+            b'document.getElementById("out").textContent = '
+            b'"stored " + localStorage.getItem("k") + " map " + m.get("a");'
+            b'</script></body></html>'
+        )
+        static = (
+            b'<html><head><title>Simple</title></head><body><main>'
+            b'<p>Simple page text</p></main></body></html>'
+        )
+        host = boot(
+            router({
+                HOME: (200, first, {'content-type': 'text/html'}),
+                'https://m.wikipedia.com/second': (200, second, {'content-type': 'text/html'}),
+                'https://m.wikipedia.com/static': (200, static, {'content-type': 'text/html'}),
+            }),
+            cache_requires=True,
+        )
+        pump(host)
+        self.assertIn('first 1', host.texts())
+        self.assertEqual(host.requires.count('lazy_js'), 1)
+        navigate = lambda url: (host.tap(*ADDRESS), host.type_text(url), pump(host))
+        navigate('https://m.wikipedia.com/second')
+        self.assertTrue(any('stored v map 1' in t for t in host.texts()), host.texts())
+        self.assertEqual(host.requires.count('lazy_js'), 1, 'cached host require keeps lazy JS')
+        self.assertEqual(host.requires.count('lazy_webjs'), 1)
+        self.assertEqual(host.requires.count('lazy_js_extra'), 1)
+        self.assertNotIn('runtime error', (host.sandbox / 'browser.log').read_text())
+        navigate('https://m.wikipedia.com/static')
+        self.assertIn('Simple page text', host.texts())
+        navigate(HOME)
+        self.assertIn('first 1', host.texts())
+        self.assertEqual(host.requires.count('lazy_js'), 1)
+        self.assertEqual(host.requires.count('lazy_webjs'), 1)
+
     def test_script_only_loads_needed_lazy_modules(self):
         page = (
             b'<html><head><title>Minimal JS</title></head><body><main>'
@@ -3473,9 +3636,98 @@ body{margin:0}
         host.net_busy = 1
         host.tap(*RELOAD)
         during = host.lua_gc()
-        self.assertLess(during, before * 0.75, (before, during))
+        self.assertLess(during, before - 64 * 1024, (before, during))
+        self.assertEqual(list(host.sandbox.glob('*.lay')), [])
         pump(host, 5000)
         self.assertTrue(any('Row 0' in t for t in host.texts()))
+        self.assertLessEqual(len(list(host.sandbox.glob('*.lay'))), 1)
+
+    def test_layout_spill_write_failure_degrades_to_full_in_memory_page(self):
+        parts = [b'<html><head><title>Spill fail</title></head><body><main>']
+        for i in range(320):
+            parts.append(
+                ('<p>Paragraph %d with enough words to wrap across the screen and exercise fallback.</p>' % i).encode()
+            )
+        parts.append(b'</main></body></html>')
+        page = b''.join(parts)
+
+        class NoSpillHost(Host):
+            def storage_write(self, name, data):
+                if name.endswith(b'.lay'):
+                    return False
+                return super().storage_write(name, data)
+
+            def storage_append(self, name, data):
+                if name.endswith(b'.lay'):
+                    return False
+                return super().storage_append(name, data)
+
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-spillfail-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = NoSpillHost(ROOT, work, net=router({HOME: (200, page, {'content-type': 'text/html'})}))
+        pump(host)
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('layout spill failed; kept page in memory', log)
+        self.assertIn('page: ready https://m.wikipedia.com/ 640 lines', log)
+        self.assertEqual(list(host.sandbox.glob('*.lay')), [])
+        for _ in range(80):
+            host.key('right')
+            if any('Paragraph 319' in t for t in host.texts()):
+                break
+        self.assertTrue(any('Paragraph 319' in t for t in host.texts()), host.texts())
+
+    def test_rich_complexity_limit_falls_back_to_full_streaming_layout(self):
+        boxes = ''.join(
+            '<div style="border:1px solid #000;background:#ccc;padding:1px;margin:1px;position:relative">'
+            'Box %d</div>' % i
+            for i in range(1500)
+        )
+        page = ('<html><head><title>Rich cap</title></head><body><main>%s</main></body></html>' % boxes).encode()
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            settings=settings_cfg(log='debug'),
+        )
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('rich layout limited, falling back to streaming', log)
+        self.assertIn('page: ready https://m.wikipedia.com/ 1500 lines', log)
+        self.assertFalse(any('Box' in t and 'page' in t for t in host.texts()[:5]))
+        self.assertTrue(host.texts())
+
+    def test_svg_raster_cache_avoids_refetch_and_survives_reload(self):
+        svg = (
+            b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+            b'<rect x="4" y="4" width="40" height="40" fill="black"/></svg>'
+        )
+        page = (
+            b'<html><head><title>SVG cache</title></head><body><main>'
+            b'<p>Logo below</p><img src="https://cdn.example/icon.svg" width="64" height="64" alt="Icon">'
+            b'</main></body></html>'
+        )
+        requests = []
+        routes = {
+            'https://m.wikipedia.com/svg': (200, page, {'content-type': 'text/html'}),
+            'https://cdn.example/icon.svg': (200, svg, {'content-type': 'image/svg+xml'}),
+        }
+        host = boot(router(routes, requests), settings=settings_cfg(log='debug'))
+        navigate = lambda url: (host.tap(*ADDRESS), host.type_text(url), pump(host))
+        navigate('https://m.wikipedia.com/svg')
+        pump(host, 1000)
+        host.draw()
+        self.assertTrue(kinds(host, 'image'), host.texts())
+        self.assertEqual(requests.count('https://cdn.example/icon.svg'), 1)
+        self.assertTrue(list(host.sandbox.glob('ir_*_*.bmp')), 'SVG raster stored in persistent cache')
+        host.tap(*RELOAD)
+        pump(host, 1000)
+        host.draw()
+        self.assertTrue(kinds(host, 'image'), host.texts())
+        self.assertEqual(requests.count('https://cdn.example/icon.svg'), 1, 'reload uses raster cache')
+        navigate(HOME)
+        navigate('https://m.wikipedia.com/svg')
+        pump(host, 1000)
+        host.draw()
+        self.assertTrue(kinds(host, 'image'), host.texts())
+        self.assertEqual(requests.count('https://cdn.example/icon.svg'), 1, 'revisit uses persistent raster cache')
 
     def test_data_uri_svg_image_and_network_svg_image(self):
         inline = (

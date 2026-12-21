@@ -8,30 +8,51 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 961,056 B package (750,436 B streamed code in 14
-  files: 250,154 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG +
-  55,796 B lazy codec + 28,762 B lazy UI/QR + 23,823 B lazy JS extras +
-  22,719/19,831/10,579/8,866/3,860/3,387 B on-demand DOM
-  traversal/forms/selectors/events/tables/attrs + 19,757 B lazy web APIs +
-  8,364 B lazy DOM document builder; plus 208,275 B DATA) launched and ran in
-  QEMU on XTOS Licorice 26121904; the bundle still has to fit the Lua heap and
-  per-file streamed limit. Keeping CSS/SVG, JS/DOM, codec and UI code lazy, and
-  deferring Web APIs, extra JS builtins and optional DOM libraries until used,
-  keeps the entry chunk and scripted peak small enough for live pages; a
-  previous single 692 KB entry bundle hit `not enough memory` on the captured
-  Wikipedia portal, and a 391 KB desktop Wikipedia capture hit it while
-  progressively laying out 1409 lines. Both pages now load on QEMU without
-  errors.
+  package and the current 983,872 B package (773,260 B streamed code in 21
+  files: 210,528 B entry + 178,977 B lazy JS core + 117,139 B lazy CSS/SVG/rich
+  draw + 55,796 B lazy codec + 28,762 B lazy UI/QR + 23,303 B lazy JS extras +
+  22,719 B lazy DOM traversal + 19,831 B lazy DOM forms + 19,605 B lazy web
+  APIs + 14,450 B lazy script host + 10,783 B lazy image loader/raster cache +
+  10,579 B lazy DOM selectors + 10,022 B lazy page store + 8,801 B lazy browser
+  actions + 8,866 B lazy DOM events + 8,173 B lazy DOM document builder +
+  5,639 B lazy English fallback + 5,308 B lazy downloads + 4,532 B lazy adblock
+  store + 3,860 B lazy DOM tables + 3,387 B lazy DOM attrs; plus 208,275 B
+  DATA) launched and ran in QEMU on XTOS Licorice 26121904; the bundle still
+  has to fit the Lua heap and per-file streamed limit. Keeping CSS/SVG, JS/DOM,
+  codec, browser actions, downloads, image loading, page-store and UI code lazy,
+  and deferring Web APIs, extra JS builtins and optional DOM libraries until
+  used, keeps the entry chunk small. On XTOS Licorice `require` caches returned
+  module tables permanently and `package` is unavailable, so `Lazy.clear`
+  cannot unload host modules; it drops the wrapper cache and shared
+  `DOM_DOC`/`VALUES` keys (which `Lazy.doc`/`Lazy.js` republish from cached
+  modules). `src/heap.lua` uses the host `ctx.gc:count()` to enforce a 960
+  KB Lua heap budget: script and rich-CSS paths are skipped before loading
+  heavy modules when their estimated reserve does not fit, and image decodes
+  are skipped when headroom is low; those limits degrade to streaming text or
+  image placeholders, never truncate the article. Streaming pages spill lines
+  past the first window (`Layout.WINDOW_LINES` = 240 lines) to a compact
+  checkpointed `w*.lay` file in `ctx.files` via the lazy `src/page_store.lua`
+  module (checkpoints every 64 lines), keep a bounded visible window plus
+  overscan, load adjacent windows on scroll, and prefetch the next window
+  asynchronously. The measured QEMU baseline after startup is ~621 KB; a
+  3,600-line linked page added ~605 KB before windowing and is now bounded by
+  the window and scrolls to EOF without line caps or ellipsis truncation.
+  Spill files are removed on navigation, cancellation and leave; a spill write
+  failure retries the parse in memory so the page remains complete.
 - **No `io`, `os`, `package`, `load`, `loadstring` or `collectgarbage`.** The
-  host runs Lua 5.5 with `ctx.gc:collect()` if GC is ever needed.
+  host runs Lua 5.5 with `ctx.gc:collect()` and `ctx.gc:count()`; the sandbox
+  global `require` only loads source modules and caches the returned table.
+  The app targets XTOS Licorice 26121904 (API 2.43) only: there are no fallback
+  branches for `ctx.data`, `ctx.longtask`/`ctx.watchdog`, `ctx.display`,
+  Lua `package.loaded`, `debug.traceback` or a `dofile` module loader, while
+  decode, file, network, heap, parse, CSS and JS failures remain `pcall`- and
+  error-guarded.
 - **`ctx.files` is rooted at `/AppFiles/<app_id>`** (`/AppFiles/inkbrowser`).
   On XTOS Licorice 26121904 (API 2.43) package DATA files are exposed through
   `ctx.package:exists`, `ctx.package:size`, `ctx.package:read` and
-  `ctx.package:open_text` (verified on QEMU; `ctx.data` is nil there). Older
-  host documentation described the same package files as `ctx.data` with
-  `read_text`; `src/data.lua` supports both. `ctx.storage` is the app's
-  key/value storage (`exists`, `size`, `read`, `write`, `remove`, `list`,
-  `usage`), not the package data section.
+  `ctx.package:open_text` (verified on QEMU; `ctx.data` is absent there).
+  `ctx.storage` is the app's key/value storage (`exists`, `size`, `read`,
+  `write`, `remove`, `list`, `usage`), not the package data section.
 - **File reads cap at 64 KB per call**; larger reads return nil. Writes/append
   accept up to 256 KB per call. `ctx.files:folder(name)` only accepts the nine
   fixed public folders and does not affect this app (it stores pages and
@@ -103,7 +124,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   pages with scripts over the 192 KB scripted-page cap (those stream without
   scripts or rich CSS); bounded at 192 rules, 96 declarations per block, 3500
   DOM nodes, 4096 boxes, 4096 lines, PNG data-URI decode at 8192 pixels /
-  256 KB inflated and 8000 draw ops. Fixed content wider than 480 px is
+  256 KB inflated and 8000 draw ops. When a rich layout hits a box/line/op
+  complexity cap it sets `limited` and the browser falls back to the complete
+  streaming text layout instead of truncating the document. Fixed content wider than 480 px is
   uniformly shrunk to fit on mobile pages; in desktop mode content up to
   2048 px keeps scale 1 and pans horizontally instead. Linked stylesheets are
   fetched for pages up to 512 KB (up to 4 sheets, 128 KB each, 256 KB total)
@@ -134,7 +157,11 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   cap 64 per page) through `Parser.parse`'s `on_progress` callback and
   `Layout:snapshot`, flushing the
   first `page: progress` debug marker so long pages paint before
-  `page: ready` without OOM on large documents. `S.load_progress` tracks
+  `page: ready` without OOM on large documents. Streaming text lines keep
+  compact array slots plus hash fields only for links/backgrounds; lines past
+  the in-memory window spill to the checkpointed `page_store` file and reload
+  in windows on scroll, with no whole-page line cap or truncation marker.
+  `S.load_progress` tracks
   staged completion (0..100, with network/stylesheets/scripts/parser stages)
   and the omnibar draws a progress track with a thickening fill while loading,
   advancing to 90 via the animation timer and 100 on ready. A 260 ms
@@ -144,15 +171,21 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   before the response arrives and before parsing, so old layout records are
   not retained during the new page's script and layout work. On navigation,
   after a scripted page releases its DOM/runtime and whenever a scripted page
-  settles (including after rerenders/timers), the lazy module cache is cleared
-  and the browser's DOM/JSVM/JSV references plus published `DOM_DOC`/`VALUES`
-  shared keys are dropped, so sequential page loads do not accumulate JS/CSS/
-  DOM module memory. A multi-page host-stub test navigates scripted, static,
-  dirty-rerender and Text-only pages in one session and asserts the heap stays
-  bounded and lazy modules reload after release.
-- **Watchdog/budget:** long work is sliced through `Async` checkpoints
-  (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
-  parsing, image decoding and JS VM execution can yield. The JS layer adds
+  settles (including after rerenders/timers), the wrapper cache is cleared and
+  the browser's DOM/JSVM/JSV references plus published `DOM_DOC`/`VALUES`
+  shared keys are dropped; `Lazy.doc`/`Lazy.js` republish those keys from
+  cached host modules, and the script host/page store run as lazy modules. A
+  host whose `require` caches modules (as Licorice does) therefore keeps later
+  lazy Web APIs/extra builtins working after `Lazy.clear`; heavy modules are
+  skipped by the heap budget when they cannot fit. Layout store files are
+  removed on navigation, reload/cancel and leave. Multi-page host-stub tests
+  cover both reloading `require` and cached-`require` hosts (scripted, static,
+  dirty-rerender and Text-only pages) plus heap gating, cached shared-value
+  republish, windowed scrolling to EOF, spill-failure fallback, and rich
+  complexity fallback to streaming.
+- **Budget:** long work is sliced through `Async` checkpoints
+  (`ctx.after` scheduling, `ctx.budget:extend()`) so HTML parsing, image
+  decoding and JS VM execution can yield. The JS layer adds
   explicit caps: scripted DOM pages up to 192 KB (larger scripted pages skip
   JS and rich CSS and stream), scripts up to 192 KB each, 12 scripts / 200 KB
   total per page, 80k compiled instructions, 1M VM steps per script, 400
@@ -186,8 +219,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   setting during startup.
 - **Localization and diagnostics:** locale catalogs live in `data/locale_*.txt`
   and are packed into the `.xtapp` DATA section (XTDT, read through
-  `ctx.package:read` on 26121904 and `ctx.data:read_text` on older APIs),
-  keeping ~106 KB of minified code out of the code section. An optional
+  `ctx.package:read` on 26121904), keeping ~106 KB of minified code out of the
+  code section. An optional
   `locale_<code>.txt` in `ctx.files` (`/AppFiles/inkbrowser/`) overrides
   packaged keys per-key before falling back to the packaged catalog and the
   inline English catalog in `src/i18n_data/en.lua`. Catalogs are selected from
@@ -198,9 +231,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   Diagnostics shows the log level, line count, the full log path
   (`ctx.files.path .. '/browser.log'`, `/AppFiles/inkbrowser/browser.log` on
   device), HTTP cache entries/size with tap-to-clear, runtime image count and
-  optional `ctx.perf:info()` draw/frame statistics. It exports the ring buffer
-  to `browser.log` in `ctx.files` with an in-app notice plus a pcall-guarded
-  `ctx.dialog:toast` when available, reports export failure, and clears the
+  `ctx.perf:info()` draw/frame statistics. It exports the ring buffer to
+  `browser.log` in `ctx.files` with an in-app notice plus a pcall-guarded
+  `ctx.dialog:toast`, reports export failure, and clears the
   log buffer and file. Flushes verify the resulting file size; exports write a
   temp copy, verify its size, replace the target, and write a visible marker
   line when the ring buffer is empty. Lifecycle markers flush immediately;
@@ -235,8 +268,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   `video`, `audio`, `canvas`, `math`) are skipped for layout but show a terse
   labelled placeholder; images show alt-text placeholders while loading and an
   unavailable state if fetching or decoding fails.
-- **Dark mode:** `theme=auto` follows `ctx.device:display().dark` (with
-  `ctx.screen.dark` / `ctx.display.dark` fallbacks). Explicit `light`/`dark`
-  overrides the host via full-frame inversion and `Canvas.proxy`; images are
+- **Dark mode:** `theme=auto` follows `ctx.device:display().dark`. Explicit
+  `light`/`dark` overrides the host via full-frame inversion and
+  `Canvas.proxy`; images are
   drawn with `invert = true` through `Canvas.proxy` so they keep their original
   pixels while chrome/background follow the resolved theme.

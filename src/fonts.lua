@@ -1,7 +1,3 @@
-if package and package.loaded and package.loaded['src/fonts.lua'] then
-  return package.loaded['src/fonts.lua']
-end
-
 local Fonts = {}
 
 local META = setmetatable({}, { __mode = 'k' })
@@ -89,8 +85,8 @@ function Fonts.resolve(fonts, role, sample)
     return nil
   end
   local meta = fonts and META[fonts]
-  local host = meta and meta.host or (type(fonts.size) == 'function' and fonts or nil)
-  if not host or type(host.size) ~= 'function' then
+  local host = meta and meta.host or fonts
+  if not host then
     return base
   end
   local px = Fonts.px(fonts, role)
@@ -108,9 +104,7 @@ function Fonts.resolve(fonts, role, sample)
   if hit then
     return hit
   end
-  local ok, font = pcall(function()
-    return host:size(px, text)
-  end)
+  local ok, font = pcall(host.size, host, px, text)
   if not ok or not valid_font(font) then
     font = base
   end
@@ -289,10 +283,6 @@ function Fonts.runs(fonts, role, text)
   end
   flush()
   return runs
-end
-
-if package and package.loaded then
-  package.loaded['src/fonts.lua'] = Fonts
 end
 
 return Fonts

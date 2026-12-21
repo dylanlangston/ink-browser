@@ -136,13 +136,16 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 961,056 B package (750,436 B streamed code in 14 files:
-  250,154 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG + 55,796 B
-  lazy codec + 28,762 B lazy UI/QR + 23,823 B lazy JS extras + 22,719 B lazy
-  DOM traversal + 19,831 B lazy DOM forms + 19,757 B lazy web APIs + 10,579 B
-  lazy DOM selectors + 8,866 B lazy DOM events + 8,364 B lazy DOM document
-  builder + 3,860 B lazy DOM tables + 3,387 B lazy DOM attrs, plus 208,275 B
-  DATA) launched and rendered the suite on the same firmware.
+  sleeps. The current 983,872 B package (773,260 B streamed code in 21
+  files: 210,528 B entry + 178,977 B lazy JS core + 117,139 B lazy CSS/SVG/rich
+  draw + 55,796 B lazy codec + 28,762 B lazy UI/QR + 23,303 B lazy JS extras +
+  22,719 B lazy DOM traversal + 19,831 B lazy DOM forms + 19,605 B lazy web
+  APIs + 14,450 B lazy script host + 10,783 B lazy image loader/raster cache +
+  10,579 B lazy DOM selectors + 10,022 B lazy page store + 8,801 B lazy browser
+  actions + 8,866 B lazy DOM events + 8,173 B lazy DOM document builder +
+  5,639 B lazy English fallback + 5,308 B lazy downloads + 4,532 B lazy adblock
+  store + 3,860 B lazy DOM tables + 3,387 B lazy DOM attrs, plus 208,275 B
+  DATA) launched and rendered pages in the QEMU stress pass on the same firmware.
   The failures from real-device logs were reproduced locally: a single-file
   precursor hit `not enough memory` on the captured 122 KB Wikipedia portal
   after its scripts ran, and a 391 KB desktop Wikipedia capture hit it while
@@ -193,33 +196,48 @@ On the Licorice 26121904 emulator with the network agent:
   then disappearing when the page became ready.
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
-  With linked CSS enabled and idle scripted DOM released before streaming
-  layout, the current 961,056 B package ran the live HN front page (122
-  lines), reloaded it (122 lines), opened `item?id=50991352` (2,859 lines),
-  reloaded that thread (2,938 lines) and went back to the 120-line list in the
-  same session without OOM or task errors; large scripted pages over 192 KB
-  skip scripts and rich CSS, navigation/settled pages release script
-  DOM/runtime and the lazy module cache, the reload path releases the previous
-  document before fetching/parsing, and lazy module deferral, local DOM
-  bridges, compact line records and GC around script compile/run keep each
-  scripted page within heap. With `site=m.wikipedia.com desktop=on`,
-  `https://m.wikipedia.com/` redirected to the portal (39 lines), reloaded at
-  39 lines, then followed the English link to
-  `https://en.wikipedia.org/wiki/Main_Page` (350 lines) and reloaded that
-  article at 350 lines in the same session without OOM. DuckDuckGo Lite
-  fetched its external stylesheet and rendered 106-line results and a 148-line
-  Next Page submit flow with selected filter labels. Mobile
+  In the windowed-layout stress pass it loaded the live HN front page (117
+  lines), reloaded it (117 lines), opened `item?id=50995718` (770 lines),
+  scrolled it, reloaded that thread (901 lines) and went back to the 117-line
+  list without OOM or task errors; streaming pages spilled past the 240-line
+  window to a temporary layout store and reported no `page: truncated` marker.
+  Large scripted pages over 192 KB and pages whose heap reserve does not fit
+  the 960 KB budget skip scripts and rich CSS; navigation/settled pages release
+  script DOM/runtime and the lazy module cache, and the reload path releases
+  the previous document before fetching/parsing. DuckDuckGo Lite rendered
+  106-line results and a 148-line Next Page submit flow with selected filter
+  labels, reloaded the next page and went back to the 106-line results. Mobile
   captures also verify the Hacker News orange header band via HTML `bgcolor`
   halftone shading with paper backdrop plates behind its text and DuckDuckGo
   `Search`/`Next Page >` controls rendered as rounded buttons (Search beside
   the query field) rather than links. Mobile captures are in
   `screenshots/qemu/mobile/` with Chrome 480x800 comparisons in
   `screenshots/compare/`.
+- The windowed-layout QEMU stress pass also covered Wikipedia Mobile (portal
+  394 lines, reload 394, link to a 349-line article, reload, scroll,
+  back/forward/back), Desktop (portal 391 lines, reload, horizontal pan, link
+  to a 650-line article, reload, pan/scroll, back/forward), and Text-only
+  (portal 441 lines, reload, 343-line article, reload, scroll, menu Desktop
+  and Text mode switches persisted `site=en.wikipedia.org desktop=on` then
+  `mode=text`, back to portal). All flows settled with no OOM, task-error,
+  `page: failed` or `page: truncated` markers; large stylesheets logged
+  expected `net: cache replay failed ... too_large` warnings. On the stress
+  pages the 960 KB heap gate skipped scripts and rich CSS (measured baselines
+  ~631-820 KB), so lazy scripted/rich/SVG paths remain covered by the
+  deterministic host-stub and Lua suites plus the earlier pre-heap-gate QEMU
+  probes.
+- A final smoke on the 983,872 B package loaded a local 634-line page through
+  the scripted/rich skip path at a ~690 KB heap baseline: no
+  `page: truncated` marker, the layout spill `w*.lay` existed while the page
+  was open, scrolling changed the visible text, a PNG image loaded through the
+  lazy image loader, the `Next page link` navigated to the next page and the
+  spill file was removed on navigation.
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot
   to override the home page and search engine; the Settings view showed the
   persisted home page and selected FrogFind engine.
-- On Licorice 26121904 (API 2.43) `ctx.data` is nil and package DATA files are
-  exposed through `ctx.package` (`exists`, `size`, `read`, `open_text`); an API
+- On Licorice 26121904 (API 2.43) package DATA files are exposed through
+  `ctx.package` (`exists`, `size`, `read`, `open_text`; `ctx.data` is absent);
+  an API
   probe read `locale_tr.txt` (5139 B) and `banks.tsv` from the packaged data
   section. A build with `lang=tr` in `settings.cfg` rendered `Yükleniyor…` from
   the packaged `data/locale_tr.txt`, and an optional

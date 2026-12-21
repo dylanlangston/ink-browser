@@ -21,7 +21,8 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    │    linked stylesheets: up to 4 fetched via saved-file network path
    │    (128 KB each / 256 KB total), media-matched to the page viewport
    │
-   ├─ if HTML <= 192 KB, mode is not Text only, and page contains <script>:
+   ├─ if HTML <= 192 KB, mode is not Text only, page contains <script>, and
+   │    the heap budget allows the script/DOM/JS reserve:
    │    DOM.build ──► JSVM (bytecode compile + sliced execution)
    │       ├─ inline scripts, modules + adblock-filtered external scripts
    │       ├─ modern JS subset, async/await, modules + DOM APIs/events/forms
@@ -29,7 +30,8 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    │       └─ mutated DOM serialized back to HTML
    │
    ├─ else if HTML <= 512 KB, mode is not Text only, no scripts ran/failed,
-   │    not a scripted page over the 192 KB cap, and a <style> block uses CSS
+   │    not a scripted page over the 192 KB cap, the heap budget allows the
+   │    rich/DOM/CSS reserve, and a <style> block uses CSS
    │    box/table/position/flex/grid rules:
    │    DOM.build ──► CSSLayout.build
    │       ├─ CSS style tree (cascade, shorthands, units, error recovery)
@@ -43,7 +45,9 @@ Parser.parse (streaming fallback)
    ├─ Tokenizer.run: streaming tokens in 32 KB buffers
    ├─ Adblock.match / Adblock.hidden: skip ad images and ad containers
    ├─ CSS.decls: shared selector engine + small media-aware stylesheet cascade
-   ├─ Layout: wrap words into positioned lines, link spans, image boxes
+   ├─ Layout: wrap words into positioned lines, link spans, image boxes,
+   │    bounded in memory to a window (240 lines) + overscan; older/newer lines spill to a
+   │    checkpointed w*.lay store and reload in windows on scroll; total lines/height are tracked
    └─ on_progress: throttled partial snapshots while long pages parse
    │
    ▼
@@ -65,15 +69,24 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/browser.lua`** handles navigation, forward/back history, redirect
   final URLs, startup page selection (home or the newest history entry),
   address editing, GET form submission, scrolling, page loading
-  (including progressive partial-layout publication), external script and
-  ES-module downloads, async VM execution, JS timers/stepping, 260 ms
-  loading-dot animation scheduling/stop, DOM re-renders, per-site
-  zoom and display-mode toggles (Mobile 480px, Desktop with a 1024px virtual
-  viewport capped at 2048px of rich CSS content before scaling, or Text only),
-  persistent History screen actions, **Add bookmark**/**Bookmarks** screen
-  actions, link share actions, loading progress stages (omnibar track/fill in
+  (including progressive partial-layout publication), heap-budget gates for
+  scripts/rich CSS, and the 260 ms loading-dot animation
+  scheduling/stop, windowed layout scrolling/prefetch and spill-file
+  lifetime. **`src/heap.lua`** reads `ctx.gc:count()` and enforces the
+  960 KB budget for script/rich reserves and image decodes; `src/layout.lua`
+  spills lines past its window to the lazy **`src/page_store.lua`** checkpoint
+  file and reloads windows on demand. Script downloads, ES-module execution, async VM
+  timers/stepping, DOM re-renders and script-page settlement live in the lazy
+  **`src/script_host.lua`** module. Menu/settings/diagnostics/history/
+  bookmarks/share/engine/adblock UI actions live in the lazy
+  **`src/ui/actions.lua`** module; rich CSS op drawing lives in the lazy
+  **`src/ui/rich.lua`** module. Per-site zoom and display-mode toggles (Mobile
+  480px, Desktop with a 1024px virtual viewport capped at 2048px of rich CSS
+  content before scaling, or Text only), persistent History/bookmark actions,
+  link share actions, loading progress stages (omnibar track/fill in
   `S.load_progress`), language/theme/JS-mode (on, single-step, off) controls
-  and diagnostics actions (log export/clear, HTTP cache clear and stats). **`src/history.lua`** owns
+  and diagnostics actions (log export/clear, HTTP cache clear and stats) are
+  dispatched through `Browser` wrappers to those lazy modules. **`src/history.lua`** owns
   the bounded `history.txt` store in `ctx.files` (100 entries / 32 KB, newest
   first, deduplicated URLs, field escaping); **`src/ui/history.lua`** draws its
   scrollable screen. **`src/bookmarks.lua`** owns the matching bounded
@@ -103,8 +116,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   `data/icons.tsv` via `src/data.lua` and draws them as one-pixel line runs,
   falling back to no icons when the data file is unavailable.
 - **`src/data.lua`** reads bounded package data files through `ctx.package:read`
-  (with a `ctx.data:read_text` fallback for older host APIs) and optional
-  `ctx.files` overrides; **`src/i18n.lua`** and `data/locale_*.txt` provide 24
+  and optional `ctx.files` overrides; **`src/i18n.lua`** and `data/locale_*.txt` provide 24
   locale catalogs (with inline English fallback in `src/i18n_data/en.lua`),
   automatic locale detection via `ctx.i18n.locale`, explicit language override,
   interpolation and the Arabic RTL flag; **`src/theme.lua`** detects host dark
@@ -135,9 +147,12 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   code and memory to fit the 1 MB heap.
 - **`src/downloads.lua`** runs explicit downloads (download-attribute links
   and Save page), streams the saved temp response to a final file in 32 KB
-  chunks with cancellation cleanup, and owns download status state.
-  **`src/download_name.lua`** parses Content-Disposition, classifies content
-  types and validates/sanitizes filenames in pure Lua.
+  chunks with cancellation cleanup, and owns download status state; it is
+  loaded on demand as `lazy_download`. **`src/download_name.lua`** parses
+  Content-Disposition, classifies content types and validates/sanitizes
+  filenames in pure Lua; **`src/download_type.lua`** holds the small content
+  type, disposition, `should_save` and size formatting core used before a
+  download module is loaded.
 - **`src/html/tokenizer.lua`** streams a saved HTML file and reports tag/text
   callbacks. It handles comments, raw-text elements (`script`, `style`,
   `title`, `svg`, `textarea`), quoted attributes and chunk boundaries. Tags
@@ -161,7 +176,10 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/image/svg.lua`** rasterizes a bounded SVG subset (rect/circle/ellipse/
   line/polyline/polygon/path, transforms, viewBox, fill/stroke/opacity and
   nested inheritance) to RGBA pixels; text, gradients, filters, CSS styling
-  and external SVG resources are ignored.
+  and external SVG resources are ignored. **`src/image/raster_cache.lua`**
+  keeps a bounded persistent LRU cache of raster BMP output bytes keyed by
+  source URL and target dimensions so SVG fetches/rasterization are skipped on
+  reloads and revisits.
 - **`src/css_inline.lua`**, **`src/css_box.lua`**, **`src/css_paint.lua`**
   and **`src/css_layout.lua`** build the box tree, calculate content-box
   margins, padding, borders and fixed/percentage dimensions, collapse margins
@@ -232,38 +250,54 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a compact entry chunk (`build/index.lua`, ~250 KB minified)
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~210 KB minified)
 plus on-demand modules: `build/lazy_web.lua` containing the rich CSS pipeline
 (`css_media`, `css_values`, `css_color`, `css_style`, `css_inline`, `css_flex`,
-`css_grid`, `css_box`, `css_paint`, `css_layout`) and SVG/PNG CSS image decoders,
-`build/lazy_doc.lua` for the DOM tree builder/serializer, `build/lazy_js.lua`
-for the JS compiler/VM, builtins and DOM bridge, `build/lazy_js_extra.lua` for
-Map/Set/WeakMap/Symbol/Promise/URL builtins, `build/lazy_webjs.lua` for
-storage/cookies/XHR/fetch/window, the small `build/lazy_dom_{attrs,events,forms,
-selectors,tables,traversal}.lua` pieces, `build/lazy_codec.lua` for the
-JPEG/PNG/GIF/WebP/BMP streaming decoders and PNG encoder, and
-`build/lazy_ui.lua` containing Settings/Diagnostics/History/Bookmarks/Engines
-panels, Share/Link-menu alerts and QR encoding. The entry exposes shared Text,
-URL, Async, tokenizer/entities, net, files/codec, cookies, CSS selector, image
-sniffing/characters, state, browser settings/history/bookmarks and UI
-widget/icon modules via `_INK_SHARED`; `src/lazy.lua` calls the host `require`
-loader once per module and caches the result. `Lazy.clear` drops the module
-cache and the published shared `DOM_DOC`/`VALUES` keys; `Browser` releases
+`css_grid`, `css_box`, `css_paint`, `css_layout`, SVG/PNG CSS image decoders and
+`ui/rich` op drawing), `build/lazy_doc.lua` for the DOM tree builder/serializer,
+`build/lazy_js.lua` for the JS compiler/VM, builtins and DOM bridge,
+`build/lazy_js_extra.lua` for Map/Set/WeakMap/Symbol/Promise/URL builtins,
+`build/lazy_webjs.lua` for storage/cookies/XHR/fetch/window, the small
+`build/lazy_dom_{attrs,events,forms,selectors,tables,traversal}.lua` pieces,
+`build/lazy_codec.lua` for the JPEG/PNG/GIF/WebP/BMP streaming decoders and PNG
+encoder, `build/lazy_script.lua` for script execution/timers/rerenders,
+`build/lazy_actions.lua` for menu/settings/history/bookmarks/share actions,
+`build/lazy_download.lua` for downloads and filename selection,
+`build/lazy_images.lua` for the background image loader and persistent SVG
+raster cache, `build/lazy_page_store.lua` for checkpointed line-window spills,
+`build/lazy_store.lua` for the downloaded adblock cache, `build/lazy_en.lua`
+for the English fallback catalog, and `build/lazy_ui.lua` containing
+Settings/Diagnostics/History/Bookmarks/Engines panels, Share/Link-menu alerts
+and QR encoding. The entry
+exposes shared Text, URL, Async, tokenizer/entities, net, files/codec, cookies,
+CSS selector, image sniffing/characters, state, browser settings/history/
+bookmarks, heap helpers and UI widget/icon modules via `_INK_SHARED`;
+`src/lazy.lua` calls the host `require` loader once per module and caches the
+result. `Lazy.clear` drops the wrapper cache and the published shared
+`DOM_DOC`/`VALUES` keys; `Lazy.doc`/`Lazy.js` republish those keys when the
+host `require` returns a cached table (Licorice `require` caches modules
+permanently and `package` is not exposed, so clearing the wrapper cache does
+not unload host modules). `src/lazy.lua` loads modules through `require` only;
+there is no `dofile`/`package.loaded` compatibility path. `Browser` releases
 script-page DOM/runtime/web/timer state on navigation and after settled
-rerenders/timers, then clears the lazy cache (and its `DOM`/`JSVM`/`JSV`
-locals) so sequential browsing does not keep JS/DOM/CSS modules resident.
+rerenders/timers, then clears the wrapper cache. Before loading scripts or rich
+CSS, `src/heap.lua` checks `ctx.gc:count()` against its 960 KB budget with
+page-size-aware reserves and skips the heavy path (streaming fallback) when it
+would not fit; image decodes use the same headroom check. The host harness
+provides `ctx.gc` with configurable heap bytes for these tests.
 Rich CSS layout loads `lazy_doc` and `lazy_web` without the JS runtime;
-scripted pages add `lazy_js`, then load `lazy_dom_*` libs, `lazy_webjs` or
-`lazy_js_extra` only when a script accesses those APIs. Script detection scans
-only the first 64 KB, and if the DOM build
-finds no script nodes (for example a script after the 3500-node cap), the JS
-runtime is not installed. Script and rich-layout paths are `pcall`-guarded:
-allocation failures or module errors release the
-page/DOM and fall back to the compact streaming parser. DOM host get/set
-bridges and style helpers stay local to each install, so a released page tree
-and JS runtime are collectable rather than pinned by module globals. The
-package carries 14 Lua files in its streamed code section; the host harness
-provides a sandboxed `require` bridge for the lazy modules during tests.
+scripted pages add `lazy_script`, then load `lazy_js` plus `lazy_dom_*` libs,
+`lazy_webjs` or `lazy_js_extra` only when a script accesses those APIs. Script
+detection scans only the first 64 KB, and if the DOM build finds no script
+nodes (for example a script after the 3500-node cap), the JS runtime is not
+installed. Script and rich-layout paths are `pcall`-guarded: allocation
+failures or module errors release the page/DOM and fall back to the compact
+streaming parser. DOM host get/set bridges and style helpers stay local to
+each install, so a released page tree and JS runtime are collectable rather
+than pinned by module globals. The package carries 21 Lua files in its streamed
+code section; the host harness provides a sandboxed `require` bridge with
+optional `cache_requires` and `gc` modes to reproduce the device cache and heap
+budget during tests.
 
 ## Document model
 
@@ -282,8 +316,21 @@ A document (`S.doc`) is:
 ```
 
 Line records are flat and sorted by `y`; the view binary-searches for the
-first visible line. Memory stays bounded by the layout cap and the fact that
-raw HTML is never retained after parsing.
+first visible line. Text lines keep compact array slots for text/geometry/font
+with links/runs/background hashes only when present, link spans keep only
+x/w/href in the array plus optional download/submit/underline fields. For
+streaming pages Browser passes its ctx and a temporary spill name to Layout;
+after `Layout.WINDOW_LINES` (240) lines, Layout serialises compact line
+records to the lazy PageStore file, keeps only the first window in memory,
+and records checkpoints (line, byte offset, y) every 64 lines. The finished
+document carries `total_lines`, `total` height, `window_start/window_stop`,
+spill `store` metadata plus shared forms/font_refs/images. `Browser`/`main`
+check the visible range before drawing, load the containing window on scroll
+(with a small overscan), prefetch the next window asynchronously, and clean
+the spill file on navigation/cancel/leave. There is no whole-page line cap or
+ellipsis truncation; a spill write failure reparses the still-present source
+in memory so the complete article remains readable. Raw HTML is never
+retained after parsing.
 
 Rich CSS documents keep the same `S.doc` shape with `rich = true`, `scale`,
 `ops` (flat `fill`/`pattern`/`text`/`circle`/`outline`/`link`/`bgtile`
@@ -411,9 +458,13 @@ headings, text, links, lists and forms.
   memory on long documents; `S.load_progress` drives the omnibar track/fill.
   Reloading drops `previous.doc` before fetching and parsing, so the old layout
   is collectable while the new page loads. Navigating releases the previous
-  script page's DOM/runtime/web state and clears the lazy module cache before
+  script page's DOM/runtime/web state and clears the lazy wrapper cache before
   the next load; settled scripted pages (including rerenders/timers) release
-  those references too, keeping module memory from accumulating across pages.
+  those references too. Because host `require` caches modules on Licorice,
+  `Lazy.doc`/`Lazy.js` republish shared keys and the heap budget prevents
+  loading script/rich modules that cannot fit rather than relying on unload.
+  Rich layout caps boxes/lines/ops and marks a limited result; Browser then
+  falls back to the complete streaming text layout instead of truncating.
   Desktop-mode documents record `viewport_w` (1024px, or up to
   2048px for overflowed rich CSS) and are panned with `S.scroll_x`; rich layout
   keeps content at scale 1 up to the cap instead of shrinking to 480px.

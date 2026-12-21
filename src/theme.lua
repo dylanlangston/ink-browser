@@ -5,25 +5,12 @@ local Theme = {}
 local ORDER = { 'auto', 'light', 'dark' }
 local KEYS = { auto = 'settings.theme_auto', light = 'settings.theme_light', dark = 'settings.theme_dark' }
 
-local PROBES = {
-  function(ctx)
-    return ctx.device:display().dark
-  end,
-  function(ctx)
-    return ctx.screen and ctx.screen.dark
-  end,
-  function(ctx)
-    return ctx.display and ctx.display.dark
-  end,
-}
-
 function Theme.detect(ctx)
-  ctx = ctx or {}
-  for _, probe in ipairs(PROBES) do
-    local ok, value = pcall(probe, ctx)
-    if ok and value ~= nil then
-      return value and 'dark' or 'light'
-    end
+  local ok, display = pcall(function()
+    return ctx.device:display()
+  end)
+  if ok and type(display) == 'table' then
+    return display.dark and 'dark' or 'light'
   end
   return 'light'
 end

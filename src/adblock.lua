@@ -1,8 +1,4 @@
 -- Static ad/tracker matching with optional downloaded rules and user lists.
-if package and package.loaded and package.loaded['src/adblock.lua'] then
-  return package.loaded['src/adblock.lua']
-end
-
 local Rules = dofile('src/adblock/rules.lua')
 local Pattern = dofile('src/adblock/pattern.lua')
 local Lists = dofile('src/adblock/lists.lua')
@@ -179,10 +175,6 @@ function Adblock.hidden(tag, attrs, classes, opts)
     end
   end
   return false
-end
-
-if package and package.loaded then
-  package.loaded['src/adblock.lua'] = Adblock
 end
 
 return Adblock

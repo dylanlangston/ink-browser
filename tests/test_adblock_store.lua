@@ -4,11 +4,6 @@ local Adblock = dofile('src/adblock.lua')
 local Rules = dofile('src/adblock/rules.lua')
 local Fixture = dofile('tests/data_fixture.lua')
 Adblock.set_builtin(Rules.load(Fixture.ctx()))
-if package and package.loaded then
-  package.loaded['src/state.lua'] = S
-  package.loaded['src/async.lua'] = Async
-  package.loaded['src/adblock.lua'] = Adblock
-end
 local Store = dofile('src/adblock/store.lua')
 local Settings = dofile('src/settings.lua')
 
@@ -65,7 +60,6 @@ local function memory_ctx(initial, net)
     after = function(_, ms, fn)
       add_timer(ms, fn)
     end,
-    longtask = { start = function() end, feed = function() end, stop = function() end },
     budget = { extend = function() end },
     invalidate = function() end,
   }

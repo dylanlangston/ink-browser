@@ -11,9 +11,9 @@ Stream.token = function()
 end
 
 Stream.collect = function(ctx)
-  if ctx and ctx.gc and ctx.gc.collect then
-    pcall(ctx.gc.collect, ctx.gc)
-  end
+  pcall(function()
+    ctx.gc:collect()
+  end)
 end
 
 Stream.cancel = function(token)

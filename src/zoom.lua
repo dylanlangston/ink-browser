@@ -63,8 +63,7 @@ local function bind(base, roles, scale)
     end
     px[name] = p
   end
-  local host = type(base.size) == 'function' and base or nil
-  return Fonts.bind(roles, host, px)
+  return Fonts.bind(roles, base, px)
 end
 
 function Zoom.fonts(ctx, level)

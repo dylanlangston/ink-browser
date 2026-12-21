@@ -3,9 +3,6 @@ local LOG = dofile('src/log.lua')
 local Guard = {}
 
 Guard.trace = function(err)
-  if debug and debug.traceback then
-    return debug.traceback(tostring(err), 2)
-  end
   return tostring(err)
 end
 

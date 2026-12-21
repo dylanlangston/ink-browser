@@ -10,6 +10,8 @@ local SIDES = { 'top', 'right', 'bottom', 'left' }
 local function push(ops, op)
   if #ops < MAX_OPS then
     ops[#ops + 1] = op
+  else
+    ops._limited = true
   end
 end
 

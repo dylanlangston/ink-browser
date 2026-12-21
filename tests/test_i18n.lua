@@ -43,8 +43,8 @@ eq(without_ctx('app.title'), 'Ink Browser', 'no ctx still has inline english')
 local broken = I18N.new({
   locale = 'de',
   ctx = {
-    data = {
-      read_text = function()
+    package = {
+      read = function()
         error('boom')
       end,
     },

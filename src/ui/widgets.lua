@@ -1,5 +1,3 @@
-local S = dofile('src/state.lua')
-
 local Widgets = {}
 
 Widgets.LINE = 2
@@ -10,11 +8,7 @@ Widgets.M = 16
 local SHADES = {}
 
 local function can_pattern(g)
-  if not (g and g.pattern) then
-    return false
-  end
-  local caps = S.ctx and S.ctx.capabilities
-  return not (caps and caps.pattern == false)
+  return g ~= nil
 end
 
 Widgets.can_pattern = can_pattern

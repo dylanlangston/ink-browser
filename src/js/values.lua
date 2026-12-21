@@ -1,7 +1,3 @@
-if package and package.loaded and package.loaded['src/js/values.lua'] then
-  return package.loaded['src/js/values.lua']
-end
-
 -- JavaScript value model, conversions, operators and object helpers.
 local V = {}
 local raise = error
@@ -747,10 +743,6 @@ V.add = function(rt, a, b)
     return V.to_string(rt, pa) .. V.to_string(rt, pb)
   end
   return V.to_number(rt, pa) + V.to_number(rt, pb)
-end
-
-if package and package.loaded then
-  package.loaded['src/js/values.lua'] = V
 end
 
 return V

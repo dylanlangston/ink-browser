@@ -46,7 +46,7 @@ and flat:
 - Guard every host call that can fail with `pcall`, and clean up temporary
   files on success, failure and cancellation.
 - Slice long work (HTML parse, image decode) with `Async.checkpoint()` so the
-  event loop and watchdog can run.
+  event loop and host budget can run.
 
 ## Files and naming
 

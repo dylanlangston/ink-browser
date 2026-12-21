@@ -1,7 +1,3 @@
-if package and package.loaded and package.loaded['src/js/builtins.lua'] then
-  return package.loaded['src/js/builtins.lua']
-end
-
 -- Built-in JavaScript objects and methods for the Lua VM.
 local V = dofile('src/js/values.lua')
 local Regex = dofile('src/js/regex.lua')
@@ -1738,10 +1734,6 @@ function Builtins.install(rt)
     end, 1)
   )
   put(rt.global, 'clearInterval', rt.global.props.clearTimeout)
-end
-
-if package and package.loaded then
-  package.loaded['src/js/builtins.lua'] = Builtins
 end
 
 return Builtins

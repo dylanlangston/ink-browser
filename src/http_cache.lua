@@ -19,13 +19,10 @@ local states = setmetatable({}, { __mode = 'k' })
 local fallback_ctx = {}
 
 local function clock_ms(ctx)
-  local ms = 0
-  if ctx and ctx.clock then
-    pcall(function()
-      ms = tonumber(ctx.clock:millis()) or 0
-    end)
-  end
-  return ms
+  local ok, ms = pcall(function()
+    return tonumber(ctx.clock:millis()) or 0
+  end)
+  return ok and ms or 0
 end
 
 local function state_for(ctx)

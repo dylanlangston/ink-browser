@@ -1,5 +1,6 @@
 -- Background image loader: bounded downloads, native/Lua decode, runtime-image cleanup.
 local S = dofile('src/state.lua')
+local Heap = dofile('src/heap.lua')
 local Adblock = dofile('src/adblock.lua')
 local URL = dofile('src/url.lua')
 local Settings = dofile('src/settings.lua')
@@ -8,6 +9,7 @@ local Async = dofile('src/async.lua')
 local Stream = dofile('src/stream.lua')
 local Image = dofile('src/image.lua')
 local BMPWrite = dofile('src/image/bmp_write.lua')
+local RasterCache = dofile('src/image/raster_cache.lua')
 local Lazy = dofile('src/lazy.lua')
 local LOG = dofile('src/log.lua')
 
@@ -58,12 +60,10 @@ local function read_file(name, size)
 end
 
 local function decode_native(bytes, w, h)
-  if not bytes or not S.ctx.image then
+  if not bytes then
     return nil
   end
-  local ok, img = pcall(function()
-    return S.ctx.image:decode(bytes, { max_w = w or 480, max_h = h or 480 })
-  end)
+  local ok, img = pcall(S.ctx.image.decode, S.ctx.image, bytes, { max_w = w or 480, max_h = h or 480 })
   return ok and img or nil
 end
 
@@ -267,20 +267,44 @@ function Images.start()
       end
       local img = nil
       local tw, th = target_size(rec)
+      local cache_key = RasterCache.key(rec.url, tw, th)
+      local function cached_raster()
+        if not cache_key or not Heap.allows(S.ctx, 131072) then
+          return nil
+        end
+        local cached = RasterCache.get(S.ctx, cache_key)
+        if cached then
+          local decoded = decode_native(cached, tw, th)
+          if decoded then
+            return decoded
+          end
+          RasterCache.remove(S.ctx, cache_key)
+        end
+        return nil
+      end
       if rec.url:sub(1, 5):lower() == 'data:' then
-        local bytes = decode_data_uri(rec.url)
-        if bytes then
-          local fmt = Image.format(bytes)
-          if fmt == 'svg' then
-            local bmp = svg_bmp(bytes, tw, th)
-            if bmp then
-              img = decode_native(bmp, tw, th)
+        img = cached_raster()
+        if not img then
+          local bytes = decode_data_uri(rec.url)
+          if bytes then
+            local fmt = Image.format(bytes)
+            if fmt == 'svg' then
+              local bmp = svg_bmp(bytes, tw, th)
+              if bmp then
+                if cache_key then
+                  pcall(RasterCache.put, S.ctx, cache_key, bmp)
+                end
+                img = decode_native(bmp, tw, th)
+              end
+            else
+              img = decode_native(bytes, tw, th)
             end
-          else
-            img = decode_native(bytes, tw, th)
           end
         end
       else
+        img = cached_raster()
+      end
+      if not img and rec.url:sub(1, 5):lower() ~= 'data:' then
         local res = fetch_image(rec, temp)
         if Async.cancelled() or mygen ~= gen then
           remove(temp)
@@ -297,17 +321,32 @@ function Images.start()
             local head = files:read(temp, 0, 512) or ''
             local fmt = Image.format(head)
             if (fmt == 'jpeg' or fmt == 'png' or fmt == 'bmp') and size <= Images.MAX_NATIVE_BYTES then
-              img = decode_native(read_file(temp, size), tw, th)
+              if Heap.allows(S.ctx, size + 65536) then
+                img = decode_native(read_file(temp, size), tw, th)
+              else
+                LOG.debug('images', 'skip heap ' .. fmt .. ' ' .. size .. ' ' .. rec.url)
+              end
             elseif fmt == 'svg' and size <= 262144 then
-              local bmp = svg_bmp(read_file(temp, size), tw, th)
-              if bmp then
-                img = decode_native(bmp, tw, th)
+              if Heap.allows(S.ctx, size + 262144) then
+                local bmp = svg_bmp(read_file(temp, size), tw, th)
+                if bmp then
+                  if cache_key then
+                    pcall(RasterCache.put, S.ctx, cache_key, bmp)
+                  end
+                  img = decode_native(bmp, tw, th)
+                end
+              else
+                LOG.debug('images', 'skip heap ' .. fmt .. ' ' .. size .. ' ' .. rec.url)
               end
             elseif fmt == 'webp' or fmt == 'gif' then
-              local src = Stream.bytes(S.ctx, temp)
-              local bytes = decode_lua(src, fmt)
-              if bytes then
-                img = decode_native(bytes, tw, th)
+              if Heap.allows(S.ctx, 262144) then
+                local src = Stream.bytes(S.ctx, temp)
+                local bytes = decode_lua(src, fmt)
+                if bytes then
+                  img = decode_native(bytes, tw, th)
+                end
+              else
+                LOG.debug('images', 'skip heap ' .. fmt .. ' ' .. size .. ' ' .. rec.url)
               end
             elseif fmt then
               LOG.debug('images', 'skip large ' .. fmt .. ' ' .. size .. ' ' .. rec.url)

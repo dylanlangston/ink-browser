@@ -79,14 +79,6 @@ local loaded = Icons.load(package_ctx)
 check(loaded.home ~= nil, 'loads icons through ctx.package')
 eq(loaded.home.w, 2, 'loaded icon width')
 eq(loaded.home.h, 2, 'loaded icon height')
-local legacy = Icons.load({
-  data = {
-    read_text = function(_, name)
-      return name == Icons.FILE and icon_text or nil
-    end,
-  },
-})
-check(legacy.home ~= nil, 'falls back to ctx.data read_text')
 local missing = Icons.load({
   package = {
     read = function()

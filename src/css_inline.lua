@@ -156,6 +156,7 @@ end
 
 local function collect_inline(box, inherited_link, items)
   if #items >= MAX_ITEMS then
+    box.limited = true
     return
   end
   if box.kind == 'text' then
@@ -567,9 +568,14 @@ local function layout_inline(box, items, cx, box_w, fctx, fonts, ypos, scale)
       line.w = math.max(0, cur - start_x)
       if #box.lines < MAX_LINES then
         box.lines[#box.lines + 1] = line
+      else
+        box.limited = true
       end
       ypos = ypos + lh
     end
+  end
+  if i <= #tokens then
+    box.limited = true
   end
   return ypos
 end

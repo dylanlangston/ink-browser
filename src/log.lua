@@ -37,13 +37,10 @@ Log.FLUSH_LINES = 16
 Log.FLUSH_BYTES = 4096
 
 Log.path = function()
-  local base = nil
-  if ctx and ctx.files then
-    pcall(function()
-      base = ctx.files.path
-    end)
-  end
-  if type(base) == 'string' and base ~= '' then
+  local ok, base = pcall(function()
+    return ctx.files.path
+  end)
+  if ok and type(base) == 'string' and base ~= '' then
     return (base:gsub('/$', '')) .. '/' .. Log.FILE
   end
   return Log.FILE
@@ -67,7 +64,7 @@ local function file_exists(files, name)
 end
 
 Log.flush = function()
-  if #pending == 0 or not ctx or not ctx.files then
+  if #pending == 0 or not ctx then
     return false
   end
   local files = ctx.files
@@ -191,15 +188,13 @@ end
 Log.clear = function()
   lines, bytes = {}, 0
   pending, pending_bytes = {}, 0
-  if ctx and ctx.files then
-    pcall(function()
-      ctx.files:remove(Log.FILE)
-    end)
-  end
+  pcall(function()
+    ctx.files:remove(Log.FILE)
+  end)
 end
 
 Log.export = function()
-  if not (ctx and ctx.files) then
+  if not ctx then
     return nil
   end
   local text = table.concat(lines, '\n')
