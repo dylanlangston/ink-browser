@@ -8,7 +8,7 @@ TMP = '/tmp/opencode' if Path('/tmp/opencode').is_dir() else None
 HOME = 'https://m.wikipedia.com/'
 PORTAL = 'https://www.wikipedia.org/'
 SEARCH = 'https://www.wikipedia.org/search-redirect.php'
-ARTICLE = 'https://en.m.wikipedia.org/wiki/Web_browser'
+ARTICLE = 'https://en.wikipedia.org/wiki/Web_browser'
 LOGO = 'https://www.wikipedia.org/portal/wikipedia.org/assets/img/Wikipedia-logo-v2.png'
 SAFARI = 'https://upload.example.org/safari.jpg'
 ACID3 = 'https://acid3.acidtests.org/'
@@ -37,7 +37,7 @@ def routes(query='web browser'):
         if 'search=' in url:
             from urllib.parse import parse_qs, urlsplit
             q = parse_qs(urlsplit(url).query).get('search', [query])[0]
-        return 302, b'', {'location': 'https://en.m.wikipedia.org/w/index.php?search=' + q.replace(' ', '+') + '&fulltext=1'}
+        return 302, b'', {'location': 'https://en.wikipedia.org/w/index.php?search=' + q.replace(' ', '+') + '&fulltext=1'}
 
     def wikimedia(url, headers, *args):
         data = chromium if 'Chromium' in url else safari
@@ -61,13 +61,14 @@ def routes(query='web browser'):
         PORTAL: (200, fixture('wikipedia-portal.html'), {'content-type': 'text/html; charset=utf-8'}),
         LOGO: (200, logo, {'content-type': 'image/png'}),
         SEARCH: search,
-        'https://en.m.wikipedia.org/w/index.php': (
+        'https://en.wikipedia.org/w/index.php': (
             200, fixture('wikipedia-search.html'), {'content-type': 'text/html; charset=utf-8'}),
         ARTICLE: article,
         'https://en.wikipedia.org/': (301, b'', {'location': ARTICLE}),
-        'https://en.m.wikipedia.org/wiki/Safari_(web_browser)': (
+        'https://en.m.wikipedia.org/wiki/Web_browser': (301, b'', {'location': ARTICLE}),
+        'https://en.wikipedia.org/wiki/Safari_(web_browser)': (
             302, b'', {'location': ARTICLE}),
-        'https://en.m.wikipedia.org/wiki/1990': (
+        'https://en.wikipedia.org/wiki/1990': (
             302, b'', {'location': ARTICLE}),
         'https://thumb.wikimedia.org/': wikimedia,
         SAFARI: (302, b'', {'location': ARTICLE}),
