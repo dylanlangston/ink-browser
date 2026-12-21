@@ -12,6 +12,13 @@ book.failed	Download failed
 book.no_file	No downloadable file
 book.redownload	Redownload {name}?
 book.saved	Saved {name}
+bookmarks.added	Bookmark added
+bookmarks.clear	Clear bookmarks
+bookmarks.empty	No bookmarks yet
+bookmarks.exists	Already bookmarked
+bookmarks.limit	Bookmark limit reached
+bookmarks.title	Bookmarks
+bookmarks.unavailable	No page to bookmark
 browser.address_title	Open address or search
 browser.enter_text	Enter text
 diag.cache	HTTP cache
@@ -54,6 +61,8 @@ history.title	History
 home.settings	Settings
 link.share_qr	Share link as QR
 link.title	Link
+menu.add_bookmark	Add bookmark
+menu.bookmarks	Bookmarks
 menu.close_settings	Close settings
 menu.desktop_off	Desktop site: off
 menu.desktop_on	Desktop site: on

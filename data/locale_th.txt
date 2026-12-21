@@ -12,6 +12,13 @@ book.failed	ดาวน์โหลดล้มเหลว
 book.no_file	ไม่มีไฟล์ให้ดาวน์โหลด
 book.redownload	ดาวน์โหลด {name} อีกครั้งหรือไม่
 book.saved	บันทึก {name} แล้ว
+bookmarks.added	เพิ่มบุ๊กมาร์กแล้ว
+bookmarks.clear	ล้างบุ๊กมาร์ก
+bookmarks.empty	ยังไม่มีบุ๊กมาร์ก
+bookmarks.exists	บุ๊กมาร์กอยู่แล้ว
+bookmarks.limit	ถึงขีดจำกัดบุ๊กมาร์กแล้ว
+bookmarks.title	บุ๊กมาร์ก
+bookmarks.unavailable	ไม่มีหน้าสำหรับบุ๊กมาร์ก
 browser.address_title	เปิดที่อยู่หรือค้นหา
 browser.enter_text	ป้อนข้อความ
 diag.cache	แคช HTTP
@@ -54,6 +61,8 @@ history.title	ประวัติ
 home.settings	การตั้งค่า
 link.share_qr	แชร์ลิงก์เป็น QR
 link.title	ลิงก์
+menu.add_bookmark	เพิ่มบุ๊กมาร์ก
+menu.bookmarks	บุ๊กมาร์ก
 menu.close_settings	ปิดการตั้งค่า
 menu.desktop_off	เว็บไซต์เดสก์ท็อป: ปิด
 menu.desktop_on	เว็บไซต์เดสก์ท็อป: เปิด

@@ -100,8 +100,8 @@ fixtures remain for deterministic unit/UI edge-case tests).
   HTTP cache revalidation/freshness, and charset-aware response decoding.
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
   URL pill with an in-pill stop/reload control, and a menu with
-  Home, History, Reload, Save page, Zoom, Desktop site, Share, Settings and a
-  **Step JS** debug toggle. Share opens an on-screen alert with the current URL
+  Home, History, Bookmarks, Add bookmark, Reload, Save page, Zoom, Desktop
+  site, Share, Settings and a **Step JS** debug toggle. Share opens an on-screen alert with the current URL
   and a scannable QR code. The address bar is an omnibar: it opens a valid URL
   directly and falls back to the configured
   search engine for ordinary words. Tap links to follow them, drag or swipe to
@@ -114,6 +114,12 @@ fixtures remain for deterministic unit/UI edge-case tests).
   `/AppFiles/inkbrowser/history.txt` (up to 100 entries / 32 KB, percent-escaped
   URL and title fields); duplicate URLs move back to the top and the file is
   reloaded on the next launch.
+- **Bookmarks**: **Menu → Add bookmark** saves the current page URL and title
+  to `/AppFiles/inkbrowser/bookmarks.txt` (100-entry / 32 KB cap, newest first,
+  duplicate URLs rejected) with **Bookmark added**, **Already bookmarked** or
+  **No page to bookmark** feedback. **Menu → Bookmarks** opens a scrollable
+  screen with **Clear bookmarks** and tap-to-reopen entries; bookmarks are
+  reloaded from the SD card on launch.
 - **Per-site zoom and desktop mode**: the menu's **Zoom** item cycles the
   current host through 100% / 125% / 150%, reflows the page, and remembers the
   choice for that host. **Desktop site** toggles a desktop User-Agent and
@@ -273,9 +279,9 @@ fixtures remain for deterministic unit/UI edge-case tests).
   filters and domain-scoped cosmetic rules, does not auto-update on a schedule,
   and caps downloaded lists at 256 KB, 512 network rules and 256 cosmetic rules
   to stay inside the heap.
-- Downloads and history stay in the app file sandbox (`/AppFiles/inkbrowser`),
-  with no public Downloads folder or progress bar; Save page re-fetches the
-  URL rather than saving script-mutated DOM state.
+- Downloads, history and bookmarks stay in the app file sandbox
+  (`/AppFiles/inkbrowser`), with no public Downloads folder or progress bar;
+  Save page re-fetches the URL rather than saving script-mutated DOM state.
 - No tabbed browsing; back/forward history stores URLs and scroll positions and
   refetches a page when going back, while the persistent History screen stores
   URL and title only.

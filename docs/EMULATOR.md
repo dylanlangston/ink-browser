@@ -79,9 +79,9 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 888,336 B package (697,623 B streamed code in three
-  files: 295 KB entry + 297 KB lazy JS/DOM module + 106 KB lazy CSS/SVG module,
-  plus 188,371 B DATA) launched and rendered the suite on the same firmware.
+  sleeps. The current 903,728 B package (703,845 B streamed code in three
+  files: 301 KB entry + 297 KB lazy JS/DOM module + 106 KB lazy CSS/SVG module,
+  plus 197,537 B DATA) launched and rendered the suite on the same firmware.
   The failures from real-device logs were reproduced locally: a single-file
   precursor hit `not enough memory` on the captured 122 KB Wikipedia portal
   after its scripts ran, and a 391 KB desktop Wikipedia capture hit it while
@@ -119,6 +119,9 @@ On the Licorice 26121904 emulator with the network agent:
 - History on QEMU recorded `/AppFiles/inkbrowser/history.txt` with the captured
   portal URL and title; Menu → History rendered the History screen with the
   entry and Clear history action, and the entry reopened from the SD file.
+- Bookmarks on QEMU recorded `/AppFiles/inkbrowser/bookmarks.txt` with the
+  captured portal URL and title via Menu → Add bookmark, and Menu → Bookmarks
+  rendered the Bookmarks screen listing the saved page.
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot

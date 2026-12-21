@@ -12,6 +12,13 @@ book.failed	Download mislukt
 book.no_file	Geen bestand om te downloaden
 book.redownload	{name} opnieuw downloaden?
 book.saved	{name} opgeslagen
+bookmarks.added	Bladwijzer toegevoegd
+bookmarks.clear	Bladwijzers wissen
+bookmarks.empty	Nog geen bladwijzers
+bookmarks.exists	Al gemarkeerd
+bookmarks.limit	Limiet bladwijzers bereikt
+bookmarks.title	Bladwijzers
+bookmarks.unavailable	Geen pagina om te markeren
 browser.address_title	Adres openen of zoeken
 browser.enter_text	Tekst invoeren
 diag.cache	HTTP-cache
@@ -54,6 +61,8 @@ history.title	Geschiedenis
 home.settings	Instellingen
 link.share_qr	Link delen als QR
 link.title	Koppeling
+menu.add_bookmark	Bladwijzer toevoegen
+menu.bookmarks	Bladwijzers
 menu.close_settings	Instellingen sluiten
 menu.desktop_off	Desktopsite: uit
 menu.desktop_on	Desktopsite: aan

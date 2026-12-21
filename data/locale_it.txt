@@ -12,6 +12,13 @@ book.failed	Download non riuscito
 book.no_file	Nessun file scaricabile
 book.redownload	Scaricare di nuovo {name}?
 book.saved	{name} salvato
+bookmarks.added	Segnalibro aggiunto
+bookmarks.clear	Cancella segnalibri
+bookmarks.empty	Nessun segnalibro
+bookmarks.exists	Già nei segnalibri
+bookmarks.limit	Limite segnalibri raggiunto
+bookmarks.title	Segnalibri
+bookmarks.unavailable	Nessuna pagina da salvare
 browser.address_title	Apri indirizzo o cerca
 browser.enter_text	Inserisci testo
 diag.cache	Cache HTTP
@@ -54,6 +61,8 @@ history.title	Cronologia
 home.settings	Impostazioni
 link.share_qr	Condividi link come QR
 link.title	Collegamento
+menu.add_bookmark	Aggiungi segnalibro
+menu.bookmarks	Segnalibri
 menu.close_settings	Chiudi impostazioni
 menu.desktop_off	Sito desktop: disattivato
 menu.desktop_on	Sito desktop: attivato

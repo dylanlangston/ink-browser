@@ -12,6 +12,13 @@ book.failed	Tải xuống thất bại
 book.no_file	Không có tệp để tải
 book.redownload	Tải lại {name}?
 book.saved	Đã lưu {name}
+bookmarks.added	Đã thêm dấu trang
+bookmarks.clear	Xóa dấu trang
+bookmarks.empty	Chưa có dấu trang
+bookmarks.exists	Đã có trong dấu trang
+bookmarks.limit	Đã đạt giới hạn dấu trang
+bookmarks.title	Dấu trang
+bookmarks.unavailable	Không có trang để đánh dấu
 browser.address_title	Mở địa chỉ hoặc tìm kiếm
 browser.enter_text	Nhập văn bản
 diag.cache	Bộ nhớ đệm HTTP
@@ -54,6 +61,8 @@ history.title	Lịch sử
 home.settings	Cài đặt
 link.share_qr	Chia sẻ liên kết dưới dạng QR
 link.title	Liên kết
+menu.add_bookmark	Thêm dấu trang
+menu.bookmarks	Dấu trang
 menu.close_settings	Đóng cài đặt
 menu.desktop_off	Trang dành cho máy tính: tắt
 menu.desktop_on	Trang dành cho máy tính: bật

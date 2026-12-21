@@ -11,6 +11,7 @@ local LinkMenu = dofile('src/ui/link_menu.lua')
 local SettingsPanel = dofile('src/ui/settings.lua')
 local Diag = dofile('src/ui/diag.lua')
 local HistoryView = dofile('src/ui/history.lua')
+local BookmarksView = dofile('src/ui/bookmarks.lua')
 local Engines = dofile('src/ui/engines.lua')
 
 local View = {}
@@ -213,6 +214,18 @@ local function draw_menu(g, fonts)
       end,
     },
     {
+      label = T('menu.bookmarks'),
+      fn = function()
+        Browser.open_bookmarks()
+      end,
+    },
+    {
+      label = T('menu.add_bookmark'),
+      fn = function()
+        Browser.add_bookmark()
+      end,
+    },
+    {
       label = T('menu.reload'),
       fn = function()
         Browser.reload()
@@ -254,7 +267,7 @@ local function draw_menu(g, fonts)
     },
   }
   if S.doc and not S.loading and not S.settings_open and S.url and S.url ~= '' then
-    table.insert(items, 3, {
+    table.insert(items, 6, {
       label = T('menu.save_page'),
       fn = function()
         Browser.save_page()
@@ -701,6 +714,8 @@ function View.draw(g)
   end
   if S.history_open then
     HistoryView.draw(g, fonts, View.TOP, View.M)
+  elseif S.bookmarks_open then
+    BookmarksView.draw(g, fonts, View.TOP, View.M)
   elseif S.settings_open then
     if S.diag_open then
       Diag.draw(g, fonts, View.TOP, View.M)

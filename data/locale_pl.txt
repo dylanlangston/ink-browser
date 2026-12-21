@@ -12,6 +12,13 @@ book.failed	Pobieranie nie powiodło się
 book.no_file	Brak pliku do pobrania
 book.redownload	Pobrać ponownie {name}?
 book.saved	Zapisano {name}
+bookmarks.added	Dodano zakładkę
+bookmarks.clear	Wyczyść zakładki
+bookmarks.empty	Brak zakładek
+bookmarks.exists	Już w zakładkach
+bookmarks.limit	Osiągnięto limit zakładek
+bookmarks.title	Zakładki
+bookmarks.unavailable	Brak strony do zapisania
 browser.address_title	Otwórz adres lub wyszukaj
 browser.enter_text	Wpisz tekst
 diag.cache	Pamięć podręczna HTTP
@@ -54,6 +61,8 @@ history.title	Historia
 home.settings	Ustawienia
 link.share_qr	Udostępnij link jako QR
 link.title	Łącze
+menu.add_bookmark	Dodaj zakładkę
+menu.bookmarks	Zakładki
 menu.close_settings	Zamknij ustawienia
 menu.desktop_off	Strona komputerowa: wył.
 menu.desktop_on	Strona komputerowa: wł.

@@ -14,9 +14,9 @@ ORDER = [
     'data', 'i18n', 'theme',
     'url', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
     'cookies/parse', 'cookies/store', 'cookies', 'web_storage',
-    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'html/entities', 'html/tokenizer', 'css_selector', 'css', 'layout', 'html/parser',
+    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css', 'layout', 'html/parser',
     'qr/tables', 'qr/reedsolomon', 'qr/encode', 'qr/pattern', 'qr/data', 'qr/penalty', 'qr/matrix', 'qr',
-    'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'ui/history', 'view', 'ui/canvas', 'main',
+    'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'ui/history', 'ui/bookmarks', 'view', 'ui/canvas', 'main',
 ]
 LAZY_WEB = [
     'image/chars', 'css_values', 'image/svg', 'css_image', 'css_style', 'css_inline',

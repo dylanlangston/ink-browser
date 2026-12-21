@@ -62,11 +62,15 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   ES-module downloads, async VM execution, JS timers/stepping, DOM
   re-renders, per-site zoom/desktop toggles (desktop pages use a 1024px
   virtual viewport, capped at 2048px of rich CSS content before scaling),
-  persistent History screen actions, link share actions, language/theme
-  cycling and diagnostics actions (log export/clear, HTTP cache clear and
-  stats). **`src/history.lua`** owns the bounded `history.txt` store in
-  `ctx.files` (100 entries / 32 KB, newest first, deduplicated URLs, field
-  escaping); **`src/ui/history.lua`** draws its scrollable History screen.
+  persistent History screen actions, **Add bookmark**/**Bookmarks** screen
+  actions, link share actions, language/theme cycling and diagnostics actions
+  (log export/clear, HTTP cache clear and stats). **`src/history.lua`** owns
+  the bounded `history.txt` store in `ctx.files` (100 entries / 32 KB, newest
+  first, deduplicated URLs, field escaping); **`src/ui/history.lua`** draws its
+  scrollable screen. **`src/bookmarks.lua`** owns the matching bounded
+  `bookmarks.txt` store (100 entries / 32 KB, duplicate URLs rejected,
+  field-escaped URL/title); **`src/ui/bookmarks.lua`** draws the scrollable
+  Bookmarks screen with Clear bookmarks.
 - **`src/settings.lua`** loads/saves app settings (`home`, `engine`, bounded
   custom search engines with `{query}`/`%s` URL templates, `adblock`,
   `adblock_url`, bounded `adblock_blacklist`/`adblock_whitelist` entries,
@@ -194,7 +198,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a compact entry chunk (`build/index.lua`, ~295 KB minified)
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~301 KB minified)
 plus two lazy modules: `build/lazy_web.lua` containing the rich CSS pipeline
 (`css_values`, `css_style`, `css_inline`, `css_flex`, `css_grid`, `css_box`,
 `css_paint`, `css_layout`) and SVG/PNG CSS image decoders, and

@@ -12,6 +12,13 @@ book.failed	Unduhan gagal
 book.no_file	Tidak ada berkas untuk diunduh
 book.redownload	Unduh ulang {name}?
 book.saved	{name} tersimpan
+bookmarks.added	Markah ditambahkan
+bookmarks.clear	Hapus markah
+bookmarks.empty	Belum ada markah
+bookmarks.exists	Sudah ditandai
+bookmarks.limit	Batas markah tercapai
+bookmarks.title	Markah
+bookmarks.unavailable	Tidak ada halaman untuk ditandai
 browser.address_title	Buka alamat atau cari
 browser.enter_text	Masukkan teks
 diag.cache	Cache HTTP
@@ -54,6 +61,8 @@ history.title	Riwayat
 home.settings	Pengaturan
 link.share_qr	Bagikan tautan sebagai QR
 link.title	Tautan
+menu.add_bookmark	Tambah markah
+menu.bookmarks	Markah
 menu.close_settings	Tutup pengaturan
 menu.desktop_off	Situs desktop: nonaktif
 menu.desktop_on	Situs desktop: aktif

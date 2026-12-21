@@ -8,8 +8,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 888 KB package (295 KB entry + 297 KB lazy JS/DOM
-  module + 106 KB lazy CSS/SVG module = 698 KB code, plus 188 KB DATA) launched
+  package and the current 904 KB package (301 KB entry + 297 KB lazy JS/DOM
+  module + 106 KB lazy CSS/SVG module = 704 KB code, plus 198 KB DATA) launched
   and ran in QEMU on XTOS Licorice 26121904; the bundle still has to fit the
   Lua heap and per-file streamed limit. Keeping the rich CSS pipeline, SVG
   painter and JS/DOM runtime in lazy modules keeps the entry chunk small
@@ -147,6 +147,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   marker. **History** uses the same temp-verified write path for
   `/AppFiles/inkbrowser/history.txt` (100 entries / 32 KB cap), and QEMU
   verified the History screen and persisted file across a page visit.
+  **Bookmarks** persists `/AppFiles/inkbrowser/bookmarks.txt` with the same
+  bounds and temp-verified write path; QEMU verified adding a bookmark on the
+  captured portal and rendering it in the Bookmarks screen.
   Settings, Ad blocking, Search engine and diagnostics rows fit 480x800 with
   scrollable panels; Diagnostics sits at the bottom of the main Settings list.
 - **Ad blocking:** the bundled fallback rules live in package DATA

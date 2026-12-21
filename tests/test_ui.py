@@ -1061,6 +1061,86 @@ class BrowserTest(unittest.TestCase):
         host2.draw()
         self.assertIn('The Free Encyclopedia', host2.texts())
 
+    def test_bookmarks_add_screen_persist_duplicate_and_clear(self):
+        target = 'https://example.org/saved-target'
+        routes = portal_routes({
+            target: (
+                200,
+                b'<html><head><title>Saved target</title></head><body><main>'
+                b'<p>Bookmarked target body</p></main></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        })
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-bookmarks-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = Host(ROOT, work, net=router(routes))
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Add bookmark' in t for t in host.texts()), host.texts())
+        host.tap_label('Add bookmark')
+        host.draw()
+        self.assertTrue(any('Bookmark added' in t for t in host.toasts), host.toasts)
+        bookmark_file = host.sandbox / 'bookmarks.txt'
+        self.assertTrue(bookmark_file.exists(), 'bookmark persists on SD card')
+        self.assertIn('https://www.wikipedia.org/\tWikipedia', bookmark_file.read_text())
+
+        host.tap(*MENU)
+        host.tap(*ADDRESS)
+        host.type_text(target)
+        pump(host)
+        self.assertIn('Bookmarked target body', host.texts())
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Add bookmark')
+        host.draw()
+        self.assertTrue(any('Bookmark added' in t for t in host.toasts), host.toasts)
+        self.assertIn('https://example.org/saved-target\tSaved target', bookmark_file.read_text())
+
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Bookmarks')
+        host.draw()
+        texts = host.texts()
+        self.assertIn('Bookmarks', texts)
+        self.assertIn('Saved target', texts)
+        self.assertIn(target, texts)
+        self.assertIn('Wikipedia', texts)
+        host.tap_label('Saved target')
+        pump(host)
+        self.assertIn('Bookmarked target body', host.texts())
+
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Add bookmark')
+        host.draw()
+        self.assertTrue(any('Already bookmarked' in t for t in host.toasts), host.toasts)
+        self.assertEqual(bookmark_file.read_text().count('saved-target'), 1, 'duplicate bookmark not stored twice')
+
+        host.leave()
+        host2 = Host(ROOT, work, net=router(routes))
+        pump(host2)
+        host2.tap(*MENU)
+        host2.draw()
+        host2.tap_label('Bookmarks')
+        host2.draw()
+        self.assertIn('Saved target', host2.texts(), 'bookmarks survive relaunch from SD card')
+        host2.tap_label('Clear bookmarks')
+        host2.draw()
+        self.assertIn('No bookmarks yet', host2.texts())
+        self.assertFalse(bookmark_file.exists(), 'clear bookmarks removes the SD file')
+        host2.tap_label('Back')
+        host2.draw()
+        self.assertIn('The Free Encyclopedia', host2.texts())
+
+        error_host = boot(router({HOME: (500, b'boom', {})}))
+        error_host.tap(*MENU)
+        error_host.draw()
+        error_host.tap_label('Add bookmark')
+        error_host.draw()
+        self.assertTrue(any('No page to bookmark' in t for t in error_host.toasts), error_host.toasts)
+
     def test_error_and_retry(self):
         state = {'fail': True}
 

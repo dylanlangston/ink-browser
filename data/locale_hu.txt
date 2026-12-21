@@ -12,6 +12,13 @@ book.failed	A letöltés nem sikerült
 book.no_file	Nincs letölthető fájl
 book.redownload	Újra letölti: {name}?
 book.saved	{name} mentve
+bookmarks.added	Könyvjelző hozzáadva
+bookmarks.clear	Könyvjelzők törlése
+bookmarks.empty	Még nincs könyvjelző
+bookmarks.exists	Már könyvjelzőzve
+bookmarks.limit	Elérték a könyvjelzők korlátját
+bookmarks.title	Könyvjelzők
+bookmarks.unavailable	Nincs könyvjelzőzhető oldal
 browser.address_title	Cím megnyitása vagy keresés
 browser.enter_text	Szöveg beírása
 diag.cache	HTTP-gyorsítótár
@@ -54,6 +61,8 @@ history.title	Előzmények
 home.settings	Beállítások
 link.share_qr	Hivatkozás megosztása QR-ként
 link.title	Hivatkozás
+menu.add_bookmark	Könyvjelző hozzáadása
+menu.bookmarks	Könyvjelzők
 menu.close_settings	Beállítások bezárása
 menu.desktop_off	Asztali webhely: kikapcsolva
 menu.desktop_on	Asztali webhely: bekapcsolva

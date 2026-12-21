@@ -12,6 +12,13 @@ book.failed	下载失败
 book.no_file	没有可下载的文件
 book.redownload	重新下载 {name}？
 book.saved	已保存 {name}
+bookmarks.added	已添加书签
+bookmarks.clear	清除书签
+bookmarks.empty	暂无书签
+bookmarks.exists	已在书签中
+bookmarks.limit	已达到书签上限
+bookmarks.title	书签
+bookmarks.unavailable	没有可添加书签的页面
 browser.address_title	打开地址或搜索
 browser.enter_text	输入文本
 diag.cache	HTTP 缓存
@@ -54,6 +61,8 @@ history.title	历史记录
 home.settings	设置
 link.share_qr	将链接分享为二维码
 link.title	链接
+menu.add_bookmark	添加书签
+menu.bookmarks	书签
 menu.close_settings	关闭设置
 menu.desktop_off	桌面版网站：关闭
 menu.desktop_on	桌面版网站：开启

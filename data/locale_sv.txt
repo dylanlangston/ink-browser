@@ -12,6 +12,13 @@ book.failed	Nedladdningen misslyckades
 book.no_file	Ingen fil att ladda ner
 book.redownload	Ladda ner {name} igen?
 book.saved	{name} sparad
+bookmarks.added	Bokmärke tillagt
+bookmarks.clear	Rensa bokmärken
+bookmarks.empty	Inga bokmärken ännu
+bookmarks.exists	Redan bokmärkt
+bookmarks.limit	Gränsen för bokmärken är nådd
+bookmarks.title	Bokmärken
+bookmarks.unavailable	Ingen sida att bokmärka
 browser.address_title	Öppna adress eller sök
 browser.enter_text	Ange text
 diag.cache	HTTP-cache
@@ -54,6 +61,8 @@ history.title	Historik
 home.settings	Inställningar
 link.share_qr	Dela länk som QR
 link.title	Länk
+menu.add_bookmark	Lägg till bokmärke
+menu.bookmarks	Bokmärken
 menu.close_settings	Stäng inställningar
 menu.desktop_off	Skrivbordssida: av
 menu.desktop_on	Skrivbordssida: på

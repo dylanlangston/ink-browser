@@ -12,6 +12,13 @@ book.failed	Error al descargar
 book.no_file	No hay archivo descargable
 book.redownload	¿Descargar {name} de nuevo?
 book.saved	{name} guardado
+bookmarks.added	Marcador añadido
+bookmarks.clear	Borrar marcadores
+bookmarks.empty	Aún no hay marcadores
+bookmarks.exists	Ya está en marcadores
+bookmarks.limit	Se alcanzó el límite de marcadores
+bookmarks.title	Marcadores
+bookmarks.unavailable	No hay página que marcar
 browser.address_title	Abrir dirección o buscar
 browser.enter_text	Introducir texto
 diag.cache	Caché HTTP
@@ -54,6 +61,8 @@ history.title	Historial
 home.settings	Ajustes
 link.share_qr	Compartir enlace como QR
 link.title	Enlace
+menu.add_bookmark	Añadir marcador
+menu.bookmarks	Marcadores
 menu.close_settings	Cerrar ajustes
 menu.desktop_off	Sitio de escritorio: desactivado
 menu.desktop_on	Sitio de escritorio: activado

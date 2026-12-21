@@ -12,6 +12,13 @@ book.failed	Stahování selhalo
 book.no_file	Žádný soubor ke stažení
 book.redownload	Stáhnout {name} znovu?
 book.saved	{name} uloženo
+bookmarks.added	Záložka přidána
+bookmarks.clear	Vymazat záložky
+bookmarks.empty	Zatím žádné záložky
+bookmarks.exists	Již v záložkách
+bookmarks.limit	Dosažen limit záložek
+bookmarks.title	Záložky
+bookmarks.unavailable	Žádná stránka k uložení
 browser.address_title	Otevřít adresu nebo hledat
 browser.enter_text	Zadejte text
 diag.cache	Mezipaměť HTTP
@@ -54,6 +61,8 @@ history.title	Historie
 home.settings	Nastavení
 link.share_qr	Sdílet odkaz jako QR
 link.title	Odkaz
+menu.add_bookmark	Přidat záložku
+menu.bookmarks	Záložky
 menu.close_settings	Zavřít nastavení
 menu.desktop_off	Počítačová verze: vypnuto
 menu.desktop_on	Počítačová verze: zapnuto

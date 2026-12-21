@@ -12,6 +12,13 @@ book.failed	İndirme başarısız
 book.no_file	İndirilebilir dosya yok
 book.redownload	{name} yeniden indirilsin mi?
 book.saved	{name} kaydedildi
+bookmarks.added	Yer imi eklendi
+bookmarks.clear	Yer imlerini temizle
+bookmarks.empty	Henüz yer imi yok
+bookmarks.exists	Zaten yer iminde
+bookmarks.limit	Yer imi sınırına ulaşıldı
+bookmarks.title	Yer imleri
+bookmarks.unavailable	Yer imine eklenecek sayfa yok
 browser.address_title	Adres aç veya ara
 browser.enter_text	Metin girin
 diag.cache	HTTP önbelleği
@@ -54,6 +61,8 @@ history.title	Geçmiş
 home.settings	Ayarlar
 link.share_qr	Bağlantıyı QR olarak paylaş
 link.title	Bağlantı
+menu.add_bookmark	Yer imi ekle
+menu.bookmarks	Yer imleri
 menu.close_settings	Ayarları kapat
 menu.desktop_off	Masaüstü sitesi: kapalı
 menu.desktop_on	Masaüstü sitesi: açık

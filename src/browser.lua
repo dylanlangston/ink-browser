@@ -14,6 +14,7 @@ local Parser = dofile('src/html/parser.lua')
 local DOM
 local Lazy = dofile('src/lazy.lua')
 local History = dofile('src/history.lua')
+local Bookmarks = dofile('src/bookmarks.lua')
 local JSVM
 local JSV
 local Images = dofile('src/images.lua')
@@ -1004,6 +1005,9 @@ function Browser.load(url, opts)
   S.history_open = false
   S.history_scroll = 0
   S.history_scroll_max = 0
+  S.bookmarks_open = false
+  S.bookmarks_scroll = 0
+  S.bookmarks_scroll_max = 0
   S.settings_scroll = 0
   S.adblock_scroll = 0
   S.adblock_scroll_max = 0
@@ -1332,6 +1336,10 @@ function Browser.back()
     Browser.close_history()
     return true
   end
+  if S.bookmarks_open then
+    Browser.close_bookmarks()
+    return true
+  end
   if S.engines_open then
     Browser.close_engines()
     return true
@@ -1591,6 +1599,7 @@ end
 function Browser.open_settings()
   S.menu = false
   S.history_open = false
+  S.bookmarks_open = false
   S.settings_open = true
   S.diag_open = false
   S.engines_open = false
@@ -1793,6 +1802,7 @@ end
 
 function Browser.open_history()
   S.menu = false
+  S.bookmarks_open = false
   S.settings_open = false
   S.diag_open = false
   S.engines_open = false
@@ -1829,6 +1839,70 @@ end
 function Browser.scroll_history(delta)
   local limit = S.history_scroll_max or 0
   S.history_scroll = math.max(0, math.min(limit, (S.history_scroll or 0) + delta))
+  invalidate()
+end
+
+function Browser.add_bookmark()
+  S.menu = false
+  local url = S.url or ''
+  if S.loading or S.error or not S.doc or url == '' then
+    toast(T('bookmarks.unavailable'))
+    invalidate()
+    return
+  end
+  local title = S.title ~= '' and S.title or url
+  local ok, err = Bookmarks.add(S.ctx, url, title)
+  if ok then
+    toast(T('bookmarks.added'))
+  elseif err == 'exists' then
+    toast(T('bookmarks.exists'))
+  elseif err == 'limit' then
+    toast(T('bookmarks.limit'))
+  else
+    toast(T('bookmarks.unavailable'))
+  end
+  invalidate()
+end
+
+function Browser.open_bookmarks()
+  S.menu = false
+  S.history_open = false
+  S.settings_open = false
+  S.diag_open = false
+  S.engines_open = false
+  S.adblock_open = false
+  S.bookmarks_open = true
+  S.bookmarks_scroll = 0
+  S.bookmarks_scroll_max = 0
+  Bookmarks.load(S.ctx)
+  invalidate()
+end
+
+function Browser.close_bookmarks()
+  if S.bookmarks_open then
+    S.bookmarks_open = false
+    invalidate()
+  end
+end
+
+function Browser.open_bookmark_entry(url)
+  if not url or url == '' then
+    return
+  end
+  S.bookmarks_open = false
+  Browser.load(url, { record = true })
+end
+
+function Browser.clear_bookmarks()
+  Bookmarks.clear(S.ctx)
+  S.bookmarks_scroll = 0
+  S.bookmarks_scroll_max = 0
+  invalidate()
+end
+
+function Browser.scroll_bookmarks(delta)
+  local limit = S.bookmarks_scroll_max or 0
+  S.bookmarks_scroll = math.max(0, math.min(limit, (S.bookmarks_scroll or 0) + delta))
   invalidate()
 end
 

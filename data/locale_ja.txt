@@ -12,6 +12,13 @@ book.failed	ダウンロードに失敗しました
 book.no_file	ダウンロードできるファイルがありません
 book.redownload	{name} を再ダウンロードしますか？
 book.saved	{name} を保存しました
+bookmarks.added	ブックマークを追加しました
+bookmarks.clear	ブックマークを消去
+bookmarks.empty	ブックマークはまだありません
+bookmarks.exists	既にブックマーク済み
+bookmarks.limit	ブックマークの上限に達しました
+bookmarks.title	ブックマーク
+bookmarks.unavailable	ブックマークするページがありません
 browser.address_title	アドレスを開くか検索
 browser.enter_text	テキストを入力
 diag.cache	HTTPキャッシュ
@@ -54,6 +61,8 @@ history.title	履歴
 home.settings	設定
 link.share_qr	リンクを QR として共有
 link.title	リンク
+menu.add_bookmark	ブックマークを追加
+menu.bookmarks	ブックマーク
 menu.close_settings	設定を閉じる
 menu.desktop_off	デスクトップサイト: オフ
 menu.desktop_on	デスクトップサイト: オン

@@ -12,6 +12,13 @@ book.failed	فشل التنزيل
 book.no_file	لا يوجد ملف للتنزيل
 book.redownload	إعادة تنزيل {name}؟
 book.saved	تم حفظ {name}
+bookmarks.added	تمت إضافة الإشارة المرجعية
+bookmarks.clear	مسح الإشارات المرجعية
+bookmarks.empty	لا توجد إشارات مرجعية بعد
+bookmarks.exists	الإشارة المرجعية موجودة بالفعل
+bookmarks.limit	تم بلوغ حد الإشارات المرجعية
+bookmarks.title	الإشارات المرجعية
+bookmarks.unavailable	لا توجد صفحة لإضافتها
 browser.address_title	فتح عنوان أو بحث
 browser.enter_text	أدخل النص
 diag.cache	ذاكرة HTTP المؤقتة
@@ -54,6 +61,8 @@ history.title	السجل
 home.settings	الإعدادات
 link.share_qr	مشاركة الرابط كرمز QR
 link.title	رابط
+menu.add_bookmark	إضافة إشارة مرجعية
+menu.bookmarks	الإشارات المرجعية
 menu.close_settings	إغلاق الإعدادات
 menu.desktop_off	موقع سطح المكتب: متوقف
 menu.desktop_on	موقع سطح المكتب: مفعّل

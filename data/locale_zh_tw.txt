@@ -12,6 +12,13 @@ book.failed	下載失敗
 book.no_file	沒有可下載的檔案
 book.redownload	重新下載 {name}？
 book.saved	已儲存 {name}
+bookmarks.added	已新增書籤
+bookmarks.clear	清除書籤
+bookmarks.empty	尚無書籤
+bookmarks.exists	已在書籤中
+bookmarks.limit	已達書籤上限
+bookmarks.title	書籤
+bookmarks.unavailable	沒有可加入書籤的頁面
 browser.address_title	開啟網址或搜尋
 browser.enter_text	輸入文字
 diag.cache	HTTP 快取
@@ -54,6 +61,8 @@ history.title	歷史記錄
 home.settings	設定
 link.share_qr	將連結分享為 QR 碼
 link.title	連結
+menu.add_bookmark	新增書籤
+menu.bookmarks	書籤
 menu.close_settings	關閉設定
 menu.desktop_off	桌面版網站：關閉
 menu.desktop_on	桌面版網站：開啟

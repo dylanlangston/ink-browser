@@ -12,6 +12,13 @@ book.failed	Échec du téléchargement
 book.no_file	Aucun fichier à télécharger
 book.redownload	Télécharger {name} à nouveau ?
 book.saved	{name} enregistré
+bookmarks.added	Signet ajouté
+bookmarks.clear	Effacer les signets
+bookmarks.empty	Aucun signet pour l’instant
+bookmarks.exists	Déjà dans les signets
+bookmarks.limit	Limite de signets atteinte
+bookmarks.title	Signets
+bookmarks.unavailable	Aucune page à mettre en signet
 browser.address_title	Ouvrir une adresse ou rechercher
 browser.enter_text	Saisir du texte
 diag.cache	Cache HTTP
@@ -54,6 +61,8 @@ history.title	Historique
 home.settings	Réglages
 link.share_qr	Partager le lien en QR
 link.title	Lien
+menu.add_bookmark	Ajouter un signet
+menu.bookmarks	Signets
 menu.close_settings	Fermer les paramètres
 menu.desktop_off	Site bureau : désactivé
 menu.desktop_on	Site bureau : activé

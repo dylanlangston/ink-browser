@@ -12,6 +12,13 @@ book.failed	Herunterladen fehlgeschlagen
 book.no_file	Keine Datei zum Laden
 book.redownload	{name} erneut herunterladen?
 book.saved	{name} gespeichert
+bookmarks.added	Lesezeichen hinzugefügt
+bookmarks.clear	Lesezeichen löschen
+bookmarks.empty	Noch keine Lesezeichen
+bookmarks.exists	Bereits als Lesezeichen gespeichert
+bookmarks.limit	Lesezeichenlimit erreicht
+bookmarks.title	Lesezeichen
+bookmarks.unavailable	Keine Seite zum Speichern
 browser.address_title	Adresse öffnen oder suchen
 browser.enter_text	Text eingeben
 diag.cache	HTTP-Cache
@@ -54,6 +61,8 @@ history.title	Verlauf
 home.settings	Einstellungen
 link.share_qr	Link als QR-Code teilen
 link.title	Verknüpfung
+menu.add_bookmark	Lesezeichen hinzufügen
+menu.bookmarks	Lesezeichen
 menu.close_settings	Einstellungen schließen
 menu.desktop_off	Desktop-Website: aus
 menu.desktop_on	Desktop-Website: an

@@ -12,6 +12,13 @@ book.failed	Η λήψη απέτυχε
 book.no_file	Δεν υπάρχει αρχείο για λήψη
 book.redownload	Νέα λήψη του {name};
 book.saved	Αποθηκεύτηκε {name}
+bookmarks.added	Ο σελιδοδείκτης προστέθηκε
+bookmarks.clear	Διαγραφή σελιδοδεικτών
+bookmarks.empty	Δεν υπάρχουν σελιδοδείκτες ακόμη
+bookmarks.exists	Υπάρχει ήδη σελιδοδείκτης
+bookmarks.limit	Το όριο σελιδοδεικτών συμπληρώθηκε
+bookmarks.title	Σελιδοδείκτες
+bookmarks.unavailable	Δεν υπάρχει σελίδα για σελιδοδείκτη
 browser.address_title	Άνοιγμα διεύθυνσης ή αναζήτηση
 browser.enter_text	Εισαγωγή κειμένου
 diag.cache	Προσωρινή μνήμη HTTP
@@ -54,6 +61,8 @@ history.title	Ιστορικό
 home.settings	Ρυθμίσεις
 link.share_qr	Κοινοποίηση συνδέσμου ως QR
 link.title	Σύνδεσμος
+menu.add_bookmark	Προσθήκη σελιδοδείκτη
+menu.bookmarks	Σελιδοδείκτες
 menu.close_settings	Κλείσιμο ρυθμίσεων
 menu.desktop_off	Ιστότοπος υπολογιστή: ανενεργό
 menu.desktop_on	Ιστότοπος υπολογιστή: ενεργό
