@@ -29,6 +29,16 @@ local function opts_for(font)
   return o
 end
 
+local function pick_font(page_fonts, fonts, ref)
+  if type(ref) == 'string' then
+    return page_fonts[ref] or page_fonts.medium or fonts.medium or fonts.small
+  end
+  if ref ~= nil then
+    return ref
+  end
+  return page_fonts.medium or fonts.medium or fonts.small
+end
+
 local function T(key, vars)
   return S.t and S.t(key, vars) or key
 end
@@ -427,7 +437,7 @@ local function draw_rich(g, fonts, doc)
       local y = top + sy(op.y) - shifted(op)
       local x = op_x(op)
       if y + 30 >= top and y <= top + content_h then
-        local font = page_fonts[op.font] or page_fonts.medium or fonts.medium
+        local font = pick_font(page_fonts, fonts, op.font)
         if visible_text(font, x, op.text) then
           local opts
           if op.color ~= nil then
@@ -559,8 +569,19 @@ local function draw_content(g, fonts, doc)
     local line_visible = lx < S.w and (line.w == nil or lx + line.w > 0)
     if sy >= top and sy + line.h <= bottom and line_visible then
       if line.kind == 'text' then
-        local font = page_fonts[line.font] or page_fonts.medium or fonts.medium
-        g:text(lx, sy, line.text, opts_for(font))
+        local font = pick_font(page_fonts, fonts, line.font)
+        local runs = line.runs
+        if runs and #runs > 0 then
+          if #runs == 1 and (runs[1].dx or 0) == 0 and runs[1].text == line.text then
+            g:text(lx, sy, line.text, opts_for(runs[1].font or font))
+          else
+            for _, run in ipairs(runs) do
+              g:text(lx + (run.dx or 0), sy, run.text, opts_for(run.font or font))
+            end
+          end
+        else
+          g:text(lx, sy, line.text, opts_for(font))
+        end
         if line.links then
           local uy = sy + math.max(12, (line.line_height or 24) - 4)
           for _, l in ipairs(line.links) do

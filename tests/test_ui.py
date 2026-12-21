@@ -126,12 +126,12 @@ def article_routes(extra=None):
     return routes
 
 
-def boot(net, dark=False, locale='en', settings=None):
+def boot(net, dark=False, locale='en', settings=None, font_selector=None):
     work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-browser-'))
     if settings is not None:
         (work / 'app').mkdir(parents=True, exist_ok=True)
         (work / 'app' / 'settings.cfg').write_text(settings)
-    host = Host(ROOT, work, net=net, dark=dark, locale=locale)
+    host = Host(ROOT, work, net=net, dark=dark, locale=locale, font_selector=font_selector)
     pump(host)
     return host
 
@@ -156,6 +156,37 @@ def sandbox_names(host):
 
 def settings_cfg(theme='auto', lang='auto', log='info'):
     return f'home={HOME}\nengine=ddg\nadblock=on\nlang={lang}\ntheme={theme}\nlog={log}\n'
+
+
+def detail_selector(n, sample):
+    for ch in sample:
+        cp = ord(ch)
+        if 0x0600 <= cp <= 0x08FF:
+            return None
+        if (0x2190 <= cp <= 0x23FF) or (0x25A0 <= cp <= 0x27BF) or (0x1F000 <= cp <= 0x1FAFF):
+            return ('Symbols', n + 12, 1.0, n)
+        if (0x2E80 <= cp <= 0x9FFF) or (0xAC00 <= cp <= 0xD7AF):
+            return ('CJK', n + 6, 1.0, n)
+    return ('Latin', n + 4, 1.0, n)
+
+
+def call_font(call):
+    options = call[4] if len(call) > 4 else None
+    return tget(options, 'font') if options is not None else None
+
+
+def font_field(call, key):
+    value = tget(call_font(call), key)
+    return value.decode('utf-8', 'replace') if isinstance(value, bytes) else value
+
+
+def find_text_call(host, label):
+    host.draw()
+    for call in text_calls(host):
+        text = call[3].decode('utf-8', 'replace')
+        if text == label or label in text:
+            return call
+    raise AssertionError((label, host.texts()))
 
 
 def swipe(host, dy=-500):
@@ -840,6 +871,94 @@ class BrowserTest(unittest.TestCase):
         host2.draw()
         self.assertTrue(any('Zoom: 150%' in t for t in host2.texts()), host2.texts())
         self.assertGreater(text_font_px(host2, 'Wikipedia'), base_px)
+
+    def test_detailed_fonts_sample_fallback_splits_runs(self):
+        page = (
+            b'<html><head><title>Fonts</title></head><body><main>'
+            b'<p>Hello\xe4\xb8\xad\xf0\x9f\x98\x80\xe2\x9d\xa4\xef\xb8\x8fend</p>'
+            b'</main></body></html>'
+        )
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            font_selector=detail_selector,
+        )
+        hello = find_text_call(host, 'Hello')
+        cjk = find_text_call(host, '\u4e2d')
+        emoji = find_text_call(host, '\U0001f600')
+        heart = find_text_call(host, '\u2764\ufe0f')
+        tail = find_text_call(host, 'end')
+        self.assertEqual(font_field(hello, 'name'), 'Latin')
+        self.assertEqual(font_field(cjk, 'name'), 'CJK')
+        self.assertEqual(font_field(emoji, 'name'), 'Symbols')
+        self.assertEqual(font_field(heart, 'name'), 'Symbols')
+        self.assertEqual(font_field(tail, 'name'), 'Latin')
+        self.assertEqual(font_field(hello, 'px'), 20)
+        self.assertEqual(font_field(heart, 'line_height'), 32)
+        width_hello = host.measure('medium', 'Hello', 20)
+        self.assertEqual(int(cjk[1]) - int(hello[1]), width_hello)
+        self.assertGreater(int(emoji[1]), int(cjk[1]))
+        self.assertEqual(heart[1], emoji[1])
+        self.assertIn('\U0001f600', emoji[3].decode('utf-8'))
+        self.assertIn('\u2764\ufe0f', heart[3].decode('utf-8'))
+        self.assertGreater(int(tail[1]), int(heart[1]))
+        self.assertEqual(int(hello[2]), int(cjk[2]))
+
+    def test_detailed_fonts_missing_glyph_falls_back_to_base(self):
+        page = (
+            b'<html><head><title>Missing</title></head><body><main>'
+            b'<p>Hi \xd8\xa8 there</p></main></body></html>'
+        )
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            font_selector=detail_selector,
+        )
+        arabic = find_text_call(host, '\u0628')
+        self.assertEqual(font_field(arabic, 'name'), 'medium')
+        texts = host.texts()
+        self.assertTrue(any('Hi' in t for t in texts), texts)
+        self.assertTrue(any('there' in t for t in texts), texts)
+
+    def test_detailed_fonts_zoom_uses_scaled_sample_px(self):
+        page = (
+            b'<html><head><title>Zoom Fonts</title></head><body><main>'
+            b'<p>Hello\xe4\xb8\xad\xf0\x9f\x98\x80</p>'
+            b'</main></body></html>'
+        )
+        settings = settings_cfg() + 'site=m.wikipedia.com zoom=125\n'
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            settings=settings,
+            font_selector=detail_selector,
+        )
+        hello = find_text_call(host, 'Hello')
+        cjk = find_text_call(host, '\u4e2d')
+        emoji = find_text_call(host, '\U0001f600')
+        self.assertEqual(font_field(hello, 'px'), 25)
+        self.assertEqual(font_field(hello, 'name'), 'Latin')
+        self.assertEqual(font_field(cjk, 'px'), 25)
+        self.assertEqual(font_field(cjk, 'name'), 'CJK')
+        self.assertEqual(font_field(emoji, 'px'), 25)
+        self.assertEqual(font_field(emoji, 'name'), 'Symbols')
+
+    def test_detailed_fonts_rich_css_style_props_do_not_fake_faces(self):
+        page = (
+            b'<html><head><style>html,body{margin:0;padding:0}'
+            b'p{margin:0;font-size:16px;font-weight:bold;font-style:italic;font-family:monospace}'
+            b'</style></head><body><p>Styled\xe4\xb8\xad\xf0\x9f\x98\x80</p></body></html>'
+        )
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            font_selector=detail_selector,
+        )
+        styled = find_text_call(host, 'Styled')
+        cjk = find_text_call(host, '\u4e2d')
+        emoji = find_text_call(host, '\U0001f600')
+        self.assertEqual(font_field(styled, 'name'), 'Latin')
+        self.assertEqual(font_field(cjk, 'name'), 'CJK')
+        self.assertEqual(font_field(emoji, 'name'), 'Symbols')
+        self.assertEqual(font_field(styled, 'px'), 20)
+        self.assertEqual(font_field(cjk, 'px'), 20)
+        self.assertEqual(font_field(emoji, 'px'), 20)
 
     def test_desktop_site_toggle_uses_desktop_ua_per_host_and_persists(self):
         seen = []

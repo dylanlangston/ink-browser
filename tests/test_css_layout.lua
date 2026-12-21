@@ -454,3 +454,104 @@ local dot_bg = find_op(radius_rich.ops, function(op)
   return op.kind == 'fill' and op.color == 15 and op.w == 20 and op.h == 20 and op.radius == 10
 end)
 check(dot_bg ~= nil, 'percentage radius clamps to half the box size')
+
+local function cfont(name, px, lh, per)
+  return {
+    name = name,
+    px = px,
+    line_height = lh,
+    measure = function(self, s)
+      return #s * per
+    end,
+  }
+end
+
+local function cdetailed_fonts()
+  local roles = {
+    small = cfont('small', 17, 20, 8),
+    medium = cfont('medium', 20, 24, 10),
+    large = cfont('large', 26, 30, 12),
+  }
+  local cache = {}
+  function roles:size(px, sample)
+    local face, lh, per = 'Latin', px + 4, 10
+    for _, cp in utf8.codes(sample) do
+      if cp >= 0x0600 and cp <= 0x08FF then
+        return nil, 'invalid_argument'
+      elseif
+        (cp >= 0x2190 and cp <= 0x23FF)
+        or (cp >= 0x25A0 and cp <= 0x27BF)
+        or (cp >= 0x1F000 and cp <= 0x1FAFF)
+      then
+        face, lh, per = 'Symbols', px + 12, 6
+      elseif (cp >= 0x2E80 and cp <= 0x9FFF) or (cp >= 0xAC00 and cp <= 0xD7AF) then
+        face, lh, per = 'CJK', px + 6, 12
+      end
+    end
+    local key = face .. ':' .. px
+    local resolved = cache[key]
+    if not resolved then
+      resolved = cfont(face, px, lh, per)
+      cache[key] = resolved
+    end
+    return resolved
+  end
+  return roles
+end
+
+local cf = cdetailed_fonts()
+local mixed_doc = load_html([[
+<html><head><style>html,body{margin:0;padding:0}p{margin:0;font-size:16px;line-height:1}</style></head>
+<body><p>Hello中😀<br>Next</p></body></html>
+]])
+local mixed_rich = Layout.build(mixed_doc, cf, 480, 800)
+local m_hello = find_op(mixed_rich.ops, function(op)
+  return op.kind == 'text' and op.text == 'Hello'
+end)
+local m_cjk = find_op(mixed_rich.ops, function(op)
+  return op.kind == 'text' and op.text == '中'
+end)
+local m_emoji = find_op(mixed_rich.ops, function(op)
+  return op.kind == 'text' and op.text == '😀'
+end)
+local m_next = find_op(mixed_rich.ops, function(op)
+  return op.kind == 'text' and op.text == 'Next'
+end)
+check(m_hello and m_cjk and m_emoji and m_next, 'mixed script rich text emits per-run ops')
+eq(m_hello.font.name, 'Latin', 'rich latin run font')
+eq(m_cjk.font.name, 'CJK', 'rich cjk run font')
+eq(m_emoji.font.name, 'Symbols', 'rich symbol run font')
+eq(m_cjk.x - m_hello.x, 50, 'rich cjk op starts after latin width')
+eq(m_emoji.x - m_cjk.x, 36, 'rich emoji op starts after cjk width')
+check(m_next.y - m_hello.y >= 32, 'rich line height floors to fallback font height')
+
+local style_doc = load_html([[
+<html><head><style>html,body{margin:0;padding:0}p{margin:0;font-size:16px}</style></head>
+<body><p><span style="font-weight:bold">Bold</span> <span style="font-style:italic">Italic</span> <span style="font-family:monospace">Mono</span></p></body></html>
+]])
+local style_rich = Layout.build(style_doc, cdetailed_fonts(), 480, 800)
+local bold_op = find_op(style_rich.ops, function(op)
+  return op.kind == 'text' and op.text == 'Bold'
+end)
+local italic_op = find_op(style_rich.ops, function(op)
+  return op.kind == 'text' and op.text == 'Italic'
+end)
+local mono_op = find_op(style_rich.ops, function(op)
+  return op.kind == 'text' and op.text == 'Mono'
+end)
+check(bold_op and italic_op and mono_op, 'weight style and family spans still render')
+eq(bold_op.font.name, 'Latin', 'bold span uses host coverage font')
+eq(italic_op.font.name, 'Latin', 'italic span uses host coverage font')
+eq(mono_op.font.name, 'Latin', 'monospace span uses host coverage font')
+check(bold_op.font == mono_op.font, 'host exposes no weight style or family selection')
+
+local arabic_doc = load_html([[
+<html><head><style>html,body{margin:0;padding:0}p{margin:0;font-size:16px}</style></head>
+<body><p>Hi ب</p></body></html>
+]])
+local arabic_rich = Layout.build(arabic_doc, cdetailed_fonts(), 480, 800)
+local arabic_op = find_op(arabic_rich.ops, function(op)
+  return op.kind == 'text' and op.text == 'ب'
+end)
+check(arabic_op ~= nil, 'arabic run still emits an op')
+eq(arabic_op.font.name, 'medium', 'rejected sample falls back to base role font')

@@ -1,5 +1,6 @@
 -- Reflowing text layout into positioned lines, link spans and image boxes.
 local Text = dofile('src/ui/text.lua')
+local Fonts = dofile('src/fonts.lua')
 
 local Layout = {}
 Layout.__index = Layout
@@ -55,8 +56,7 @@ function Layout.new(fonts, opts)
   return L
 end
 
-function Layout:measure(font_name, s)
-  local font = self.fonts[font_name] or self.fonts.medium
+local function width_of(font, s)
   if s == '' then
     return 0
   end
@@ -65,6 +65,57 @@ function Layout:measure(font_name, s)
     return tonumber(w)
   end
   return #s * 9
+end
+
+function Layout:measure(font_name, s)
+  local font = self.fonts[font_name] or self.fonts.medium
+  return width_of(font, s)
+end
+
+function Layout:runs_for(font_name, s)
+  local font = self.fonts[font_name] or self.fonts.medium
+  if s == '' then
+    return {}
+  end
+  local ok, runs = pcall(Fonts.runs, self.fonts, font_name, s)
+  if not ok or type(runs) ~= 'table' or #runs == 0 then
+    return { { text = s, font = font } }
+  end
+  return runs
+end
+
+function Layout:token_runs(font_name, prefix, token)
+  local raw = {}
+  if prefix ~= '' then
+    local space_font = Fonts.space_font(self.fonts, font_name) or self.fonts[font_name] or self.fonts.medium
+    raw[#raw + 1] = { text = prefix, font = space_font }
+  end
+  for _, run in ipairs(self:runs_for(font_name, token)) do
+    raw[#raw + 1] = { text = run.text, font = run.font }
+  end
+  local runs = {}
+  for _, run in ipairs(raw) do
+    local last = runs[#runs]
+    if last and last.font == run.font then
+      last.text = last.text .. run.text
+    else
+      runs[#runs + 1] = { text = run.text, font = run.font }
+    end
+  end
+  local total = 0
+  for _, run in ipairs(runs) do
+    run.w = width_of(run.font, run.text)
+    total = total + run.w
+  end
+  return runs, total
+end
+
+function Layout:measure_text(font_name, s)
+  if s == '' then
+    return 0
+  end
+  local _, total = self:token_runs(font_name, '', s)
+  return total
 end
 
 function Layout:line_height(font_name)
@@ -144,12 +195,16 @@ function Layout:end_block()
   self.after_break = false
 end
 
-local function push_seg(self, text, href, width, download, submit, underline)
+local function push_seg(self, text, href, width, download, submit, underline, runs)
   if text == '' then
     return
   end
   if underline == nil then
     underline = true
+  end
+  if not runs then
+    local font_name = self.block and self.block.font or 'medium'
+    runs, width = self:token_runs(font_name, '', text)
   end
   local segs = self.segs
   local last = segs[#segs]
@@ -162,6 +217,9 @@ local function push_seg(self, text, href, width, download, submit, underline)
   then
     last.text = last.text .. text
     last.w = last.w + width
+    for _, run in ipairs(runs) do
+      last.runs[#last.runs + 1] = run
+    end
   else
     segs[#segs + 1] = {
       text = text,
@@ -170,6 +228,7 @@ local function push_seg(self, text, href, width, download, submit, underline)
       download = download,
       submit = submit,
       underline = underline,
+      runs = runs,
     }
   end
   self.width = self.width + width
@@ -189,10 +248,12 @@ function Layout:flush_line()
   elseif block.align == 'right' and self.width < avail then
     x = x + (avail - self.width)
   end
-  local parts, links = {}, nil
+  local parts, links, line_runs = {}, nil, {}
   local at = x
+  local max_lh = tonumber(font.line_height) or 24
   for i, seg in ipairs(self.segs) do
     parts[i] = seg.text
+    local seg_x = at
     if seg.href or seg.submit then
       links = links or {}
       links[#links + 1] = {
@@ -204,10 +265,33 @@ function Layout:flush_line()
         underline = seg.underline,
       }
     end
+    local run_at = seg_x
+    for _, run in ipairs(seg.runs or {}) do
+      local lh = tonumber(run.font and run.font.line_height) or 0
+      if lh > max_lh then
+        max_lh = lh
+      end
+      local w = tonumber(run.w) or width_of(run.font, run.text)
+      local last_run = line_runs[#line_runs]
+      local dx = run_at - x
+      if last_run and last_run.font == run.font and last_run.dx + last_run.w == dx then
+        last_run.text = last_run.text .. run.text
+        last_run.w = last_run.w + w
+      else
+        line_runs[#line_runs + 1] = { text = run.text, font = run.font, dx = dx, w = w }
+      end
+      run_at = run_at + w
+    end
     at = at + seg.w
   end
   local lh = tonumber(font.line_height) or 24
-  local step = self:line_step(font_name)
+  local gap = LINE_GAP
+  if font_name == 'large' then
+    gap = LARGE_GAP
+  elseif font_name == 'small' then
+    gap = SMALL_GAP
+  end
+  local step = math.max(self:line_step(font_name), max_lh + gap)
   block.first = false
   self.lines[#self.lines + 1] = {
     kind = 'text',
@@ -217,8 +301,9 @@ function Layout:flush_line()
     y = self.y,
     h = step,
     font = font_name,
-    line_height = lh,
+    line_height = math.max(lh, max_lh),
     links = links,
+    runs = line_runs,
     block = block.kind,
     bg = block.bg,
   }
@@ -242,32 +327,34 @@ function Layout:add_token(token, href, download, submit, underline)
   if block.first and block.bullet then
     block.first = false
     local bullet = block.bullet .. ' '
-    local bw = self:measure(font_name, bullet)
-    push_seg(self, bullet, nil, bw)
+    local runs, bw = self:token_runs(font_name, '', bullet)
+    push_seg(self, bullet, nil, bw, nil, nil, nil, runs)
   end
   local prefix = ''
   if self.width > 0 then
     prefix = self.pending_space and ' ' or ''
   end
   self.pending_space = false
-  local trial = prefix .. token
-  local tw = self:measure(font_name, trial)
+  local runs, tw = self:token_runs(font_name, prefix, token)
   if self.width > 0 and self.width + tw > avail then
     self:flush_line()
-    prefix, trial = '', token
-    tw = self:measure(font_name, token)
+    prefix = ''
+    runs, tw = self:token_runs(font_name, '', token)
   end
   if self.width + tw <= avail then
-    push_seg(self, trial, href, tw, download, submit, underline)
+    push_seg(self, prefix .. token, href, tw, download, submit, underline, runs)
     return
   end
-  local function emit(text, w)
+  local function emit(text, w, chunk_runs)
     if text == '' then
       return
     end
-    push_seg(self, text, href, w, download, submit, underline)
+    if not chunk_runs then
+      chunk_runs, w = self:token_runs(font_name, '', text)
+    end
+    push_seg(self, text, href, w, download, submit, underline, chunk_runs)
   end
-  local chunk, chunk_w = '', 0
+  local chunk, chunk_w, chunk_runs = '', 0, nil
   local function each_char(s)
     if utf8 and utf8.codes then
       local out = {}
@@ -284,20 +371,21 @@ function Layout:add_token(token, href, download, submit, underline)
   end
   for _, ch in ipairs(each_char(token)) do
     local next_chunk = chunk .. ch
-    local nw = self:measure(font_name, next_chunk)
+    local next_runs, nw = self:token_runs(font_name, '', next_chunk)
     if chunk ~= '' and self.width + nw > avail then
-      emit(chunk, chunk_w)
+      emit(chunk, chunk_w, chunk_runs)
       self:flush_line()
-      chunk, chunk_w = ch, self:measure(font_name, ch)
+      chunk = ch
+      chunk_runs, chunk_w = self:token_runs(font_name, '', ch)
     else
-      chunk, chunk_w = next_chunk, nw
+      chunk, chunk_w, chunk_runs = next_chunk, nw, next_runs
     end
   end
   if chunk ~= '' then
     if self.width > 0 and self.width + chunk_w > avail then
       self:flush_line()
     end
-    emit(chunk, chunk_w)
+    emit(chunk, chunk_w, chunk_runs)
   end
 end
 
@@ -394,8 +482,9 @@ function Layout:pre_line(line)
   end
   for _, ch in ipairs(chars) do
     local trial = chunk .. ch
-    if chunk ~= '' and self:measure(font_name, trial) > avail then
-      push_seg(self, chunk, nil, self:measure(font_name, chunk))
+    if chunk ~= '' and self:measure_text(font_name, trial) > avail then
+      local chunk_runs, cw = self:token_runs(font_name, '', chunk)
+      push_seg(self, chunk, nil, cw, nil, nil, nil, chunk_runs)
       self:flush_line()
       chunk = ch
     else
@@ -403,7 +492,8 @@ function Layout:pre_line(line)
     end
   end
   if chunk ~= '' then
-    push_seg(self, chunk, nil, self:measure(font_name, chunk))
+    local chunk_runs, cw = self:token_runs(font_name, '', chunk)
+    push_seg(self, chunk, nil, cw, nil, nil, nil, chunk_runs)
     self:flush_line()
   end
 end

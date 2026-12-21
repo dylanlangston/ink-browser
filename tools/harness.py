@@ -102,7 +102,43 @@ ctx.capabilities = { pointer = true, dialog = true, image_decode = true, image_t
 ctx.i18n = { locale = 'en' }
 ctx.fonts = { small = make_font('small', 17, 20), medium = make_font('medium', 20, 24),
               large = make_font('large', 26, 30) }
-function ctx.fonts.size(self, n) return make_font('size', n, math.floor(n * 1.2 + 0.5)) end
+local size_fonts = {}
+function ctx.fonts.size(self, n, sample)
+  n = tonumber(n)
+  if not n or n < 8 or n > 96 then
+    return nil, 'invalid_argument'
+  end
+  n = math.floor(n + 0.5)
+  if py_font_size then
+    local name, lh, wscale, px = py_font_size(n, tostring(sample or ''))
+    if not name then
+      return nil, 'invalid_argument'
+    end
+    local p = tonumber(px) or n
+    local scale = tonumber(wscale) or 1
+    local key = tostring(name) .. '|' .. tostring(p) .. '|' .. tostring(lh) .. '|' .. tostring(scale)
+    local hit = size_fonts[key]
+    if not hit then
+      hit = {
+        name = name,
+        px = p,
+        line_height = tonumber(lh) or math.floor(n * 1.2 + 0.5),
+        measure = function(self, s)
+          return math.floor(py_measure('medium', s, p) * scale + 0.5)
+        end,
+      }
+      size_fonts[key] = hit
+    end
+    return hit
+  end
+  local key = tostring(n)
+  local hit = size_fonts[key]
+  if not hit then
+    hit = make_font('size', n, math.floor(n * 1.2 + 0.5))
+    size_fonts[key] = hit
+  end
+  return hit
+end
 
 ctx.storage = {
   read = function(self, n, offset, len) return py_storage_read(n, offset, len) end,
@@ -267,13 +303,14 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Host:
-    def __init__(self, app_dir, workdir, net=None, locale='en', width=WIDTH, height=HEIGHT, dark=False, occlusion=None, pattern=True, data_dir=None):
+    def __init__(self, app_dir, workdir, net=None, locale='en', width=WIDTH, height=HEIGHT, dark=False, occlusion=None, pattern=True, data_dir=None, font_selector=None):
         self.app = Path(app_dir)
         self.data_dir = Path(data_dir) if data_dir is not None else self.app / 'data'
         self.workdir = Path(workdir)
         self.net = net
         self.dark = dark
         self.pattern = pattern
+        self.font_selector = font_selector
         self.width, self.height = width, height
         self.sandbox = self.workdir / 'app'
         self.user_root = self.workdir / 'user'
@@ -328,6 +365,8 @@ class Host:
         }
         for name, fn in bridges.items():
             setattr(self.g, name, fn)
+        if self.font_selector is not None:
+            self.g.py_font_size = lambda n, sample: self.font_selector(int(n), text(sample))
         self.L.execute(STUBS)
         self.g.ctx[b'capabilities'][b'pattern'] = self.pattern
         for side, value in (occlusion or {}).items():

@@ -129,9 +129,16 @@ userdata with:
 - `.px` / `.size` / `.height` / `.descent` are `nil`. `font:measure("Hello")` is 47 / 56 / 70
   for small/medium/large. `measure` accepts a second table; `{tabular=true}` is recognized and
   changes digit metrics (e.g. `"11111"` → 75), other tested keys are ignored.
-- `ctx.fonts:size(n)`: `size(8)` returned the small font (lh 20), `size(32)` returned the large
-  font (lh 30), `size(0)`/`size(-1)` failed with `invalid_argument`/nil, `size(100)` returned nil.
-  It clamps/fails rather than providing arbitrary sizes.
+- `ctx.fonts:size(px [, sample])` accepts `px` in `8..96` inclusive; out-of-range values fail.
+  With no custom face configured, sizes map to built-in buckets: `8..22` small (lh 20), `23..27`
+  medium (lh 24), `28..96` large (lh 30), with `.px` nil. Stock 26121904 can load one device-global
+  SD TTF/OTF via `/lfs/xtapp_font.txt`; `size(px, sample)` then returns that face (`.px≈px`, face
+  `.name`, scaled `line_height`) when it covers the optional UTF-8 sample (≤256 bytes) and otherwise
+  the built-in role; invalid samples such as Arabic return `nil,"invalid_argument"`. `.small/.medium/.large`
+  remain fixed built-ins.
+- The host exposes no weight/style/family selector; CSS text colour/tone stays 1-bit paper/ink or
+  default ink. `src/fonts.lua` uses per-run script/emoji/symbol sampling with a bounded 192-entry
+  cache; the host stub mirrors the `size(px, sample)` contract and accepts an optional font selector.
 - Cost: 1000 × `measure("Hello world")` = 65 ms (~65 µs/call); 200 × 200-byte string = 201 ms
   (~1 ms/call), so the app's width cache in `src/ui/text.lua` is important.
 

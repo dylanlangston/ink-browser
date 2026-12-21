@@ -282,10 +282,14 @@ fixtures remain for deterministic unit/UI edge-case tests).
 - **Rich CSS layout is monochrome and fit-to-width**: CSS colour is mapped by
   sRGB linear luminance / WCAG contrast to 1-bit paper, ink or ordered-dither
   patterns, with 4-bit palette colours snapped to 16 density levels and
-  text-bearing backgrounds adjusted toward 4.5:1 contrast; host fonts are
-  mapped to `small`/`medium`/`large` and cannot scale below 17 px, so visible
-  text line boxes are floored to host font height while exact CSS line-height
-  drives empty/generated boxes. When fixed CSS content is wider than the
+  text-bearing backgrounds adjusted toward 4.5:1 contrast; CSS text colour is
+  only paper/ink/default ink (no gray or hue). Text runs are split by
+  script/emoji/symbol and select host fonts through `ctx.fonts:size(px, sample)`
+  when available (a stock-configured SD TTF/OTF is used when it covers the run,
+  otherwise the built-in `small`/`medium`/`large` role); CSS font-weight,
+  font-style and font-family have no host selector and share the selected
+  face. Visible text line boxes are floored to the selected host font's
+  `line_height` while exact CSS line-height drives empty/generated boxes. When fixed CSS content is wider than the
   480 px screen (Acid1's body is 520 px with margins), the whole document is
   uniformly scaled down to fit and text wraps using the scaled width. Acid2's
   yellow/red/green palette becomes light/dark/green-density dither patterns so

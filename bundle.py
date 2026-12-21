@@ -6,7 +6,7 @@ ORDER = [
     'log', 'guard', 'ui/text', 'async', 'lazy', 'stream',
     'image/chars', 'image', 'image/bmp_write',
     'i18n_data/en',
-    'data', 'i18n', 'theme',
+    'data', 'i18n', 'theme', 'fonts',
     'url', 'css_color', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
     'cookies/parse', 'cookies/store', 'cookies', 'web_storage',
     'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css_media', 'css', 'external_css', 'layout', 'html/parser',
@@ -75,6 +75,7 @@ LAZY_SPECS = {
             ('url', 'URL', 'URL'),
             ('css_color', 'Color', 'CSS_COLOR'),
             ('async', 'Async', 'ASYNC'),
+            ('fonts', 'Fonts', 'FONTS'),
         ],
         'return': 'return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG }',
     },
@@ -127,7 +128,7 @@ def bundle_entry():
     parts.append(
         'rawset(_G, \'_INK_SHARED\', { TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR,'
         ' CSS_COLOR = CSS_COLOR, URL = URL, ASYNC = ASYNC, TOKENIZER = HTML_TOKENIZER, ENTITIES = HTML_ENTITIES,'
-        ' NET = NET, STORAGE = WEB_STORAGE, COOKIES = COOKIES,'
+        ' NET = NET, STORAGE = WEB_STORAGE, COOKIES = COOKIES, FONTS = FONTS,'
         ' IMAGE = IMAGE, IMAGE_CHARS = IMAGE_CHARS, STATE = STATE, BROWSER = BROWSER,'
         ' UI_WIDGETS = UI_WIDGETS, UI_ICONS = UI_ICONS, I18N = I18N, THEME = THEME,'
         ' LOG = LOG, SETTINGS = SETTINGS, HISTORY = HISTORY, BOOKMARKS = BOOKMARKS })'

@@ -1,6 +1,9 @@
+local Fonts = dofile('src/fonts.lua')
+
 local Zoom = {}
 
 local SCALE = { [100] = 1, [125] = 1.25, [150] = 1.5 }
+local ROLES = { 'small', 'medium', 'large' }
 local CACHE = setmetatable({}, { __mode = 'k' })
 
 function Zoom.scale(level)
@@ -50,6 +53,20 @@ local function fallback(base, level)
   }
 end
 
+local function bind(base, roles, scale)
+  local px = {}
+  for _, name in ipairs(ROLES) do
+    local font = base[name]
+    local p = font and (tonumber(font.px) or tonumber(font.line_height)) or nil
+    if p and scale then
+      p = math.floor(p * scale + 0.5)
+    end
+    px[name] = p
+  end
+  local host = type(base.size) == 'function' and base or nil
+  return Fonts.bind(roles, host, px)
+end
+
 function Zoom.fonts(ctx, level)
   local base = ctx and ctx.fonts
   if not base then
@@ -69,12 +86,12 @@ function Zoom.fonts(ctx, level)
   end
   local out
   if num == 100 then
-    out = base
+    out = bind(base, base, 1)
   else
     local scale = SCALE[num]
     out = { small = base.small, medium = base.medium, large = base.large }
     local scaled = 0
-    for _, name in ipairs({ 'small', 'medium', 'large' }) do
+    for _, name in ipairs(ROLES) do
       local font = scaled_font(base, base[name], scale)
       if font then
         out[name] = font
@@ -84,6 +101,7 @@ function Zoom.fonts(ctx, level)
     if scaled == 0 then
       out = fallback(base, num)
     end
+    bind(base, out, scale)
   end
   by_level[num] = out
   return out

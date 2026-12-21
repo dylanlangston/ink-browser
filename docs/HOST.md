@@ -69,12 +69,26 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   native decoder; basic shapes, paths, transforms and fills/strokes are
   painted, while SVG text, gradients, filters and CSS are ignored.
 - **Fonts:** `ctx.fonts.small/medium/large` have `measure(text)` and
-  `line_height`. Layout measures words during parsing inside sliced async
-  tasks; drawing is synchronous. Per-site zoom builds scaled font sizes through
-  `ctx.fonts:size(px)` when available (the host stub provides it) and otherwise
-  falls back to mapping the built-in font roles; the `size` factory has not been
-  verified on device. The rich CSS path maps CSS font sizes to these three
-  fonts and floors line boxes to host `line_height`.
+  `line_height` (built-ins are 20/24/30 px high on XTOS Licorice 26121904, with
+  `.px` nil). `ctx.fonts:size(px [, sample])` accepts `8..96` inclusive and
+  fails outside that range; with no custom face it returns the built-in buckets
+  `8..22` small, `23..27` medium, `28..96` large. The optional UTF-8 `sample`
+  (at most 256 bytes) asks the host for a face covering that sample: on
+  26121904 a stock-configured `/lfs/xtapp_font.txt` may point to one SD
+  `/fonts/*.ttf|*.otf` face, `size(px, sample)` returns it (with `.px` and face
+  `.name`) when covered and otherwise the built-in role; invalid samples such
+  as Arabic return `nil,"invalid_argument"`. Custom glyphs remain 1-bit, with
+  no colour-emoji support. CSS `font-weight`, `font-style` and `font-family`
+  are computed but the host exposes no selector for them; CSS `font-size` maps
+  to the small/medium/large roles. `src/fonts.lua` splits page runs by
+  script/emoji/symbol clusters, resolves sample-aware fallback through
+  `size(px, sample)` with a bounded cache and guarded base-role fallback, and
+  `src/zoom.lua` binds 100/125/150% target px metadata. Both text renderers
+  measure and draw per-run fonts and floor line boxes to the selected font's
+  `line_height`; UI chrome stays on `ctx.fonts.small/medium/large`. No custom
+  image atlas is bundled: per-glyph 1-bpp XIC images are impractical for
+  dynamic text under the 8-live-image and 1024-command limits, so missing
+  glyphs fall back to the host built-in face (visible tofu).
 - **Rich CSS layout:** selected for <= 512 KB pages with CSS box/float/table/
   position/background/flex/grid properties; bounded at 192 rules, 96
   declarations per block, 3500 DOM nodes, 4096 boxes, 4096 lines, PNG data-URI

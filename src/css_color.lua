@@ -132,8 +132,8 @@ function Color.luminance(color)
   return clamp(lum, 0, 1)
 end
 
-local function nibble(channel)
-  local scaled = clamp(tonumber(channel) or 0, 0, 1) * 15
+local function nibble(value)
+  local scaled = clamp(tonumber(value) or 0, 0, 1) * 15
   local n = math.floor(scaled + 0.5)
   if math.abs(scaled - n) <= 0.06 then
     return n

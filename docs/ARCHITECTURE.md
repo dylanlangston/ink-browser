@@ -85,7 +85,13 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   preferences. Custom engines are capped at 8, name-deduplicated, persisted
   as `custom_engine=<id>\t<name>\t<url>` and searched with percent-encoded
   queries; the Search engine screen scrolls when engine rows overflow. **`src/zoom.lua`** builds bounded scaled font roles for
-  100/125/150% zoom, with a guarded fallback to built-in fonts.
+  100/125/150% zoom, with a guarded fallback to built-in fonts and per-role
+  target px metadata for **`src/fonts.lua`**. `src/fonts.lua` splits page text
+  into script/emoji/symbol fallback runs, selects fonts with
+  `ctx.fonts:size(px, sample)` over 8..96 px (bounded cache, sanitized
+  ≤256-byte samples, guarded fallback to the base role), and exposes resolved
+  font objects to both layout paths; CSS weight/italic/family have no host
+  selector, and text colour remains 1-bit paper/ink.
   **`src/ui/settings.lua`** renders Settings and its Search engine, Ad
   blocking and Diagnostics submenus with a fixed footer and scrollable rows;
   **`src/ui/icons.lua`** loads bounded 1-bpp glyph definitions from
@@ -196,8 +202,8 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/view.lua`** draws the minimal top bar (back/forward chevrons, URL pill
   with stop/reload, menu dots), the menu/JS-step overlay, page
   content, links and forms, and registers hit regions. Page text uses
-  `S.page_fonts` for zoom; link hit regions carry `link`/`href` for long-press
-  actions. **`src/ui/settings.lua`** renders the scrollable settings panel with
+  `S.page_fonts` for zoom and draws per-run resolved fonts; link hit regions
+  carry `link`/`href` for long-press actions. **`src/ui/settings.lua`** renders the scrollable settings panel with
   a fixed Done footer; **`src/ui/loading.lua`** provides animated ellipsis
   labels for the loading screen and a pulsing three-dot pill drawn over
   partial snapshots while `S.loading`; **`src/ui/diag.lua`** renders Diagnostics with log
@@ -287,7 +293,12 @@ rules, relative `pt`/`%` font sizes and selected `<option>` labels.
   `480/520 ≈ 0.923` and fills the 480 px width. Text is wrapped at the scaled
   width, hit regions and scroll height use the scaled document, and the html
   background is painted to the full scaled viewport. Line boxes are floored to
-  the host font's `line_height` so glyphs cannot overlap.
+  the host font's `line_height` so glyphs cannot overlap; fallback runs with
+  larger symbol/custom metrics expand their line step. CSS font-weight,
+  font-style and font-family values are preserved in the computed style but
+  the host API offers no variant selector, so all weights/styles/families use
+  the coverage-selected host font. CSS text colour stays binary paper/ink or
+  omitted default ink; `g:pattern` dithers fills only, never glyphs.
 - **CSS2.1 coverage:** selectors and cascade include attribute presence/value
   selectors, class/id compounds, child/descendant/adjacent/general-sibling
   combinators, `!important`, escaped identifiers and CSS error recovery

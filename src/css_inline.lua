@@ -1,4 +1,5 @@
 local Text = dofile('src/ui/text.lua')
+local Fonts = dofile('src/fonts.lua')
 local Values = dofile('src/css_values.lua')
 local Image = dofile('src/css_image.lua')
 
@@ -19,17 +20,23 @@ local function font_name(style)
 end
 
 local function measure(fonts, name, s)
-  local f = fonts[name] or fonts.medium or fonts.small
+  local f = name
+  if type(name) == 'string' then
+    f = fonts[name] or fonts.medium or fonts.small
+  end
   local ok, w = pcall(Text.width, f, s)
   return ok and tonumber(w) or (#s * 9)
 end
 
-local function style_line_height(style, fonts, scale, visible)
+local function style_line_height(style, fonts, scale, visible, font)
   local css = tonumber(style.line_height) or ((tonumber(style.font_size) or 16) * 1.2)
   if visible == false then
     return css
   end
-  local f = fonts[font_name(style)] or fonts.medium or fonts.small
+  local f = font
+  if type(f) ~= 'table' and type(f) ~= 'userdata' then
+    f = fonts[font_name(style)] or fonts.medium or fonts.small
+  end
   local host_lh = tonumber(f and f.line_height) or (tonumber(f and f.px) or css)
   local floor = host_lh / (scale or 1)
   if floor < css then
@@ -228,27 +235,34 @@ end
 
 local function make_space(style, link, fonts, scale)
   local fname = font_name(style)
+  local font = Fonts.space_font(fonts, fname) or fonts[fname] or fonts.medium or fonts.small
   return {
-    width = measure(fonts, fname, ' ') / scale,
+    width = measure(fonts, font, ' ') / scale,
     style = style,
-    font = fname,
+    font = font,
     lh = style_line_height(style, fonts, scale, false),
     href = link and link.href,
     download = link and link.download,
   }
 end
 
-local function make_run(text, style, link, fonts, scale)
+local function make_runs(text, style, link, fonts, scale)
   local fname = font_name(style)
-  return {
-    text = text,
-    style = style,
-    font = fname,
-    width = measure(fonts, fname, text) / scale,
-    lh = style_line_height(style, fonts, scale, visible_text(text)),
-    href = link and link.href,
-    download = link and link.download,
-  }
+  local parts = Fonts.runs(fonts, fname, text)
+  local runs = {}
+  for _, part in ipairs(parts) do
+    local font = part.font or fonts[fname] or fonts.medium or fonts.small
+    runs[#runs + 1] = {
+      text = part.text,
+      style = style,
+      font = font,
+      width = measure(fonts, font, part.text) / scale,
+      lh = style_line_height(style, fonts, scale, visible_text(part.text), font),
+      href = link and link.href,
+      download = link and link.download,
+    }
+  end
+  return runs
 end
 
 local function build_tokens(items, fonts, scale)
@@ -324,9 +338,15 @@ local function build_tokens(items, fonts, scale)
         end
         for idx, line in ipairs(lines) do
           if line ~= '' then
-            local run = make_run(line, style, link, fonts, scale)
-            tokens[#tokens + 1] =
-              { kind = 'word', runs = { run }, width = run.width, lh = run.lh, pre = true }
+            local runs = make_runs(line, style, link, fonts, scale)
+            local width, lh = 0, 0
+            for _, run in ipairs(runs) do
+              width = width + run.width
+              if run.lh > lh then
+                lh = run.lh
+              end
+            end
+            tokens[#tokens + 1] = { kind = 'word', runs = runs, width = width, lh = lh, pre = true }
           end
           if idx < #lines then
             tokens[#tokens + 1] = { kind = 'br', style = style }
@@ -347,13 +367,24 @@ local function build_tokens(items, fonts, scale)
             while j <= n and not raw:sub(j, j):match('%s') do
               j = j + 1
             end
-            local run = make_run(raw:sub(i, j - 1), style, link, fonts, scale)
+            local runs = make_runs(raw:sub(i, j - 1), style, link, fonts, scale)
             if open_word then
-              append_run(open_word, run)
+              for _, run in ipairs(runs) do
+                append_run(open_word, run)
+              end
             else
-              local tok = { kind = 'word', runs = {}, width = 0, lh = run.lh, space = pending_space }
+              local first = runs[1]
+              local tok = {
+                kind = 'word',
+                runs = {},
+                width = 0,
+                lh = first and first.lh or style_line_height(style, fonts, scale, false),
+                space = pending_space,
+              }
               pending_space = nil
-              append_run(tok, run)
+              for _, run in ipairs(runs) do
+                append_run(tok, run)
+              end
               tokens[#tokens + 1] = tok
               open_word = tok
             end

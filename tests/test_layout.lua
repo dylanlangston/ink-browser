@@ -107,3 +107,108 @@ check(F.lines[1].field.box.w > 0, 'field has a box')
 local R = Layout.new(fonts, { width = 480 })
 R:rule()
 eq(R.lines[1].kind, 'rule', 'horizontal rule emitted')
+
+local function dfont(name, px, lh, per)
+  return {
+    name = name,
+    px = px,
+    line_height = lh,
+    measure = function(self, s)
+      return #s * per
+    end,
+  }
+end
+
+local function detailed_fonts()
+  local roles = {
+    small = dfont('small', 17, 20, 8),
+    medium = dfont('medium', 20, 24, 10),
+    large = dfont('large', 26, 30, 12),
+  }
+  local cache = {}
+  function roles:size(px, sample)
+    local face, lh, per = 'Latin', px + 4, 10
+    for _, cp in utf8.codes(sample) do
+      if
+        (cp >= 0x2190 and cp <= 0x23FF)
+        or (cp >= 0x25A0 and cp <= 0x27BF)
+        or (cp >= 0x1F000 and cp <= 0x1FAFF)
+      then
+        face, lh, per = 'Symbols', px + 12, 6
+      elseif (cp >= 0x2E80 and cp <= 0x9FFF) or (cp >= 0xAC00 and cp <= 0xD7AF) then
+        face, lh, per = 'CJK', px + 6, 14
+      end
+    end
+    local key = face .. ':' .. px
+    local resolved = cache[key]
+    if not resolved then
+      resolved = dfont(face, px, lh, per)
+      cache[key] = resolved
+    end
+    return resolved
+  end
+  return roles
+end
+
+local DF = detailed_fonts()
+local DM = Layout.new(DF, { width = 480 })
+DM:begin_block('p', {}, 1)
+DM:add_text('Hello中😀end')
+DM:end_block()
+local dm_line = DM.lines[1]
+eq(dm_line.text, 'Hello中😀end', 'mixed token text kept')
+eq(#dm_line.runs, 4, 'mixed token emits per-run fallback fonts')
+eq(dm_line.runs[1].text, 'Hello', 'first run latin text')
+eq(dm_line.runs[1].font.name, 'Latin', 'first run latin font')
+eq(dm_line.runs[1].dx, 0, 'first run starts at line start')
+eq(dm_line.runs[2].text, '中', 'second run cjk text')
+eq(dm_line.runs[2].font.name, 'CJK', 'second run cjk font')
+eq(dm_line.runs[2].dx, 50, 'second run follows measured latin width')
+eq(dm_line.runs[3].text, '😀', 'third run emoji text')
+eq(dm_line.runs[3].font.name, 'Symbols', 'third run symbol font')
+eq(dm_line.runs[3].dx, 92, 'third run follows measured cjk width')
+eq(dm_line.runs[4].text, 'end', 'fourth run latin text')
+eq(dm_line.runs[4].font.name, 'Latin', 'fourth run latin font')
+eq(dm_line.runs[4].dx, 116, 'fourth run follows measured symbol width')
+eq(dm_line.w, 146, 'mixed line width sums run widths')
+eq(dm_line.line_height, 32, 'line height grows to fallback font')
+eq(dm_line.h, 38, 'line step includes fallback font gap')
+
+local DW = Layout.new(detailed_fonts(), { width = 150 })
+DW:begin_block('p', {}, 1)
+DW:add_text('Hello中😀end')
+DW:end_block()
+eq(#DW.lines, 2, 'mixed token wraps at run widths')
+eq(DW.lines[1].text .. DW.lines[2].text, 'Hello中😀end', 'wrap preserves mixed text')
+check(DW.lines[1].w <= DW.inner, 'first wrapped mixed line fits')
+check(DW.lines[2].w <= DW.inner, 'second wrapped mixed line fits')
+eq(DW.lines[1].runs[1].font.name, 'Latin', 'wrapped line keeps per-run font start')
+eq(DW.lines[2].runs[1].text, 'end', 'wrapped trailing run text')
+eq(DW.lines[2].runs[1].font.name, 'Latin', 'wrapped trailing run font')
+
+local DL = Layout.new(detailed_fonts(), { width = 480 })
+DL:begin_block('p', {}, 1)
+DL:add_text('中', 'https://example.org/a', nil, nil, false)
+DL:end_block()
+local dl_line = DL.lines[1]
+eq(dl_line.links[1].x, 16, 'link span starts at margin')
+eq(dl_line.links[1].w, 42, 'link span uses cjk run width')
+eq(dl_line.links[1].underline, false, 'link underline flag preserved')
+eq(dl_line.runs[1].font.name, 'CJK', 'link run uses cjk font')
+
+local DP = Layout.new(detailed_fonts(), { width = 480 })
+DP:begin_block('pre', {}, 1)
+DP:pre_line('  x中')
+DP:end_block()
+eq(DP.lines[1].text, '  x中', 'pre line preserves spaces')
+eq(#DP.lines[1].runs, 2, 'pre line splits fallback runs')
+eq(DP.lines[1].runs[1].text, '  x', 'pre latin run keeps spaces')
+eq(DP.lines[1].runs[2].font.name, 'CJK', 'pre cjk run font')
+
+local PB = Layout.new(fonts, { width = 480 })
+PB:begin_block('p', {}, 1)
+PB:add_text('plain')
+PB:end_block()
+eq(#PB.lines[1].runs, 1, 'plain fonts still emit one line run')
+eq(PB.lines[1].runs[1].text, 'plain', 'plain run text matches line')
+eq(PB.lines[1].runs[1].font, fonts.medium, 'plain run keeps base font')
