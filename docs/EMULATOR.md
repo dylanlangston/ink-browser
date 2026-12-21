@@ -186,6 +186,13 @@ On the Licorice 26121904 emulator with the network agent:
   then disappearing when the page became ready.
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
+  With linked CSS enabled and idle scripted DOM released before streaming
+  layout, the refreshed 933,648 B package laid out the live 121-line front page
+  and 362-line comments thread (`news.css`, 7,456 bytes) without OOM;
+  DuckDuckGo Lite fetched its external stylesheet and rendered 109-line results
+  and a 145-line Next Page submit flow with selected filter labels. Mobile
+  captures are in `screenshots/qemu/mobile/` with Chrome 480x800 comparisons in
+  `screenshots/compare/`.
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot
   to override the home page and search engine; the Settings view showed the
   persisted home page and selected FrogFind engine.

@@ -95,15 +95,25 @@ class Emulator:
         self.x4('swipe', '200', '239', '700', '239', '--ms', '300', '--quiet', '2', '--wait', '15', timeout=45)
         self.wait_quiet(1, 30)
 
-    def create_sd(self, home, flow):
+    def swipe_portrait(self, x1, y1, x2, y2):
+        cx1, cy1 = int(round(y1)), int(round(479 - x1))
+        cx2, cy2 = int(round(y2)), int(round(479 - x2))
+        self.x4('swipe', str(cx1), str(cy1), str(cx2), str(cy2), '--ms', '300', '--quiet', '2', '--wait', '15', timeout=45)
+        self.wait_quiet(1, 30)
+
+    def pan_right(self):
+        self.swipe_portrait(420, 400, 60, 400)
+
+    def pan_left(self):
+        self.swipe_portrait(60, 400, 420, 400)
+
+    def create_sd(self, home, flow, extra_settings=''):
         shutil.rmtree(self.card, ignore_errors=True)
         (self.card / 'XTApps/inkbrowser').mkdir(parents=True)
         (self.card / 'AppFiles/inkbrowser').mkdir(parents=True)
         shutil.copy(self.package, self.card / 'XTApps/inkbrowser/app.xtapp')
-        (self.card / 'AppFiles/inkbrowser/settings.cfg').write_text(
-            f'home={home}\nengine=ddg\nadblock=on\nlang=en\ntheme=auto\nlog=debug\n',
-            encoding='utf-8',
-        )
+        settings = f'home={home}\nengine=ddg\nadblock=on\nlang=en\ntheme=auto\nlog=debug\n' + (extra_settings or '')
+        (self.card / 'AppFiles/inkbrowser/settings.cfg').write_text(settings, encoding='utf-8')
         env = os.environ.copy()
         env['PATH'] = str(self.mtools) + ':/usr/sbin:/sbin:' + env.get('PATH', '')
         self.run(
@@ -114,9 +124,9 @@ class Emulator:
         self.flow = flow
         (self.flow_dir / flow).mkdir(parents=True, exist_ok=True)
 
-    def boot(self, home, flow):
+    def boot(self, home, flow, extra_settings=''):
         self.stop()
-        self.create_sd(home, flow)
+        self.create_sd(home, flow, extra_settings)
         r = self.x4('run', '--flash', str(self.flash), '--sd', str(self.sd), '--net',
                     '--boot-hold-power', '--icount', 'shift=2,sleep=off', '--fast-epd',
                     '--', '-L', self.qemu_l, timeout=60)
