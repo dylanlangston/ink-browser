@@ -2440,31 +2440,24 @@ function Compiler:finish_function(f)
     for _, pos in ipairs(f.jumps) do
       f.code[pos] = f.code[pos] + shift
     end
-    local code = {}
-    for i = 1, #prologue do
+    local code = f.code
+    for i = #code, 1, -1 do
+      code[i + shift] = code[i]
+    end
+    for i = 1, shift do
       code[i] = prologue[i]
     end
-    for i = 1, #f.code do
-      code[i + shift] = f.code[i]
-    end
-    f.code = code
   end
-  return {
-    code = f.code,
-    consts = f.consts,
-    vars = f.vars,
-    params = f.params,
-    name = f.name,
-    is_global = f.is_global,
-    is_module = f.is_module == true,
-    is_arrow = f.is_arrow == true,
-    is_class = f.is_class == true,
-    is_async = f.is_async == true,
-    imports = f.imports,
-    length = f.length,
-    rest_name = f.rest_name,
-    rest_index = f.rest_index,
-  }
+  f.parent = nil
+  f.str_map = nil
+  f.jumps = nil
+  f.hoisted = nil
+  f.var_set = nil
+  f.temp = nil
+  f.loops = nil
+  f.scope_depth = nil
+  f.class_ctx = nil
+  return f
 end
 
 function Compiler.compile_lexer(lexer, opts)

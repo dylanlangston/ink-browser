@@ -54,6 +54,8 @@ local sources = {
   'var s="' .. string.rep('q', 700) .. '"; result=s.length;',
   '/*' .. string.rep('a', 250) .. '*/ var y=3; result=y;',
   'var x=1; try { throw "e"; } catch(e) { x=e; } result=x;',
+  'var t=`line1\r\nline2\\`x${1+2}`; result=t;',
+  'var t=`' .. string.rep('templ ', 140) .. '${40+2}' .. string.rep(' tail', 70) .. '`; result=t.length;',
 }
 
 for i, source in ipairs(sources) do

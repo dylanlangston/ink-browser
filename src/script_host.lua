@@ -119,14 +119,7 @@ local function read_source_chunk(name, offset, len)
   return data
 end
 
-local function prepare_source(raw, module)
-  if type(raw) == 'string' then
-    local text = trim_text(raw)
-    return { kind = 'text', text = text, len = #text, module = module == true }
-  end
-  if type(raw) ~= 'table' or raw.kind ~= 'file' or not raw.name then
-    return nil
-  end
+local function scan_file_source(raw, module)
   local name, size = raw.name, raw.size
   local cache = get_cache()
   local hasher = nil
@@ -169,7 +162,48 @@ local function prepare_source(raw, module)
   raw.key = key
   raw.needs_extra = scan.extra == true
   raw.module = module == true
+  raw.url_hit = false
   return raw
+end
+
+local function prepare_source(raw, module)
+  if type(raw) == 'string' then
+    local text = trim_text(raw)
+    return { kind = 'text', text = text, len = #text, module = module == true }
+  end
+  if type(raw) ~= 'table' or raw.kind ~= 'file' or not raw.name then
+    return nil
+  end
+  raw.module = module == true
+  local cache = get_cache()
+  if cache and raw.url and raw.validator and raw.raw_size then
+    local ok, key, len = pcall(cache.lookup_url, cache, raw.url, module == true, raw.validator, raw.raw_size)
+    if ok and type(key) == 'string' and type(len) == 'number' and len > 0 then
+      raw.key = key
+      raw.len = len
+      raw.first = 1
+      raw.last = len
+      raw.needs_extra = false
+      raw.url_hit = true
+      return raw
+    end
+  end
+  return scan_file_source(raw, module)
+end
+
+local function remember_url(cache, key, prepared)
+  if cache and key and prepared.url and prepared.validator and cache.remember_url then
+    pcall(
+      cache.remember_url,
+      cache,
+      key,
+      prepared.url,
+      prepared.module,
+      prepared.validator,
+      prepared.raw_size,
+      prepared.len
+    )
+  end
 end
 
 local function compile_prepared(prepared, label)
@@ -186,10 +220,21 @@ local function compile_prepared(prepared, label)
       max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS,
     })
     if ok and chunk then
+      if prepared.url_hit then
+        LOG.debug('js', 'script cache meta hit ' .. tostring(label))
+      end
+      remember_url(cache, key, prepared)
       LOG.debug('js', 'script cache hit ' .. tostring(label))
       return chunk, nil, true
     end
     LOG.debug('js', 'script cache miss ' .. tostring(label) .. ' ' .. tostring(reason))
+    if prepared.url_hit then
+      prepared.url_hit = false
+      if not scan_file_source(prepared, prepared.module) then
+        return nil, 'source read failed', false
+      end
+      key = prepared.key
+    end
   end
   local chunk, cerr
   if prepared.kind == 'text' then
@@ -216,6 +261,7 @@ local function compile_prepared(prepared, label)
         max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS,
       })
       if ok and stored then
+        remember_url(cache, key, prepared)
         LOG.debug('js', 'script cache store ' .. tostring(label))
       else
         LOG.debug('js', 'script cache store skipped ' .. tostring(label) .. ' ' .. tostring(reason))
@@ -543,6 +589,66 @@ local function prepare_js(dom, base, page_gen)
   return page
 end
 
+local function transcode_file(src, size, charset, prefix)
+  local name = Charset.normalize(charset)
+  local bom = false
+  if name == 'utf-8' and size >= 3 then
+    pcall(function()
+      local head = S.ctx.files:read(src, 0, 3)
+      bom = type(head) == 'string' and head == '\239\187\191'
+    end)
+  end
+  if name == 'utf-8' and not bom then
+    return src
+  end
+  local dst = env.next_temp(prefix or 'c')
+  local reader = Stream.reader(S.ctx, src, { chunk = STREAM_CHUNK })
+  if bom then
+    reader:seek(3)
+  end
+  local writer = Stream.writer(S.ctx, dst, { chunk = Stream.CHUNK })
+  local ok = true
+  while true do
+    if Async.cancelled() then
+      ok = false
+      break
+    end
+    local chunk = reader:read(STREAM_CHUNK)
+    if not chunk then
+      break
+    end
+    if name == 'windows-1252' or name == 'iso-8859-1' then
+      chunk = Charset.decode(chunk, name)
+    end
+    if not writer:write(chunk) then
+      ok = false
+      break
+    end
+  end
+  if ok then
+    local closed = writer:close()
+    ok = closed == true
+  else
+    pcall(function()
+      writer:close()
+    end)
+  end
+  if not ok then
+    env.remove(dst)
+    return nil
+  end
+  local out_size = 0
+  pcall(function()
+    out_size = tonumber(S.ctx.files:size(dst) or 0)
+  end)
+  if out_size <= 0 then
+    env.remove(dst)
+    return nil
+  end
+  env.remove(src)
+  return dst, out_size
+end
+
 local function fetch_script(url, page_url)
   if Adblock.enabled(S.settings) and Adblock.match(url, { page_url = page_url, settings = S.settings }) then
     LOG.debug('adblock', 'blocked script ' .. url)
@@ -579,28 +685,34 @@ local function fetch_script(url, page_url)
   end
   local charset = Charset.from_headers(result.headers)
   local normalized = charset and Charset.normalize(charset) or nil
-  if normalized == 'windows-1252' or normalized == 'iso-8859-1' then
-    local text = env.read_file(tmp, size)
-    env.remove(tmp)
-    if charset then
-      text = Charset.decode(text, charset)
-    end
-    return spill_or_text(text, 'c')
-  end
-  if normalized == 'utf-8' then
-    local bom = false
-    pcall(function()
-      local head = S.ctx.files:read(tmp, 0, 3)
-      bom = type(head) == 'string' and head == '\239\187\191'
-    end)
-    if bom then
-      local text = env.read_file(tmp, size)
-      env.remove(tmp)
-      text = Charset.decode(text, charset)
-      return spill_or_text(text, 'c')
+  local source, final_size = tmp, size
+  if normalized == 'windows-1252' or normalized == 'iso-8859-1' or normalized == 'utf-8' then
+    local converted, converted_size = transcode_file(tmp, size, charset or normalized, 'c')
+    if converted ~= tmp then
+      if not converted then
+        env.remove(tmp)
+        return nil
+      end
+      source, final_size = converted, converted_size
     end
   end
-  return { kind = 'file', name = tmp, size = size }
+  local etag = NET.header(result.headers, 'etag')
+  local modified = NET.header(result.headers, 'last-modified')
+  local validator = nil
+  if type(etag) == 'string' and etag ~= '' then
+    validator = 'e:' .. etag
+  end
+  if type(modified) == 'string' and modified ~= '' then
+    validator = (validator and (validator .. '|') or '') .. 'm:' .. modified
+  end
+  return {
+    kind = 'file',
+    name = source,
+    size = final_size,
+    url = url,
+    validator = validator,
+    raw_size = size,
+  }
 end
 
 local function decode_base64(s)

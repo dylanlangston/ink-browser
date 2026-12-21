@@ -2149,18 +2149,27 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         big_comment = '/*' + ('x' * 66000) + '*/'
         page = (
             '<html><body><main>'
-            '<p id="a">wait</p><p id="b">wait</p><p id="c">wait</p>'
+            '<p id="a">wait</p><p id="b">wait</p><p id="c">wait</p><p id="d">wait</p>'
             f'<script>{big_comment} document.getElementById("a").textContent = "inline stream";</script>'
             '<script src="data:text/javascript,document.getElementById(\'b\').textContent=\'data stream\';"></script>'
-            '<script src="/latin.js"></script>'
+            '<script src="/latin.js"></script><script src="/bom.js"></script>'
             '</main></body></html>'
         ).encode()
+        latin = (
+            b'/*' + (b'\xe9' * 66000) + b'*/'
+            b'document.getElementById("c").textContent = "caf\xe9";'
+        )
         routes = {
             HOME: (200, page, {'content-type': 'text/html'}),
             'https://m.wikipedia.com/latin.js': (
                 200,
-                b'document.getElementById("c").textContent = "caf\xe9";',
-                {'content-type': 'application/javascript; charset=windows-1252'},
+                latin,
+                {'content-type': 'application/javascript; charset=windows-1252', 'etag': '"latin-1"'},
+            ),
+            'https://m.wikipedia.com/bom.js': (
+                200,
+                b'\xef\xbb\xbfdocument.getElementById("d").textContent = "bom stream";',
+                {'content-type': 'application/javascript; charset=utf-8'},
             ),
         }
         host = boot(router(routes))
@@ -2169,6 +2178,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertIn('inline stream', texts)
         self.assertIn('data stream', texts)
         self.assertIn('caf\u00e9', texts)
+        self.assertIn('bom stream', texts)
         leftover = [name for name in sandbox_names(host) if name.endswith('.tmp')]
         self.assertEqual(leftover, [], leftover)
 
@@ -2217,7 +2227,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
             'https://m.wikipedia.com/cache.js': (
                 200,
                 external,
-                {'content-type': 'application/javascript'},
+                {'content-type': 'application/javascript', 'etag': '"cache-1"'},
             ),
         }
         work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-script-cache-'))
@@ -2246,6 +2256,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertIn('external cached', texts2)
         tail = logfile.read_text()[len(before) :]
         self.assertEqual(tail.count('script cache hit'), 2, tail)
+        self.assertIn('script cache meta hit https://m.wikipedia.com/cache.js', tail)
         self.assertNotIn('script cache miss', tail)
         self.assertNotIn('script cache store', tail)
         self.assertEqual(sorted(p.name for p in host2.sandbox.glob('jsc_*.bin')), cache_files)

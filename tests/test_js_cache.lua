@@ -286,6 +286,26 @@ check(fail_env.store['jsc_' .. tk1 .. '.bin'] == nil, 'failed write leaves no en
 fail_env.set_fail(false)
 check(fail_cache:put_key(tk1, c2), 'cache recovers after write failure')
 
+local meta_env = make_files()
+local meta_ctx = make_ctx(meta_env, true)
+local meta_cache = Cache.new(meta_ctx)
+assert(meta_cache:put_key(key, chunk))
+check(
+  meta_cache:remember_url(key, 'https://example.org/app.js', false, 'e:"v1"|m:Mon', 321, 123),
+  'url metadata remembers validator lookup'
+)
+local mkey, mlen = meta_cache:lookup_url('https://example.org/app.js', false, 'e:"v1"|m:Mon', 321)
+eq(mkey, key, 'url metadata lookup returns cached key')
+eq(mlen, 123, 'url metadata lookup returns trimmed source length')
+eq(meta_cache:lookup_url('https://example.org/app.js', false, 'e:"v2"|m:Mon', 321), nil, 'url metadata rejects changed validator')
+eq(meta_cache:lookup_url('https://example.org/app.js', false, 'e:"v1"|m:Mon', 322), nil, 'url metadata rejects changed raw size')
+eq(meta_cache:lookup_url('https://example.org/app.js', true, 'e:"v1"|m:Mon', 321), nil, 'url metadata separates modules')
+local meta_reload = Cache.new(meta_ctx)
+local rkey, rlen = meta_reload:lookup_url('https://example.org/app.js', false, 'e:"v1"|m:Mon', 321)
+eq(rkey, key, 'url metadata persists across reload')
+eq(rlen, 123, 'url metadata length persists across reload')
+check(meta_env.store['jscache.idx']:find('\t', 1, true) ~= nil, 'index keeps metadata fields')
+
 local missing = Cache.new({ files = nil, hash = nil })
 check(type(missing:source_key(source)) == 'string', 'missing native hash still computes fallback key')
 eq(select(2, missing:get_key(key)), 'miss', 'missing cache files degrade to miss')

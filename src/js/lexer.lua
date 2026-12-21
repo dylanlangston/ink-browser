@@ -544,29 +544,55 @@ local function scan_regex(self)
 end
 
 function Lexer:template_chunk()
-  local s, out = self.src, {}
-  while self.pos <= self.len do
-    local c = s:sub(self.pos, self.pos)
-    if c == '`' then
-      self.pos = self.pos + 1
-      return table.concat(out), false
-    elseif c == '$' and s:sub(self.pos + 1, self.pos + 1) == '{' then
-      self.pos = self.pos + 2
-      return table.concat(out), true
-    elseif c == '\\' then
-      self.pos = append_escape(out, self, self.pos + 1)
-    else
-      if c == '\n' then
-        self.line = self.line + 1
-      elseif c == '\r' then
-        if s:sub(self.pos + 1, self.pos + 1) == '\n' then
-          self.pos = self.pos + 1
-        end
-        c = '\n'
-        self.line = self.line + 1
+  local s, n = self.src, self.len
+  local pos = self.pos
+  local start = pos
+  local out = nil
+  local function flush(a, b)
+    if b >= a then
+      out = out or {}
+      out[#out + 1] = s:sub(a, b)
+    end
+  end
+  while pos <= n do
+    local b = s:byte(pos)
+    if b == 96 then
+      local seg_end = pos - 1
+      self.pos = pos + 1
+      if out then
+        flush(start, seg_end)
+        return table.concat(out), false
       end
-      out[#out + 1] = c
-      self.pos = self.pos + 1
+      return s:sub(start, seg_end), false
+    elseif b == 36 and s:byte(pos + 1) == 123 then
+      local seg_end = pos - 1
+      self.pos = pos + 2
+      if out then
+        flush(start, seg_end)
+        return table.concat(out), true
+      end
+      return s:sub(start, seg_end), true
+    elseif b == 92 then
+      flush(start, pos - 1)
+      out = out or {}
+      pos = append_escape(out, self, pos + 1)
+      start = pos
+    elseif b == 13 then
+      flush(start, pos - 1)
+      out = out or {}
+      out[#out + 1] = '\n'
+      if s:byte(pos + 1) == 10 then
+        pos = pos + 2
+      else
+        pos = pos + 1
+      end
+      self.line = self.line + 1
+      start = pos
+    elseif b == 10 then
+      self.line = self.line + 1
+      pos = pos + 1
+    else
+      pos = pos + 1
     end
   end
   self:fail('unterminated template')

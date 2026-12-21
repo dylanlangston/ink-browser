@@ -156,6 +156,23 @@ local function to_hex(s)
   return table.concat(out)
 end
 
+local function text_digest(ctx, text, sha_ok)
+  if type(text) ~= 'string' then
+    return nil
+  end
+  if sha_ok then
+    local digest = native_sha256(ctx, text)
+    if digest then
+      return to_hex(digest)
+    end
+  end
+  local crc = checksum32(ctx, text)
+  if type(crc) == 'string' and #crc == 4 then
+    return to_hex(crc)
+  end
+  return nil
+end
+
 local function count_instructions(chunk)
   local count = 0
   local function walk(c)
@@ -290,8 +307,13 @@ function Cache:_persist()
   end
   local lines = { Cache.INDEX_MAGIC }
   for _, entry in ipairs(list) do
-    lines[#lines + 1] =
-      table.concat({ entry.key, entry.file, tostring(entry.size), tostring(entry.seq or 0) }, '\t')
+    local fields = { entry.key, entry.file, tostring(entry.size), tostring(entry.seq or 0) }
+    if entry.url_tag and entry.meta_tag and entry.source_len then
+      fields[#fields + 1] = entry.url_tag
+      fields[#fields + 1] = entry.meta_tag
+      fields[#fields + 1] = tostring(entry.source_len)
+    end
+    lines[#lines + 1] = table.concat(fields, '\t')
   end
   local text = table.concat(lines, '\n') .. '\n'
   if #text > self.max_index then
@@ -323,9 +345,16 @@ function Cache:_load()
       end
       if lines[1] == Cache.INDEX_MAGIC then
         for i = 2, #lines do
-          local key, file, esize, eseq = lines[i]:match('^([^\t]+)\t([^\t]+)\t(%d+)\t(%d+)$')
+          local key, file, esize, eseq, extra = lines[i]:match('^([^\t]+)\t([^\t]+)\t(%d+)\t(%d+)(.*)$')
           local n = tonumber(esize)
           local sq = tonumber(eseq) or 0
+          local url_tag, meta_tag, source_len = nil, nil, nil
+          if extra and extra ~= '' then
+            local ut, mt, sl = extra:match('^\t(%x+)\t(%x+)\t(%d+)$')
+            if ut and mt and sl then
+              url_tag, meta_tag, source_len = ut, mt, tonumber(sl)
+            end
+          end
           if
             key
             and #key <= Cache.MAX_KEY
@@ -336,8 +365,17 @@ function Cache:_load()
             and n <= self.max_entry_bytes
             and files_size(self.ctx, file) == n
             and not entries[key]
+            and (extra == '' or (url_tag and meta_tag and source_len))
           then
-            entries[key] = { key = key, file = file, size = n, seq = sq }
+            entries[key] = {
+              key = key,
+              file = file,
+              size = n,
+              seq = sq,
+              url_tag = url_tag,
+              meta_tag = meta_tag,
+              source_len = source_len,
+            }
             if sq > seq then
               seq = sq
             end
@@ -500,6 +538,69 @@ function Cache:source_key(source, module)
     return nil
   end
   return hasher:finish()
+end
+
+function Cache:_meta_tags(url, module, validator, raw_size)
+  local url_tag = text_digest(self.ctx, url, self.sha_ok == true)
+  if not url_tag then
+    return nil, nil
+  end
+  local body = (module == true and 'm' or 's') .. '\0' .. tostring(raw_size) .. '\0' .. tostring(validator)
+  local meta_tag = text_digest(self.ctx, body, self.sha_ok == true)
+  return url_tag, meta_tag
+end
+
+function Cache:lookup_url(url, module, validator, raw_size)
+  if type(url) ~= 'string' or url == '' or type(validator) ~= 'string' or validator == '' then
+    return nil
+  end
+  raw_size = math.floor(tonumber(raw_size) or 0)
+  if raw_size <= 0 then
+    return nil
+  end
+  self:_ensure()
+  local url_tag, meta_tag = self:_meta_tags(url, module, validator, raw_size)
+  if not url_tag or not meta_tag then
+    return nil
+  end
+  for key, entry in pairs(self.entries) do
+    if entry.url_tag == url_tag and entry.meta_tag == meta_tag and type(entry.source_len) == 'number' then
+      return key, entry.source_len
+    end
+  end
+  return nil
+end
+
+function Cache:remember_url(key, url, module, validator, raw_size, source_len)
+  if
+    type(key) ~= 'string'
+    or type(url) ~= 'string'
+    or url == ''
+    or type(validator) ~= 'string'
+    or validator == ''
+  then
+    return false
+  end
+  raw_size = math.floor(tonumber(raw_size) or 0)
+  source_len = math.floor(tonumber(source_len) or 0)
+  if raw_size <= 0 or source_len <= 0 then
+    return false
+  end
+  self:_ensure()
+  local entry = self.entries[key]
+  if not entry then
+    return false
+  end
+  local url_tag, meta_tag = self:_meta_tags(url, module, validator, raw_size)
+  if not url_tag or not meta_tag then
+    return false
+  end
+  if entry.url_tag == url_tag and entry.meta_tag == meta_tag and entry.source_len == source_len then
+    return true
+  end
+  entry.url_tag, entry.meta_tag, entry.source_len = url_tag, meta_tag, source_len
+  self:_persist()
+  return true
 end
 
 function Cache:_decode(blob, want_key, opts)
