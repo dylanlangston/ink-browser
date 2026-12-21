@@ -9,7 +9,13 @@ local CACHE = setmetatable({}, { __mode = 'k' })
 local MIN_PX = 8
 local MAX_PX = 96
 local MAX_SAMPLE = 256
-local MAX_CACHE = 192
+local MAX_CACHE = 64
+
+function Fonts.clear()
+  for key in pairs(CACHE) do
+    CACHE[key] = nil
+  end
+end
 
 local function clamp_px(px)
   local n = math.floor(tonumber(px) + 0.5)

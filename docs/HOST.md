@@ -8,7 +8,7 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 947,728 B package (740,032 B streamed code in five
+  package and the current 947,888 B package (740,180 B streamed code in five
   files: 230,510 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy
   image-codec module + 297,356 B lazy JS/DOM module + 112,707 B lazy CSS/SVG
   module, plus 205,373 B DATA) launched and ran in QEMU on XTOS Licorice

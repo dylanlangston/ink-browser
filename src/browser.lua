@@ -24,6 +24,7 @@ local I18N = dofile('src/i18n.lua')
 local THEME = dofile('src/theme.lua')
 local Charset = dofile('src/charset.lua')
 local ExternalCSS = dofile('src/external_css.lua')
+local Fonts = dofile('src/fonts.lua')
 
 local Browser = {}
 
@@ -1127,6 +1128,9 @@ function Browser.load(url, opts)
   local mygen = gen
   Images.cancel()
   cancel_js()
+  if Fonts and Fonts.clear then
+    Fonts.clear()
+  end
   S.doc = nil
   collect_gc()
   S.url = target
@@ -1326,12 +1330,17 @@ function Browser.load(url, opts)
           page.timers = {}
           S.js_page = nil
           page = nil
-          collect_gc()
         end
+        dom = nil
+        collect_gc()
       else
         page.cancelled = true
+        page.dom = nil
+        page.rt = nil
         S.js_page = nil
         page = nil
+        dom = nil
+        collect_gc()
       end
     elseif size <= Browser.MAX_RICH_BYTES and needs_rich_layout(temp) then
       local web = Lazy.web()

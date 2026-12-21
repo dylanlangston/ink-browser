@@ -137,8 +137,8 @@ userdata with:
   the built-in role; invalid samples such as Arabic return `nil,"invalid_argument"`. `.small/.medium/.large`
   remain fixed built-ins.
 - The host exposes no weight/style/family selector; CSS text colour/tone stays 1-bit paper/ink or
-  default ink. `src/fonts.lua` uses per-run script/emoji/symbol sampling with a bounded 192-entry
-  cache; the host stub mirrors the `size(px, sample)` contract and accepts an optional font selector.
+  default ink. `src/fonts.lua` uses per-run script/emoji/symbol sampling with a bounded 64-entry
+  per-page cache (cleared on navigation); the host stub mirrors the `size(px, sample)` contract and accepts an optional font selector.
 - Cost: 1000 × `measure("Hello world")` = 65 ms (~65 µs/call); 200 × 200-byte string = 201 ms
   (~1 ms/call), so the app's width cache in `src/ui/text.lua` is important.
 

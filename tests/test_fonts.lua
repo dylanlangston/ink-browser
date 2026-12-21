@@ -200,3 +200,8 @@ local flag_runs = Fonts.runs(roles, 'medium', '🇺🇸')
 eq(#flag_runs, 1, 'regional indicator pair stays one run')
 eq(flag_runs[1].text, '🇺🇸', 'flag text preserved')
 eq(flag_runs[1].font.name, 'Symbols', 'flag uses symbol coverage font')
+
+Fonts.clear()
+local after_clear = Fonts.runs(roles, 'medium', 'Latin')
+eq(#after_clear, 1, 'font resolution still works after cache clear')
+eq(after_clear[1].font.name, 'Latin', 'cleared cache resolves the same face')
