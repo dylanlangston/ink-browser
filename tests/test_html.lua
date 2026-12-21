@@ -208,6 +208,21 @@ end
 check(text_only_field ~= nil and text_only_field.name == 'q', 'text-only keeps text inputs')
 check(text_only_button ~= nil and text_only_button.label == 'Go', 'text-only keeps submit buttons')
 
+local svg_button = parse([[
+<main><form action="/search">
+<button type="button"><svg viewBox="0 0 24 24"><path d="M1 1L2 2"/><circle cx="1" cy="1" r="1"/></svg>Clear</button>
+</form><p>After svg button</p></main>
+]])
+local svg_button_label
+for _, l in ipairs(svg_button.lines) do
+  if l.kind == 'button' then
+    svg_button_label = l.button.label
+  end
+end
+eq(svg_button_label, 'Clear', 'raw svg markup inside a button does not leak into its label')
+check(has_text(svg_button, 'After svg button'), 'svg button does not hide following text')
+check(not has_text(svg_button, '<path'), 'svg path markup never becomes text')
+
 local ta = parse([[
 <form action="/go" method="post">
 <textarea name="q" aria-label="Search">default text</textarea>

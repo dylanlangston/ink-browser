@@ -595,6 +595,9 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local handlers = {}
 
   function handlers.text(text, raw)
+    if raw == 'script' or raw == 'style' or raw == 'svg' or raw == 'textarea' then
+      return
+    end
     if button_entry then
       if #button_entry.button_label < 64 then
         button_entry.button_label[#button_entry.button_label + 1] = text
