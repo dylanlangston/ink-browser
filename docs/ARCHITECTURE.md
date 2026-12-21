@@ -160,17 +160,22 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   before the 64 KB tag-length cap can discard them. Only layout-relevant
   attributes are kept.
 - **`src/css_store.lua`**, **`src/css_match.lua`** and **`src/css.lua`**
-  implement the streaming CSS path. `css_store` parses the relevant CSS subset
-  into a flat rule store with parallel selector/declaration arrays, shared
-  declaration blocks and tag/id/class buckets, bounded at 320 KB CSS, 1024
-  rules, 4096 declarations, 8192 selector parts and 16384 class/attribute
-  items. `css_match` applies rules through a compact streaming element and
-  ancestor/sibling stack with reusable match results and no per-node style
-  tables; `parser.lua` keeps inherited style in flat per-depth frames. Simple
-  tag/class/id selector lists flatten directly into the store without a
+  implement the shared flat CSS rule store and matcher used by both the
+  streaming fallback path and the rich layout path. `css_store` parses the
+  relevant CSS subset into parallel selector/declaration arrays, shared
+  declaration blocks, generic rich declaration blocks and tag/id/class buckets,
+  bounded at 320 KB CSS, 1024 rules, 4096 declarations, 8192 selector parts and
+  16384 class/attribute items (rich sheets use the 192-rule/64 KB limit).
+  Simple tag/class/id selector lists flatten directly into the store without a
   transient parsed-selector tree; complex selectors still use the shared
-  selector parser transiently. `@media`/`@supports` blocks are skipped and
-  later/more specific rules win.
+  selector parser transiently. `css_match` applies rules through a compact
+  streaming element/ancestor stack with reusable match results and no per-node
+  style tables; sibling selectors keep the full previous-sibling chain while a
+  parent is open instead of a fixed eight-sibling window. The rich path uses
+  the same store buckets through a DOM matcher that computes exact
+  first/last-child from parent children, keeping selector trees out of
+  `css_style`; `parser.lua` keeps inherited style in flat per-depth frames.
+  `@media`/`@supports` blocks are skipped and later/more specific rules win.
   Budget overflow or a parse/match/stack failure aborts the sheet and
   continues with unstyled streaming layout so the whole article renders.
 - **`src/css_values.lua`**, **`src/css_selector.lua`** and
@@ -187,15 +192,22 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   line/polyline/polygon/path, transforms, viewBox, fill/stroke/opacity and
   nested inheritance) from compact flat shape records (128 shapes / 2048 points
   / 256 subpaths) using fixed row-band buffers instead of a per-pixel table.
-  It emits grayscale BMP header/rows incrementally (`Svg.bmp` /
-  `Svg.decode_bmp`) for the native image path and streams RGBA rows for the CSS
-  data-URI path, calling `Async.checkpoint()` between rows so large rasters stay
-  cancellable; text, gradients, filters, CSS styling and external SVG resources
-  are ignored, and malformed/oversized/unsupported inputs return nil so images
-  fall back to placeholders. **`src/image/raster_cache.lua`** keeps a bounded
-  persistent LRU cache of the produced raster BMP bytes keyed by source URL and
-  target dimensions so SVG fetches/rasterization are skipped on reloads and
-  revisits; corrupt entries are dropped and refetched.
+  `src/image/svg/style.lua` reads `<style>` tag/class/id rules, inline style and
+  presentation attributes; `gradient.lua` resolves bounded linear/radial
+  gradients with up to eight stops in objectBoundingBox coordinates; `font.lua` supplies compact uppercase 3x5 glyphs for text
+  rendering; `parse.lua` also applies `feOffset` filter offsets. It emits
+  grayscale BMP header/rows incrementally (`Svg.bmp` / `Svg.decode_bmp`) for the
+  native image path and streams RGBA rows for the CSS data-URI path, calling
+  `Async.checkpoint()` between rows so large rasters stay cancellable.
+  Remaining limits: other filter primitives, gradient `href` inheritance and
+  `gradientTransform`, external SVG resources, full CSS selectors and text
+  stroke/rotation are not painted, text is limited to trimmed uppercase 3x5
+  glyphs, and the shape/point caps truncate oversized inputs by design;
+  malformed/oversized/unsupported inputs return nil so images fall back to
+  placeholders. **`src/image/raster_cache.lua`** keeps a bounded persistent LRU
+  cache of the produced raster BMP bytes keyed by source URL and target
+  dimensions so SVG fetches/rasterization are skipped on reloads and revisits;
+  corrupt entries are dropped and refetched.
 - **`src/css_inline.lua`**, **`src/css_box.lua`**, **`src/css_paint.lua`**
   and **`src/css_layout.lua`** build the box tree, calculate content-box
   margins, padding, borders and fixed/percentage dimensions, collapse margins
@@ -342,18 +354,26 @@ The standalone arena/platform prototypes remain tested by `tests/` and
 `make bench`; the app cache uses `ctx.files` directly so it does not pull the
 arena/platform modules into the lazy script path.
 
-External scripts and modules whose charset needs no transcoding compile from
-their saved temp file through a bounded 64 KB window lexer
-(`Lexer.from_reader` / `VM.compile_stream`), with chunked source hashing and
-`needs_extra`/trim scanning done in 64 KB reads rather than reading the whole
-script string. Inline script text, data-URI scripts and windows-1252/iso-8859-1
-or UTF-8-with-BOM transcoded scripts are spilled to bounded temp files and
-compiled from the streamed file path too; inline nodes release their DOM text
-after spilling and all temp files are cleaned on success/failure/cancel.
-`DOM.script_text` keeps its single-text-node fast path. Remaining streaming
-limits: charset transcoding still decodes one string before spilling, the
-compiler still materializes token strings and the final flat chunk, and cache
-hits still scan/hash the external temp file before decoding packed bytecode.
+External scripts and modules compile from a saved temp file through a bounded
+64 KB window lexer (`Lexer.from_reader` / `VM.compile_stream`), with chunked
+source hashing and `needs_extra`/trim scanning done in 64 KB reads rather than
+reading the whole script string. windows-1252/iso-8859-1 and UTF-8-with-BOM
+external scripts are stream-transcoded to a second temp file in bounded chunks
+before compiling, so they never materialize a decoded source string; the
+original temp is released after a successful transcode. Inline script text and
+data-URI scripts still spill their DOM/decoded string to bounded temp files,
+release inline DOM text after spilling, and all temp files are cleaned on
+success/failure/cancel. `DOM.script_text` keeps its single-text-node fast path.
+The lexer builds template chunks in runs and skips per-character string tables;
+the compiler appends hoisted prologues in place and reuses its function table
+as the final flat chunk instead of copying code/const tables. Cache entries can
+store a hashed URL + ETag/Last-Modified + raw-size metadata record, so cache
+hits with a matching HTTP validator skip reading/hashing the external temp file
+entirely. Remaining streaming limits: inline/data-URI charset text still uses a
+whole string before spilling, the compiler still materializes identifier/string
+token values and the flat-table chunk (required by the hot VM), and cache hits
+without an HTTP validator still scan/hash the source temp before decoding
+packed bytecode.
 
 ## Document model
 
@@ -452,10 +472,13 @@ headings, text, links, lists and forms.
   the shortest column. Unsupported values fall back to block flow.
 - **SVG images:** network and data-URI SVG images are rasterized by the
   bounded Lua painter (up to 128 shapes, 65,536 pixels, 384 px side; 256 KB
-  input) with basic geometric elements, paths, transforms, inheritance and
-  fill/stroke/opacity; alpha-composited RGBA pixels are luminance-mapped to
-  monochrome. Text, gradients, filters, CSS and external resources are not
-  painted. SVG elements in the DOM still act as namespace/context APIs.
+  input) with basic geometric elements, paths, transforms, inheritance,
+  fill/stroke/opacity, simple CSS/inline style, linear/radial gradients,
+  uppercase 3x5 bitmap text and `feOffset` filter offsets; alpha-composited
+  RGBA pixels are luminance-mapped to monochrome. Other filters, gradient
+  inheritance/transforms, external resources and text stroke/rotation are not
+  painted, and shape/point caps truncate oversized documents by design. SVG
+  elements in the DOM still act as namespace/context APIs.
 - **Monochrome mapping:** `src/css_color.lua` converts sRGB colours to linear
   relative luminance (alpha composited over paper) and WCAG contrast ratios,
   then maps them to an ink density from 0 to 100. Colours on the 4-bit RGB
@@ -545,11 +568,12 @@ headings, text, links, lists and forms.
   executed in document order, after adblock filtering; syntax/runtime errors
   are logged and skipped. Compiled scripts are cached persistently by content
   hash (flat-table decode on hits; corrupt/mismatched entries fall back to
-  source compilation); external/inline scripts share the content key. The
-  windowed file lexer removes the whole-source-string compile peak for
-  non-transcoded external scripts and modules, while inline/charset-decoded
-  sources remain string-backed (see the lazy-module section for the remaining
-  streaming steps).
+  source compilation); external/inline scripts share the content key, and
+  validator-backed external cache hits skip rescanning the temp source. The
+  windowed file lexer and chunked charset transcoder remove whole-source-string
+  compile/decode peaks for external scripts and modules, while inline/data-URI
+  sources remain string-backed until spilling (see the lazy-module section for
+  the remaining streaming steps).
 - The Acid3 suite executes and currently scores 61/100 in the host harness
   (60/100 on the XTOS 26121904 QEMU firmware with the raised 256-re-render cap,
   41 re-renders); the remaining DOM/CSSOM/SVG and layout surface is documented

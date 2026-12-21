@@ -1,4 +1,6 @@
 local Async = dofile('src/async.lua')
+local abs, acos, ceil, cos, max, min, pi, rad, sin, sqrt =
+  math.abs, math.acos, math.ceil, math.cos, math.max, math.min, math.pi, math.rad, math.sin, math.sqrt
 
 local Path = {}
 
@@ -38,8 +40,8 @@ end
 
 function Path.parse(d, max_points, max_subs)
   d = tostring(d or '')
-  max_points = math.max(0, tonumber(max_points) or 0)
-  max_subs = math.max(0, tonumber(max_subs) or 0)
+  max_points = max(0, tonumber(max_points) or 0)
+  max_subs = max(0, tonumber(max_subs) or 0)
   local pts = {}
   local subs = {}
   local count = 0
@@ -154,8 +156,8 @@ function Path.parse(d, max_points, max_subs)
 
   local function vec_angle(ax, ay, bx, by)
     local dot = ax * bx + ay * by
-    local len = math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by))
-    local a = math.acos(math.max(-1, math.min(1, len > 0 and dot / len or 1)))
+    local len = sqrt((ax * ax + ay * ay) * (bx * bx + by * by))
+    local a = acos(max(-1, min(1, len > 0 and dot / len or 1)))
     if ax * by - ay * bx < 0 then
       return -a
     end
@@ -163,21 +165,21 @@ function Path.parse(d, max_points, max_subs)
   end
 
   local function arc_to(rx, ry, rotation, large, sweep, x2, y2)
-    rx, ry = math.abs(rx), math.abs(ry)
+    rx, ry = abs(rx), abs(ry)
     if x == x2 and y == y2 then
       return true
     end
     if rx == 0 or ry == 0 then
       return line_to(x2, y2)
     end
-    local phi = math.rad(rotation)
-    local cosphi, sinphi = math.cos(phi), math.sin(phi)
+    local phi = rad(rotation)
+    local cosphi, sinphi = cos(phi), sin(phi)
     local dx, dy = (x - x2) / 2, (y - y2) / 2
     local x1p = cosphi * dx + sinphi * dy
     local y1p = -sinphi * dx + cosphi * dy
     local lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry)
     if lam > 1 then
-      local s = math.sqrt(lam)
+      local s = sqrt(lam)
       rx, ry = rx * s, ry * s
     end
     local rx2, ry2 = rx * rx, ry * ry
@@ -185,7 +187,7 @@ function Path.parse(d, max_points, max_subs)
     local num = rx2 * ry2 - den
     local coef = 0
     if den > 0 then
-      coef = math.sqrt(math.max(0, num / den))
+      coef = sqrt(max(0, num / den))
       if large == sweep then
         coef = -coef
       end
@@ -199,15 +201,15 @@ function Path.parse(d, max_points, max_subs)
     local theta1 = vec_angle(1, 0, ux, uy)
     local dtheta = vec_angle(ux, uy, vx, vy)
     if not sweep and dtheta > 0 then
-      dtheta = dtheta - 2 * math.pi
+      dtheta = dtheta - 2 * pi
     elseif sweep and dtheta < 0 then
-      dtheta = dtheta + 2 * math.pi
+      dtheta = dtheta + 2 * pi
     end
-    local steps = math.max(2, math.min(32, math.ceil(math.abs(dtheta) / (math.pi / 8))))
+    local steps = max(2, min(32, ceil(abs(dtheta) / (pi / 8))))
     for s = 1, steps - 1 do
       local t = theta1 + dtheta * s / steps
-      local ex = cosphi * rx * math.cos(t) - sinphi * ry * math.sin(t) + cx
-      local ey = sinphi * rx * math.cos(t) + cosphi * ry * math.sin(t) + cy
+      local ex = cosphi * rx * cos(t) - sinphi * ry * sin(t) + cx
+      local ey = sinphi * rx * cos(t) + cosphi * ry * sin(t) + cy
       if not point_to(ex, ey) then
         return false
       end

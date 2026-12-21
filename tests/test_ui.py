@@ -4060,11 +4060,12 @@ body{margin:0}
         self.assertTrue(kinds(host, 'image'), host.texts())
         self.assertEqual(requests.count('https://cdn.example/icon.svg'), 1)
         self.assertTrue(list(host.sandbox.glob('ir_*_*.bmp')), 'SVG raster stored in persistent cache')
+        host.heap_bytes = 960 * 1024 + 8000
         host.tap(*RELOAD)
         pump(host, 1000)
         host.draw()
         self.assertTrue(kinds(host, 'image'), host.texts())
-        self.assertEqual(requests.count('https://cdn.example/icon.svg'), 1, 'reload uses raster cache')
+        self.assertEqual(requests.count('https://cdn.example/icon.svg'), 1, 'reload uses raster cache near heap budget')
         navigate(HOME)
         navigate('https://m.wikipedia.com/svg')
         pump(host, 1000)
@@ -4075,7 +4076,11 @@ body{margin:0}
     def test_data_uri_svg_image_and_network_svg_image(self):
         inline = (
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
-            '<rect x="4" y="4" width="40" height="40" fill="black"/></svg>'
+            '<style>.label { fill: #ffffff }</style>'
+            '<defs><linearGradient id="g"><stop offset="0" stop-color="#000"/>'
+            '<stop offset="1" stop-color="#666"/></linearGradient></defs>'
+            '<rect x="4" y="4" width="40" height="40" fill="url(#g)"/>'
+            '<text class="label" x="8" y="28" font-size="12">Hi</text></svg>'
         )
         encoded = urllib.parse.quote(inline, safe='')
         page = (
@@ -4113,7 +4118,7 @@ body{margin:0}
         )
         unsupported = (
             b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
-            b'<text>Hello</text></svg>'
+            b'<metadata>Hello</metadata></svg>'
         )
         oversized = (
             b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><!--'

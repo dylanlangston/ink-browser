@@ -223,11 +223,126 @@ eq(Image.format(huge_prolog), 'svg', 'svg detected after a prolog larger than 16
 local huge_prolog_img = Svg.decode(huge_prolog, { max_w = 10, max_h = 10 })
 check(huge_prolog_img ~= nil and alpha(huge_prolog_img, 5, 5) == 255, 'large-prolog svg decoded')
 
+local text_img = Svg.decode(
+  '<svg viewBox="0 0 60 20"><text x="2" y="14" font-size="12" fill="#ff0000">Hi!</text></svg>',
+  { max_w = 60, max_h = 20 }
+)
+check(text_img ~= nil, 'svg text element decoded')
+local text_lit = 0
+local text_red = false
+for y = 0, text_img.h - 1 do
+  for x = 0, text_img.w - 1 do
+    local r, g, b, a = pixel(text_img, x, y)
+    if a > 0 then
+      text_lit = text_lit + 1
+      if r > 240 and g < 10 and b < 10 then
+        text_red = true
+      end
+    end
+  end
+end
+check(text_lit > 20 and text_red, 'svg text paints bitmap glyph pixels')
+
+local css_img = Svg.decode(
+  [[
+<svg viewBox="0 0 40 10">
+  <style>.box { fill: #ff0000 } #b { fill: #00ff00 } .hide { display: none }</style>
+  <rect x="0" width="10" height="10" class="box"/>
+  <rect x="10" width="10" height="10" class="box" id="b"/>
+  <rect x="20" width="10" height="10" style="fill: #0000ff"/>
+  <rect class="hide" x="30" width="10" height="10" fill="#000000"/>
+</svg>
+]],
+  { max_w = 40, max_h = 10 }
+)
+check(css_img ~= nil, 'svg css stylesheet decoded')
+local cr, cg, cb, ca = pixel(css_img, 5, 5)
+check(cr == 255 and cg == 0 and cb == 0 and ca == 255, 'svg css class rule applies fill')
+cr, cg, cb, ca = pixel(css_img, 15, 5)
+check(cr == 0 and cg == 255 and cb == 0 and ca == 255, 'svg css id rule beats class specificity')
+cr, cg, cb, ca = pixel(css_img, 25, 5)
+check(cr == 0 and cg == 0 and cb == 255 and ca == 255, 'svg inline style overrides css rules')
+local hidden_lit = 0
+for y = 0, 9 do
+  for x = 30, 39 do
+    if alpha(css_img, x, y) > 0 then
+      hidden_lit = hidden_lit + 1
+    end
+  end
+end
+eq(hidden_lit, 0, 'svg display none hides styled shapes')
+
+local grad_img = Svg.decode(
+  [[
+<svg viewBox="0 0 10 10">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000000"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="10" height="10" fill="url(#g)"/>
+</svg>
+]],
+  { max_w = 10, max_h = 10 }
+)
+check(grad_img ~= nil, 'svg linear gradient decoded')
+local left_r = red(grad_img, 1, 5)
+local mid_r = red(grad_img, 5, 5)
+local right_r = red(grad_img, 8, 5)
+check(
+  left_r < mid_r and mid_r < right_r and alpha(grad_img, 8, 5) == 255,
+  'linear gradient interpolates stops'
+)
+
+local rad_img = Svg.decode(
+  [[
+<svg viewBox="0 0 10 10">
+  <defs>
+    <radialGradient id="r" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#000000"/>
+    </radialGradient>
+  </defs>
+  <rect width="10" height="10" fill="url(#r)"/>
+</svg>
+]],
+  { max_w = 10, max_h = 10 }
+)
+check(rad_img ~= nil, 'svg radial gradient decoded')
+check(red(rad_img, 5, 5) > red(rad_img, 0, 0) + 150, 'radial gradient brightens toward center')
+local grad_text = Svg.decode(
+  '<svg viewBox="0 0 20 12"><text x="1" y="10" font-size="10" fill="url(#missing)">X</text></svg>',
+  { max_w = 20, max_h = 12 }
+)
+check(grad_text ~= nil, 'svg missing gradient degrades without paint')
+
+local many = {}
+for p = 1, 3 do
+  local pts = {}
+  local x0 = (p - 1) * 10 + 1
+  local corners = { { x0, 1 }, { x0 + 7, 1 }, { x0 + 3, 8 } }
+  for edge = 0, 2 do
+    local a, b = corners[edge + 1], corners[(edge + 1) % 3 + 1]
+    for j = 0, 165 do
+      local f = j / 166
+      pts[#pts + 1] = string.format('%.2f,%.2f', a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f)
+    end
+  end
+  many[#many + 1] = '<polygon points="' .. table.concat(pts, ' ') .. '" fill="black"/>'
+end
+local cap_img =
+  Svg.decode('<svg viewBox="0 0 30 10">' .. table.concat(many) .. '</svg>', { max_w = 30, max_h = 10 })
+check(cap_img ~= nil, 'multiple point-heavy polygons decode')
+check(
+  alpha(cap_img, 4, 3) > 0 and alpha(cap_img, 14, 3) > 0 and alpha(cap_img, 24, 3) > 0,
+  'point budget counts each polygon once'
+)
+
 local bad = {
   'not svg',
   '<html><body><svg><rect width="5" height="5"/></svg></body></html>',
   '<svg viewBox="0 0 10 10"><rect width="5" height="5"/>',
-  '<svg viewBox="0 0 10 10"><text>unsupported</text></svg>',
   '<svg',
   '',
   string.rep('x', 262145),
@@ -236,13 +351,24 @@ for i, src in ipairs(bad) do
   eq(Svg.decode(src), nil, 'malformed svg rejected ' .. i)
   eq(Svg.decode_bmp(src), nil, 'malformed svg bmp rejected ' .. i)
 end
-eq(
-  CssImage.decode_data_uri(
-    'data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2010%2010%22%3E%3Ctext%3Ehi%3C%2Ftext%3E%3C%2Fsvg%3E'
-  ),
-  nil,
-  'css data uri unsupported svg rejected'
+local raw_text_svg = [[<svg viewBox="0 0 10 10"><text x="1" y="8" font-size="8">hi</text></svg>]]
+local encoded_text = raw_text_svg:gsub('([^%w])', function(c)
+  return string.format('%%%02X', c:byte())
+end)
+local css_text = CssImage.decode_data_uri('data:image/svg+xml,' .. encoded_text)
+check(css_text ~= nil, 'css data uri svg text decoded')
+
+local offset_img = Svg.decode(
+  [[
+<svg viewBox="0 0 10 10">
+  <defs><filter id="shift"><feOffset dx="3" dy="0"/></filter></defs>
+  <rect x="1" y="1" width="4" height="4" fill="black" filter="url(#shift)"/>
+</svg>
+]],
+  { max_w = 10, max_h = 10 }
 )
+check(offset_img ~= nil, 'svg feOffset filter decoded')
+check(alpha(offset_img, 5, 2) == 255 and alpha(offset_img, 1, 2) == 0, 'svg feOffset shifts filtered shape')
 
 local huge = Svg.decode(
   [[

@@ -308,8 +308,7 @@ function Cache:_persist()
   local lines = { Cache.INDEX_MAGIC }
   for _, entry in ipairs(list) do
     local fields = { entry.key, entry.file, tostring(entry.size), tostring(entry.seq or 0) }
-    if entry.url_tag and entry.meta_tag and entry.source_len then
-      fields[#fields + 1] = entry.url_tag
+    if entry.meta_tag and entry.source_len then
       fields[#fields + 1] = entry.meta_tag
       fields[#fields + 1] = tostring(entry.source_len)
     end
@@ -348,11 +347,11 @@ function Cache:_load()
           local key, file, esize, eseq, extra = lines[i]:match('^([^\t]+)\t([^\t]+)\t(%d+)\t(%d+)(.*)$')
           local n = tonumber(esize)
           local sq = tonumber(eseq) or 0
-          local url_tag, meta_tag, source_len = nil, nil, nil
+          local meta_tag, source_len = nil, nil
           if extra and extra ~= '' then
-            local ut, mt, sl = extra:match('^\t(%x+)\t(%x+)\t(%d+)$')
-            if ut and mt and sl then
-              url_tag, meta_tag, source_len = ut, mt, tonumber(sl)
+            local mt, sl = extra:match('^\t(%x+)\t(%d+)$')
+            if mt and sl then
+              meta_tag, source_len = mt, tonumber(sl)
             end
           end
           if
@@ -365,14 +364,13 @@ function Cache:_load()
             and n <= self.max_entry_bytes
             and files_size(self.ctx, file) == n
             and not entries[key]
-            and (extra == '' or (url_tag and meta_tag and source_len))
+            and (extra == '' or (meta_tag and source_len))
           then
             entries[key] = {
               key = key,
               file = file,
               size = n,
               seq = sq,
-              url_tag = url_tag,
               meta_tag = meta_tag,
               source_len = source_len,
             }
@@ -540,31 +538,35 @@ function Cache:source_key(source, module)
   return hasher:finish()
 end
 
-function Cache:_meta_tags(url, module, validator, raw_size)
-  local url_tag = text_digest(self.ctx, url, self.sha_ok == true)
-  if not url_tag then
-    return nil, nil
-  end
-  local body = (module == true and 'm' or 's') .. '\0' .. tostring(raw_size) .. '\0' .. tostring(validator)
-  local meta_tag = text_digest(self.ctx, body, self.sha_ok == true)
-  return url_tag, meta_tag
+function Cache:_meta_tag(url, module, validator, raw_size)
+  local body = tostring(url)
+    .. '\0'
+    .. (module == true and 'm' or 's')
+    .. '\0'
+    .. tostring(raw_size)
+    .. '\0'
+    .. tostring(validator)
+  return text_digest(self.ctx, body, self.sha_ok == true)
 end
 
 function Cache:lookup_url(url, module, validator, raw_size)
-  if type(url) ~= 'string' or url == '' or type(validator) ~= 'string' or validator == '' then
-    return nil
-  end
   raw_size = math.floor(tonumber(raw_size) or 0)
-  if raw_size <= 0 then
+  if
+    type(url) ~= 'string'
+    or url == ''
+    or type(validator) ~= 'string'
+    or validator == ''
+    or raw_size <= 0
+  then
     return nil
   end
   self:_ensure()
-  local url_tag, meta_tag = self:_meta_tags(url, module, validator, raw_size)
-  if not url_tag or not meta_tag then
+  local tag = self:_meta_tag(url, module, validator, raw_size)
+  if not tag then
     return nil
   end
   for key, entry in pairs(self.entries) do
-    if entry.url_tag == url_tag and entry.meta_tag == meta_tag and type(entry.source_len) == 'number' then
+    if entry.meta_tag == tag and type(entry.source_len) == 'number' then
       return key, entry.source_len
     end
   end
@@ -572,6 +574,8 @@ function Cache:lookup_url(url, module, validator, raw_size)
 end
 
 function Cache:remember_url(key, url, module, validator, raw_size, source_len)
+  raw_size = math.floor(tonumber(raw_size) or 0)
+  source_len = math.floor(tonumber(source_len) or 0)
   if
     type(key) ~= 'string'
     or type(url) ~= 'string'
@@ -581,24 +585,19 @@ function Cache:remember_url(key, url, module, validator, raw_size, source_len)
   then
     return false
   end
-  raw_size = math.floor(tonumber(raw_size) or 0)
-  source_len = math.floor(tonumber(source_len) or 0)
   if raw_size <= 0 or source_len <= 0 then
     return false
   end
   self:_ensure()
   local entry = self.entries[key]
-  if not entry then
+  local tag = entry and self:_meta_tag(url, module, validator, raw_size)
+  if not tag then
     return false
   end
-  local url_tag, meta_tag = self:_meta_tags(url, module, validator, raw_size)
-  if not url_tag or not meta_tag then
-    return false
-  end
-  if entry.url_tag == url_tag and entry.meta_tag == meta_tag and entry.source_len == source_len then
+  if entry.meta_tag == tag and entry.source_len == source_len then
     return true
   end
-  entry.url_tag, entry.meta_tag, entry.source_len = url_tag, meta_tag, source_len
+  entry.meta_tag, entry.source_len = tag, source_len
   self:_persist()
   return true
 end

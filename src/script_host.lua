@@ -191,21 +191,6 @@ local function prepare_source(raw, module)
   return scan_file_source(raw, module)
 end
 
-local function remember_url(cache, key, prepared)
-  if cache and key and prepared.url and prepared.validator and cache.remember_url then
-    pcall(
-      cache.remember_url,
-      cache,
-      key,
-      prepared.url,
-      prepared.module,
-      prepared.validator,
-      prepared.raw_size,
-      prepared.len
-    )
-  end
-end
-
 local function compile_prepared(prepared, label)
   local cache = get_cache()
   local key = prepared.key
@@ -223,7 +208,6 @@ local function compile_prepared(prepared, label)
       if prepared.url_hit then
         LOG.debug('js', 'script cache meta hit ' .. tostring(label))
       end
-      remember_url(cache, key, prepared)
       LOG.debug('js', 'script cache hit ' .. tostring(label))
       return chunk, nil, true
     end
@@ -261,7 +245,18 @@ local function compile_prepared(prepared, label)
         max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS,
       })
       if ok and stored then
-        remember_url(cache, key, prepared)
+        if prepared.url and prepared.validator and cache.remember_url then
+          pcall(
+            cache.remember_url,
+            cache,
+            key,
+            prepared.url,
+            prepared.module,
+            prepared.validator,
+            prepared.raw_size,
+            prepared.len
+          )
+        end
         LOG.debug('js', 'script cache store ' .. tostring(label))
       else
         LOG.debug('js', 'script cache store skipped ' .. tostring(label) .. ' ' .. tostring(reason))
@@ -592,14 +587,16 @@ end
 local function transcode_file(src, size, charset, prefix)
   local name = Charset.normalize(charset)
   local bom = false
-  if name == 'utf-8' and size >= 3 then
+  if name == 'utf-8' then
+    if size < 3 then
+      return src
+    end
     pcall(function()
-      local head = S.ctx.files:read(src, 0, 3)
-      bom = type(head) == 'string' and head == '\239\187\191'
+      bom = S.ctx.files:read(src, 0, 3) == '\239\187\191'
     end)
-  end
-  if name == 'utf-8' and not bom then
-    return src
+    if not bom then
+      return src
+    end
   end
   local dst = env.next_temp(prefix or 'c')
   local reader = Stream.reader(S.ctx, src, { chunk = STREAM_CHUNK })
@@ -608,7 +605,7 @@ local function transcode_file(src, size, charset, prefix)
   end
   local writer = Stream.writer(S.ctx, dst, { chunk = Stream.CHUNK })
   local ok = true
-  while true do
+  while ok do
     if Async.cancelled() then
       ok = false
       break
@@ -620,35 +617,26 @@ local function transcode_file(src, size, charset, prefix)
     if name == 'windows-1252' or name == 'iso-8859-1' then
       chunk = Charset.decode(chunk, name)
     end
-    if not writer:write(chunk) then
-      ok = false
-      break
-    end
+    ok = writer:write(chunk) == true
   end
   if ok then
-    local closed = writer:close()
-    ok = closed == true
+    ok = writer:close() == true
   else
-    pcall(function()
-      writer:close()
-    end)
-  end
-  if not ok then
-    env.remove(dst)
-    return nil
+    pcall(writer.close, writer)
   end
   local out_size = 0
-  pcall(function()
-    out_size = tonumber(S.ctx.files:size(dst) or 0)
-  end)
-  if out_size <= 0 then
+  if ok then
+    pcall(function()
+      out_size = tonumber(S.ctx.files:size(dst) or 0)
+    end)
+  end
+  if not ok or out_size <= 0 then
     env.remove(dst)
     return nil
   end
   env.remove(src)
   return dst, out_size
 end
-
 local function fetch_script(url, page_url)
   if Adblock.enabled(S.settings) and Adblock.match(url, { page_url = page_url, settings = S.settings }) then
     LOG.debug('adblock', 'blocked script ' .. url)
@@ -698,10 +686,7 @@ local function fetch_script(url, page_url)
   end
   local etag = NET.header(result.headers, 'etag')
   local modified = NET.header(result.headers, 'last-modified')
-  local validator = nil
-  if type(etag) == 'string' and etag ~= '' then
-    validator = 'e:' .. etag
-  end
+  local validator = type(etag) == 'string' and etag ~= '' and ('e:' .. etag) or nil
   if type(modified) == 'string' and modified ~= '' then
     validator = (validator and (validator .. '|') or '') .. 'm:' .. modified
   end

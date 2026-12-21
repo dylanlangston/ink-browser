@@ -22,6 +22,12 @@ Images.MAX_PIXELS = 262144
 
 local job, gen, counter = nil, 0, 0
 local live = {}
+local CACHE_MARGIN = 32768
+
+local function cache_allows(reserve)
+  local n = Heap.count(S.ctx)
+  return n == nil or n + reserve <= Heap.MAX_BYTES + CACHE_MARGIN
+end
 
 local function ua_for(url)
   if Settings.desktop_for(S.settings, URL.host(url)) then
@@ -265,9 +271,9 @@ function Images.start()
       local img = nil
       local tw, th = target_size(rec)
       local cache_key = RasterCache.key(rec.url, tw, th)
-      local cache_reserve = math.min(131072, 2048 + tw * th * 2)
+      local cache_reserve = math.min(196608, 2048 + tw * th)
       local function cached_raster()
-        if not cache_key or not Heap.allows(S.ctx, cache_reserve) then
+        if not cache_key or not cache_allows(cache_reserve) then
           return nil
         end
         local got_ok, cached = pcall(RasterCache.get, S.ctx, cache_key)

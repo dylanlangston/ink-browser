@@ -1,6 +1,7 @@
 local Values = dofile('src/css_values.lua')
 local Image = dofile('src/css_image.lua')
 local Color = dofile('src/css_color.lua')
+local floor, ceil, max, min, sqrt = math.floor, math.ceil, math.max, math.min, math.sqrt
 
 local Paint = {}
 
@@ -20,25 +21,25 @@ local function shade(color)
 end
 
 local function snap(v)
-  return math.floor(v + 0.5)
+  return floor(v + 0.5)
 end
 
 local function rounded_pattern(ops, d, x, y, w, h, radius, fixed)
-  local r = math.max(0, math.min(radius, math.floor(math.min(w, h) / 2)))
+  local r = max(0, min(radius, floor(min(w, h) / 2)))
   if r <= 0 then
     push(ops, { kind = 'pattern', x = x, y = y, w = w, h = h, density = d, fixed = fixed })
     return
   end
-  local step = math.max(1, math.ceil(r / 8))
+  local step = max(1, ceil(r / 8))
   local function inset(dy)
     local rr = r - dy - 0.5
     if rr <= 0 then
       return 0
     end
-    return r - math.sqrt(math.max(0, r * r - rr * rr))
+    return r - sqrt(max(0, r * r - rr * rr))
   end
   local function strip(sy, sh, edge)
-    local ix = math.floor(inset(edge) + 0.5)
+    local ix = floor(inset(edge) + 0.5)
     local sw = w - ix * 2
     if sw > 0 then
       push(ops, { kind = 'pattern', x = x + ix, y = sy, w = sw, h = sh, density = d, fixed = fixed })
@@ -46,7 +47,7 @@ local function rounded_pattern(ops, d, x, y, w, h, radius, fixed)
   end
   local top = 0
   while top < r do
-    local rows = math.min(step, r - top)
+    local rows = min(step, r - top)
     strip(y + top, rows, top + rows - 1)
     top = top + rows
   end
@@ -55,7 +56,7 @@ local function rounded_pattern(ops, d, x, y, w, h, radius, fixed)
   end
   local bottom = 0
   while bottom < r do
-    local rows = math.min(step, r - bottom)
+    local rows = min(step, r - bottom)
     strip(y + h - bottom - rows, rows, bottom + rows - 1)
     bottom = bottom + rows
   end
@@ -67,10 +68,9 @@ local function add_density(ops, d, x, y, w, h, fixed, radius)
   end
   local rx = snap(x)
   local ry = snap(y)
-  local rw = math.max(1, snap(w))
-  local rh = math.max(1, snap(h))
-  local r = radius and radius > 0 and math.max(1, math.min(snap(radius), math.floor(math.min(rw, rh) / 2)))
-    or 0
+  local rw = max(1, snap(w))
+  local rh = max(1, snap(h))
+  local r = radius and radius > 0 and max(1, min(snap(radius), floor(min(rw, rh) / 2))) or 0
   if d >= 5 and d <= 95 then
     push(ops, { kind = 'fill', x = rx, y = ry, w = rw, h = rh, color = 0, radius = r, fixed = fixed })
     rounded_pattern(ops, d, rx, ry, rw, rh, r, fixed)
@@ -99,10 +99,10 @@ local function clip_rect(clip, x, y, w, h)
   if not clip then
     return x, y, w, h
   end
-  local x0 = math.max(x, clip.x)
-  local y0 = math.max(y, clip.y)
-  local x1 = math.min(x + w, clip.x + clip.w)
-  local y1 = math.min(y + h, clip.y + clip.h)
+  local x0 = max(x, clip.x)
+  local y0 = max(y, clip.y)
+  local x1 = min(x + w, clip.x + clip.w)
+  local y1 = min(y + h, clip.y + clip.h)
   if x1 <= x0 or y1 <= y0 then
     return nil
   end
@@ -160,17 +160,17 @@ local function style_radius(style, w, h)
   if not style or w <= 0 or h <= 0 then
     return 0
   end
-  local base = math.min(w, h)
+  local base = min(w, h)
   local font_size = style.font_size or 16
   local r1 = radius_length(style.border_top_left_radius, base, font_size)
   local r2 = radius_length(style.border_top_right_radius, base, font_size)
   local r3 = radius_length(style.border_bottom_right_radius, base, font_size)
   local r4 = radius_length(style.border_bottom_left_radius, base, font_size)
-  local r = math.min(r1, r2, r3, r4)
+  local r = min(r1, r2, r3, r4)
   if r <= 0 then
     return 0
   end
-  return math.min(r, math.floor(base / 2))
+  return min(r, floor(base / 2))
 end
 
 local function box_radius(box)
@@ -191,11 +191,11 @@ local function add_quad(ops, color, poly, clip, fixed)
       max_y = py
     end
   end
-  local row_start = math.ceil(min_y - 0.5)
-  local row_end = math.ceil(max_y - 0.5)
+  local row_start = ceil(min_y - 0.5)
+  local row_end = ceil(max_y - 0.5)
   if clip then
-    row_start = math.max(row_start, math.floor(clip.y))
-    row_end = math.min(row_end, math.ceil(clip.y + clip.h))
+    row_start = max(row_start, floor(clip.y))
+    row_end = min(row_end, ceil(clip.y + clip.h))
   end
   local runs = {}
   local n = #poly
@@ -212,11 +212,11 @@ local function add_quad(ops, color, poly, clip, fixed)
     end
     table.sort(xs)
     for k = 1, #xs - 1, 2 do
-      local x_start = math.ceil(xs[k] - 0.5)
-      local x_end = math.ceil(xs[k + 1] - 0.5)
+      local x_start = ceil(xs[k] - 0.5)
+      local x_end = ceil(xs[k + 1] - 0.5)
       if clip then
-        x_start = math.max(x_start, math.floor(clip.x))
-        x_end = math.min(x_end, math.ceil(clip.x + clip.w))
+        x_start = max(x_start, floor(clip.x))
+        x_end = min(x_end, ceil(clip.x + clip.w))
       end
       if x_end > x_start then
         runs[#runs + 1] = { y = y, x = x_start, w = x_end - x_start }
@@ -272,15 +272,15 @@ local function paint_borders(ops, box, clip, fixed)
     or (bx >= clip.x and by >= clip.y and bx + bw <= clip.x + clip.w and by + bh <= clip.y + clip.h)
   if all_same and radius > 0 and unclipped then
     local color = border_color(box.style, 'top')
-    local width = math.max(1, snap(bl))
+    local width = max(1, snap(bl))
     local op = {
       kind = 'outline',
       x = snap(bx),
       y = snap(by),
-      w = math.max(1, snap(bw)),
-      h = math.max(1, snap(bh)),
+      w = max(1, snap(bw)),
+      h = max(1, snap(bh)),
       line_width = width,
-      radius = math.max(1, snap(radius)),
+      radius = max(1, snap(radius)),
       fixed = fixed,
     }
     if Color.is_light(color) then
@@ -293,8 +293,8 @@ local function paint_borders(ops, box, clip, fixed)
     local color = border_color(box.style, 'top')
     add_fill_clipped(ops, color, bx, by, bw, bt, clip, fixed)
     add_fill_clipped(ops, color, bx, by + bh - bb, bw, bb, clip, fixed)
-    add_fill_clipped(ops, color, bx, by + bt, bl, math.max(0, bh - bt - bb), clip, fixed)
-    add_fill_clipped(ops, color, bx + bw - br, by + bt, br, math.max(0, bh - bt - bb), clip, fixed)
+    add_fill_clipped(ops, color, bx, by + bt, bl, max(0, bh - bt - bb), clip, fixed)
+    add_fill_clipped(ops, color, bx + bw - br, by + bt, br, max(0, bh - bt - bb), clip, fixed)
     return
   end
   local quads = {
@@ -460,8 +460,8 @@ local function paint_image_pixels(ops, img, x, y, w, h, fixed, clip)
               kind = 'fill',
               x = snap(cx),
               y = snap(cy),
-              w = math.max(1, snap(cw)),
-              h = math.max(1, snap(ch)),
+              w = max(1, snap(cw)),
+              h = max(1, snap(ch)),
               color = d >= 100 and 15 or 0,
               fixed = fixed,
             })
@@ -470,8 +470,8 @@ local function paint_image_pixels(ops, img, x, y, w, h, fixed, clip)
               kind = 'pattern',
               x = snap(cx),
               y = snap(cy),
-              w = math.max(1, snap(cw)),
-              h = math.max(1, snap(ch)),
+              w = max(1, snap(cw)),
+              h = max(1, snap(ch)),
               density = d,
               fixed = fixed,
             })
@@ -529,8 +529,8 @@ local function paint_replaced_run(ops, line, run, fixed, clip)
   local temp = {
     x = run.x,
     y = line.y + (run.y_off or 0),
-    w = math.max(0, run.w - m.border.left - m.border.right - m.pad.left - m.pad.right),
-    h = math.max(0, run.h - m.border.top - m.border.bottom - m.pad.top - m.pad.bottom),
+    w = max(0, run.w - m.border.left - m.border.right - m.pad.left - m.pad.right),
+    h = max(0, run.h - m.border.top - m.border.bottom - m.pad.top - m.pad.bottom),
     p = m.pad,
     b = m.border,
     style = run.style,
@@ -584,8 +584,8 @@ local function paint_box_lines(box, ops, fixed, clip, ctx, backdrop)
             kind = 'fill',
             x = snap(left - 3),
             y = snap(line.y - 2),
-            w = math.max(1, snap(right - left + 6)),
-            h = math.max(1, snap(line.h + 4)),
+            w = max(1, snap(right - left + 6)),
+            h = max(1, snap(line.h + 4)),
             color = light > 0 and dark == 0 and 15 or 0,
             radius = 3,
             fixed = fixed,
@@ -614,8 +614,8 @@ local function paint_box_lines(box, ops, fixed, clip, ctx, backdrop)
                 kind = 'link',
                 x = snap(run.x),
                 y = snap(line.y),
-                w = math.max(1, snap(run.w)),
-                h = math.max(1, snap(line.h)),
+                w = max(1, snap(run.w)),
+                h = max(1, snap(line.h)),
                 href = run.href,
                 download = run.download,
                 fixed = fixed,
@@ -624,12 +624,12 @@ local function paint_box_lines(box, ops, fixed, clip, ctx, backdrop)
           elseif run.kind == 'control' then
             local tc = text_color(color)
             if run.control == 'radio' then
-              local size = math.min(run.w, run.h or run.w)
+              local size = min(run.w, run.h or run.w)
               local op = {
                 kind = 'circle',
                 x = snap(run.x + run.w / 2),
                 y = snap(line.y + line.h / 2),
-                r = math.max(3, math.floor(size / 2)),
+                r = max(3, floor(size / 2)),
                 fixed = fixed,
               }
               if tc ~= nil then
@@ -637,8 +637,8 @@ local function paint_box_lines(box, ops, fixed, clip, ctx, backdrop)
               end
               push(ops, op)
             else
-              local h = math.max(1, snap(run.h or 12))
-              local w = math.max(1, snap(run.w))
+              local h = max(1, snap(run.h or 12))
+              local w = max(1, snap(run.w))
               local op = {
                 kind = 'outline',
                 x = snap(run.x),
@@ -660,8 +660,8 @@ local function paint_box_lines(box, ops, fixed, clip, ctx, backdrop)
                 kind = 'link',
                 x = snap(run.x),
                 y = snap(line.y + (run.y_off or 0)),
-                w = math.max(1, snap(run.w)),
-                h = math.max(1, snap(run.h)),
+                w = max(1, snap(run.w)),
+                h = max(1, snap(run.h)),
                 href = run.href,
                 download = run.download,
                 fixed = fixed,
@@ -686,10 +686,10 @@ local function intersect_clip(a, b)
   if not b then
     return a
   end
-  local x0 = math.max(a.x, b.x)
-  local y0 = math.max(a.y, b.y)
-  local x1 = math.min(a.x + a.w, b.x + b.w)
-  local y1 = math.min(a.y + a.h, b.y + b.h)
+  local x0 = max(a.x, b.x)
+  local y0 = max(a.y, b.y)
+  local x1 = min(a.x + a.w, b.x + b.w)
+  local y1 = min(a.y + a.h, b.y + b.h)
   if x1 <= x0 or y1 <= y0 then
     return { x = 0, y = 0, w = 0, h = 0 }
   end

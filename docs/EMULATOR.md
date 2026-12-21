@@ -136,19 +136,19 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 1,036,992 B package (826,373 B streamed code in 22 files:
-  222,060 B entry + 183,996 B lazy JS core + 126,224 B lazy CSS/SVG/rich draw +
-  56,331 B lazy codec + 28,762 B lazy UI/QR + 23,303 B lazy JS extras + 22,719 B
-  lazy DOM traversal + 22,303 B lazy packed-bytecode cache + 19,831 B lazy DOM
-  forms + 19,605 B lazy web APIs + 18,553 B lazy script host + 10,957 B lazy
+  sleeps. The current 1,047,632 B package (837,015 B streamed code in 22 files:
+  224,217 B entry + 184,038 B lazy JS core + 131,543 B lazy CSS/SVG/rich draw +
+  56,331 B lazy codec + 28,762 B lazy UI/QR + 23,835 B lazy packed-bytecode
+  cache + 23,303 B lazy JS extras + 22,719 B lazy DOM traversal + 20,056 B lazy
+  script host + 19,831 B lazy DOM forms + 19,605 B lazy web APIs + 11,046 B lazy
   image loader/raster cache + 10,579 B lazy DOM selectors + 10,022 B lazy page
   store + 8,866 B lazy DOM events + 8,801 B lazy browser actions + 8,431 B lazy
   DOM document builder + 5,639 B lazy English fallback + 5,308 B lazy downloads
   + 4,532 B lazy adblock store + 3,860 B lazy DOM tables + 3,387 B lazy DOM
-  attrs, plus 208,275 B DATA) merged the flat streaming CSS, scanline SVG
-  rasterizer and compiled-JS bytecode cache and passed the host/package suites,
-  benchmark gates and QEMU local smoke (including SVG raster cache reuse) on the
-  same firmware.
+  attrs) merged the unified rich/streaming CSS store, full sibling history,
+  stream-transcoded JS with validator-backed cache hits, and SVG
+  text/gradients/CSS/feOffset support, and passed the host/package suites,
+  benchmark gates and QEMU validation on the same firmware.
   The failures from real-device logs were reproduced locally: a single-file
   precursor hit `not enough memory` on the captured 122 KB Wikipedia portal
   after its scripts ran, and a 391 KB desktop Wikipedia capture hit it while
@@ -229,13 +229,27 @@ On the Licorice 26121904 emulator with the network agent:
   ~631-820 KB), so lazy scripted/rich/SVG paths remain covered by the
   deterministic host-stub and Lua suites plus the earlier pre-heap-gate QEMU
   probes.
-- A final smoke on the current 1,036,992 B package loaded a local 635-line page through
+- A final smoke on the current 1,047,632 B package loaded a local 635-line page through
   the scripted/rich skip path at a ~690 KB heap baseline: no
   `page: truncated` marker, the layout spill `w*.lay` existed while the page
   was open, scrolling changed the visible text, a PNG image loaded through the
   lazy image loader, network SVG rasterized through the scanline renderer and
-  reused from the persistent raster cache on the next page, the `Next page link`
+  reused from the persistent raster cache on the next page (the cache reserve
+  now uses the target pixel estimate with a bounded 32 KB safety allowance so
+  cache reuse still succeeds near the 960 KB gate), the `Next page link`
   navigated to the next page and the spill file was removed on navigation.
+- Additional QEMU deep-validation flows on the same package rendered a local
+  CSS page through the streaming fallback (rich path skipped by the heap gate),
+  and a network SVG using simple `<style>` CSS, a linear gradient, bitmap
+  `<text>` and `feOffset`, then reloaded it and reused the persistent SVG raster
+  cache; no error/memory/page markers were logged. The three live-network
+  `tools/qemu_e2e.py` flows also passed on this package wave (Wikipedia
+  portal/article, DuckDuckGo Lite results/next/back, Hacker News
+  list/thread/reply/login/external/back; one HN run hit a transient host
+  `net: failed ... io_error` and passed on rerun). The QEMU boot baseline keeps
+  script and rich-CSS execution behind the heap gate, so those lazy paths are
+  covered by the host-stub/minified package suites plus the on-device SVG/CSS
+  fallback flows.
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot
   to override the home page and search engine; the Settings view showed the
   persisted home page and selected FrogFind engine.

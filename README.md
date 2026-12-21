@@ -269,10 +269,14 @@ fixtures remain for deterministic unit/UI edge-case tests).
   decoded at the layout box size (capped at 480 px); GIF/WebP via the Lua
   codecs. SVG images from network URLs or `data:image/svg+xml` are rasterized
   by a bounded Lua painter supporting basic shapes, paths, transforms,
-  `fill`/`stroke`, opacity and viewBox scaling before native/BMP decoding;
-  text, gradients, filters and CSS styling inside SVG are not painted. Images
-  are loaded in the background, capped per page and released on navigation to
-  stay inside the host's 8-image limit.
+  `fill`/`stroke`, opacity and viewBox scaling, linear/radial gradients
+  (objectBoundingBox), simple `<style>` tag/class/id rules
+  plus inline style, bitmap text (uppercase 3x5 glyphs, `font-size`,
+  `text-anchor`, fill/gradient) and `feOffset` filters before native/BMP
+  decoding. Other SVG filters, external resources, gradient `href` inheritance
+  and full CSS selectors are not painted, and shape/point caps truncate
+  oversized SVGs. Images are loaded in the background, capped per page and
+  released on navigation to stay inside the host's 8-image limit.
 - **E-ink friendly**: follows the host light/dark display setting by default
   with optional theme override, uses large touch targets and keeps work sliced
   so the event loop can run. Matching OPDS Browser conventions, the top bar and

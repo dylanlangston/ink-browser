@@ -12,7 +12,8 @@ ORDER = [
     'state', 'browser', 'ui/widgets', 'ui/loading', 'ui/placeholder', 'ui/icons', 'view', 'ui/canvas', 'main',
 ]
 LAZY_WEB = [
-    'css_media', 'image/chars', 'css_values', 'image/svg/path', 'image/svg/parse',
+    'css_media', 'image/chars', 'css_values', 'image/svg/path', 'image/svg/style',
+    'image/svg/gradient', 'image/svg/font', 'image/svg/parse',
     'image/svg/raster', 'image/svg', 'css_image', 'css_style',
     'css_inline', 'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout', 'ui/rich',
 ]

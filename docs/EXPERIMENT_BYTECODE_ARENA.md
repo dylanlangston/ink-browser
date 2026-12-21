@@ -282,19 +282,25 @@ corrupt/mismatched entries and indexes are removed and fall back to source
 compilation. The cache uses `ctx.files` directly rather than the standalone
 `Arena`/`Platform` modules, keeping the lazy script path smaller.
 
-External scripts/modules without charset transcoding are scanned and compiled
-from their saved temp file through a bounded 64 KB window lexer
-(`Lexer.from_reader` / `VM.compile_stream`) and a chunked content hash. Inline
-script text, data-URI scripts and charset-transcoded scripts are spilled to
-bounded temp files, have their DOM text released, and compile from the streamed
-file path as well; temp files are cleaned on success/failure/cancel. Remaining
-limits are that charset transcoding still decodes one whole string before
-spilling, the compiler still materializes token strings and the final flat
-chunk, and a cache hit still scans/hashes the external temp file before
-decoding packed bytecode. Host-stub/package tests cover cache hit/persistence,
-corruption fallback, caps and streaming boundaries; the final package was also
-smoke-checked in QEMU (SVG raster/cache path), while device cache timing remains
-unverified.
+External scripts/modules compile from their saved temp file through a bounded
+64 KB window lexer (`Lexer.from_reader` / `VM.compile_stream`) and a chunked
+content hash. External windows-1252/iso-8859-1 and UTF-8-with-BOM sources are
+stream-transcoded in 32 KB/64 KB chunks to a second temp file before hashing,
+so charset decoding no longer materializes the whole source string. Inline
+script text and data-URI scripts are spilled to bounded temp files, have their
+DOM/decoded text released, and compile from the streamed file path as well;
+temp files are cleaned on success/failure/cancel. The lexer scans template
+chunks in runs instead of per-character string tables, and compiler functions
+append hoisted prologues in place and reuse their function table as the final
+chunk. Cache index entries can carry hashed URL + HTTP ETag/Last-Modified +
+raw-size metadata so validator-backed cache hits skip reading/hashing the
+external temp file. Remaining limits are that inline/data-URI text still uses a
+whole string before spilling, the compiler still materializes identifier/string
+token values and the flat-table chunk required by the hot VM, and cache hits
+without an HTTP validator still scan/hash the source temp. Host-stub/package
+tests cover the streaming charset paths, validator metadata, cache
+hit/persistence, corruption fallback, caps and streaming boundaries; device
+cache timing remains unverified.
 
 ## Caveats and unverified items
 

@@ -435,55 +435,15 @@ local function legacy_style(sheet, el)
   return style, depth
 end
 
-local function dom_prev(node)
-  local parent = node.parent
-  if not parent then
-    return nil
-  end
-  local prev = nil
-  for _, child in ipairs(parent.children or {}) do
-    if child == node then
-      return prev
-    elseif child.type == 'element' then
-      prev = child
-    end
-  end
-  return nil
-end
-
-local function dom_edge(node, want_last)
-  local parent = node.parent
-  if not parent then
-    return true
-  end
-  local first, last = nil, nil
-  for _, child in ipairs(parent.children or {}) do
-    if child.type == 'element' then
-      first = first or child
-      last = child
-    end
-  end
-  return (want_last and last or first) == node
-end
-
-local function match_dom_compound(sheet, pi, el)
-  local attrs = el.attrs or {}
-  local id = attrs.id or el.id
-  local cls = attrs.class
-  if cls == nil and el.classes and #el.classes > 0 then
-    cls = table.concat(el.classes, ' ')
-  end
+local function match_dom_at(sheet, pi, sel_start, el)
+  local tag, id, cls, attrs = node_fields(el)
   local mask = sheet.p_pseudo[pi]
   local first, last = nil, nil
   if mask and (has_pseudo(mask, 2) or has_pseudo(mask, 4)) then
-    first = dom_edge(el, false)
-    last = dom_edge(el, true)
+    first = node_first_last(el, false)
+    last = node_first_last(el, true)
   end
-  return match_compound(sheet, pi, el.tag or '', id, cls, attrs, first, last)
-end
-
-local function match_dom_at(sheet, pi, sel_start, el)
-  if not match_dom_compound(sheet, pi, el) then
+  if not match_compound(sheet, pi, tag or '', id, cls, attrs, first, last) then
     return false
   end
   if pi == sel_start then
@@ -503,15 +463,15 @@ local function match_dom_at(sheet, pi, sel_start, el)
     end
     return false
   elseif comb == P_ADJ then
-    local prev = dom_prev(el)
+    local prev = node_previous(el)
     return prev ~= nil and match_dom_at(sheet, pi - 1, sel_start, prev)
   elseif comb == P_SIB then
-    local prev = dom_prev(el)
+    local prev = node_previous(el)
     while prev do
       if match_dom_at(sheet, pi - 1, sel_start, prev) then
         return true
       end
-      prev = dom_prev(prev)
+      prev = node_previous(prev)
     end
     return false
   end
@@ -526,36 +486,30 @@ function Match.dom_rules(sheet, el, pseudo, out)
   if not sheet or sheet.disabled or sheet.count == 0 or not el then
     return out
   end
-  local gen = sheet.gen + 1
-  sheet.gen = gen
-  local seen = sheet.seen
-  local function consider(list)
+  local function collect(list)
     if not list then
       return
     end
     for i = 1, #list do
       local r = list[i]
-      if seen[r] ~= gen then
-        seen[r] = gen
-        if sheet.rpseudo[r] == pseudo then
-          local rs = sheet.rstart[r]
-          if match_dom_at(sheet, rs + sheet.rn[r] - 1, rs, el) then
-            out[#out + 1] = r
-          end
+      if sheet.rpseudo[r] == pseudo then
+        local rs = sheet.rstart[r]
+        if match_dom_at(sheet, rs + sheet.rn[r] - 1, rs, el) then
+          out[#out + 1] = r
         end
       end
     end
   end
-  consider(sheet.general.all)
-  consider(sheet.by_tag[el.tag])
+  collect(sheet.general.all)
+  collect(sheet.by_tag[el.tag])
   local attrs = el.attrs
   if attrs then
     if attrs.id then
-      consider(sheet.by_id[attrs.id])
+      collect(sheet.by_id[attrs.id])
     end
     if attrs.class then
       for c in attrs.class:gmatch('%S+') do
-        consider(sheet.by_class[c])
+        collect(sheet.by_class[c])
       end
     end
   end

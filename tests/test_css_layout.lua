@@ -407,7 +407,10 @@ local deep_tail = deep_styles[by_id(deep_doc, 'tail')]
 local deep_third = deep_styles[find_node(deep_doc, function(n)
   return n.type == 'element' and n.tag == 'p' and n.attrs.id == nil and n.attrs.class == nil
 end)]
-check(deep_tail.color.r > 0.99 and deep_tail.color.g == 0, 'rich sibling selector matches beyond eight siblings')
+check(
+  deep_tail.color.r > 0.99 and deep_tail.color.g == 0,
+  'rich sibling selector matches beyond eight siblings'
+)
 eq(deep_s2.font_size, 20, 'rich adjacent sibling selector matches first follower')
 eq(deep_tail.font_size, 16, 'rich adjacent sibling does not match later siblings')
 eq(deep_tail.text_align, 'right', 'rich :last-child matches the final sibling')

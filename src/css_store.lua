@@ -556,8 +556,8 @@ parse_into = function(sheet, text, opts, depth)
       if not brace then
         break
       end
-      local j, quote, depth = brace + 1, nil, 1
-      while j <= n and depth > 0 do
+      local j, quote, level = brace + 1, nil, 1
+      while j <= n and level > 0 do
         local c = text:sub(j, j)
         if quote then
           if c == '\\' then
@@ -570,9 +570,9 @@ parse_into = function(sheet, text, opts, depth)
         elseif c == '\\' then
           j = j + 1
         elseif c == '{' then
-          depth = depth + 1
+          level = level + 1
         elseif c == '}' then
-          depth = depth - 1
+          level = level - 1
         end
         j = j + 1
       end

@@ -297,9 +297,21 @@ check(
 local mkey, mlen = meta_cache:lookup_url('https://example.org/app.js', false, 'e:"v1"|m:Mon', 321)
 eq(mkey, key, 'url metadata lookup returns cached key')
 eq(mlen, 123, 'url metadata lookup returns trimmed source length')
-eq(meta_cache:lookup_url('https://example.org/app.js', false, 'e:"v2"|m:Mon', 321), nil, 'url metadata rejects changed validator')
-eq(meta_cache:lookup_url('https://example.org/app.js', false, 'e:"v1"|m:Mon', 322), nil, 'url metadata rejects changed raw size')
-eq(meta_cache:lookup_url('https://example.org/app.js', true, 'e:"v1"|m:Mon', 321), nil, 'url metadata separates modules')
+eq(
+  meta_cache:lookup_url('https://example.org/app.js', false, 'e:"v2"|m:Mon', 321),
+  nil,
+  'url metadata rejects changed validator'
+)
+eq(
+  meta_cache:lookup_url('https://example.org/app.js', false, 'e:"v1"|m:Mon', 322),
+  nil,
+  'url metadata rejects changed raw size'
+)
+eq(
+  meta_cache:lookup_url('https://example.org/app.js', true, 'e:"v1"|m:Mon', 321),
+  nil,
+  'url metadata separates modules'
+)
 local meta_reload = Cache.new(meta_ctx)
 local rkey, rlen = meta_reload:lookup_url('https://example.org/app.js', false, 'e:"v1"|m:Mon', 321)
 eq(rkey, key, 'url metadata persists across reload')

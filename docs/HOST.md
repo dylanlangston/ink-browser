@@ -8,19 +8,23 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 1,036,992 B package (826,373 B streamed code in 22
-  files: 222,060 B entry + 183,996 B lazy JS core + 126,224 B lazy CSS/SVG/rich
-  draw + 56,331 B lazy codec + 28,762 B lazy UI/QR + 23,303 B lazy JS extras +
-  22,719 B lazy DOM traversal + 22,303 B lazy packed-bytecode cache + 19,831 B
-  lazy DOM forms + 19,605 B lazy web APIs + 18,553 B lazy script host + 10,957 B
-  lazy image loader/raster cache + 10,579 B lazy DOM selectors + 10,022 B lazy
-  page store + 8,866 B lazy DOM events + 8,801 B lazy browser actions + 8,431 B
-  lazy DOM document builder + 5,639 B lazy English fallback + 5,308 B lazy
-  downloads + 4,532 B lazy adblock store + 3,860 B lazy DOM tables + 3,387 B
-  lazy DOM attrs, plus 208,275 B DATA) builds in the host harness; the current
-  package also passed the QEMU local smoke with scripted/rich heap fallback,
-  PNG + SVG raster loading and SVG raster-cache reuse. The bundle still has to
-  fit the Lua heap and per-file streamed limit. Keeping CSS/SVG, JS/DOM,
+  package and the current 1,047,632 B package (837,015 B streamed code in 22
+  files: 224,217 B entry + 184,038 B lazy JS core + 131,543 B lazy CSS/SVG/rich
+  draw + 56,331 B lazy codec + 28,762 B lazy UI/QR + 23,835 B lazy
+  packed-bytecode cache + 23,303 B lazy JS extras + 22,719 B lazy DOM
+  traversal + 20,056 B lazy script host + 19,831 B lazy DOM forms + 19,605 B
+  lazy web APIs + 11,046 B lazy image loader/raster cache + 10,579 B lazy DOM
+  selectors + 10,022 B lazy page store + 8,866 B lazy DOM events + 8,801 B
+  lazy browser actions + 8,431 B lazy DOM document builder + 5,639 B lazy
+  English fallback + 5,308 B lazy downloads + 4,532 B lazy adblock store +
+  3,860 B lazy DOM tables + 3,387 B lazy DOM attrs, plus 208,275 B DATA)
+  builds in the host harness; the current package also passed the QEMU local
+  smoke with scripted/rich heap fallback, PNG + SVG raster loading, SVG
+  raster-cache reuse and CSS/SVG deep-validation flows. The QEMU boot baseline
+  triggers the 960 KB heap gate for script/rich CSS, so those paths remain
+  covered by the host/package suites while streamed CSS fallback and SVG
+  loading/cache run on firmware. The bundle still has to fit the Lua heap and
+  per-file streamed limit. Keeping CSS/SVG, JS/DOM,
   codec, browser actions, downloads, image loading, page-store,
   packed-bytecode cache and UI code lazy, and deferring Web APIs, extra JS
   builtins and optional DOM libraries until used, keeps the entry chunk small.
@@ -101,9 +105,14 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   handed to the native decoder; parsing stores flat shape records capped at 128
   shapes, 2048 points and 256 subpaths, and rendering uses fixed row bands with
   `Async.checkpoint()` between rows so heap use stays bounded and the image
-  task stays cancellable. Basic shapes, paths, transforms and fills/strokes are
-  painted, while SVG text, gradients, filters and CSS are ignored; malformed,
-  oversized or unsupported SVGs return nil and degrade to the image placeholder.
+  task stays cancellable. Basic shapes, paths, transforms, fills/strokes,
+  simple `<style>`/inline CSS, linear/radial gradients (objectBoundingBox,
+  up to eight stops), uppercase 3x5 bitmap text and `feOffset`
+  filter offsets are painted. Other filter primitives, gradient `href`
+  inheritance/`gradientTransform`, external resources, full CSS selectors and
+  text stroke/rotation are ignored; shape/point caps truncate oversized inputs
+  and malformed/oversized/unsupported SVGs return nil so images degrade to the
+  image placeholder.
 - **Fonts:** `ctx.fonts.small/medium/large` have `measure(text)` and
   `line_height` (built-ins are 20/24/30 px high on XTOS Licorice 26121904, with
   `.px` nil). `ctx.fonts:size(px [, sample])` accepts `8..96` inclusive and
@@ -145,8 +154,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   labels, HTML/CSS row backgrounds as grouped halftone runs with contrasting
   text backdrop plates, and submit controls as rounded buttons. The streaming
   CSS engine keeps a flat parallel-array rule store (selectors, declarations
-  and tag/id/class buckets) and a compact streaming style stack/frames with
-  bounded sibling history instead of per-node style tables; stylesheet
+  and tag/id/class buckets) shared by the streaming and rich paths; the
+  streaming style stack/frames keep the full previous-sibling chain when
+  sibling selectors exist (the rich DOM matcher uses exact parent children)
+  instead of per-node style tables; stylesheet
   budgets are 320 KB total, 1024 rules, 4096 declarations, 8192 selector parts
   and 16384 class/attribute items. Budget overflow or a CSS parse/match error
   aborts styling and renders the complete page with unstyled streaming layout
