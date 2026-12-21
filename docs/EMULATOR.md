@@ -42,10 +42,14 @@ On the Licorice 26121904 emulator with the network agent:
 
 - `https://m.wikipedia.com/` redirected to `https://m.wikipedia.org/` and then
   `https://www.wikipedia.org/`; the portal rendered with its logo, top-ten
-  language links, centered layout, search label/field, Prev/Next paging and
-  the host dark theme.
-- Tapping **English** loaded `https://en.wikipedia.org/wiki/Main_Page` on the
-  emulated device.
+  language links, centered layout, search label/field and the host dark theme.
+- The new minimal top bar (back/forward chevrons, URL pill with in-pill reload,
+  menu dots) rendered on the device.
+- The portal's external JavaScript files were downloaded via the saved-file
+  path; modern bundle syntax failed to compile and was logged/skipped, and the
+  page still rendered. The JavaScript subset, DOM bridge, timers, external
+  scripts, single-step mode and Acid3 (60/100) are covered by the host-stub UI
+  and Lua tests.
 
 The host's `ctx.input:text` keyboard has not been exercised through QEMU yet;
 address/form editing is covered by the host-stub UI suite.

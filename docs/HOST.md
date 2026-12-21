@@ -33,7 +33,12 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   tasks; drawing is synchronous.
 - **Watchdog/budget:** long work is sliced through `Async` checkpoints
   (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
-  parsing and image decoding can yield.
+  parsing, image decoding and JS VM execution can yield. The JS layer adds
+  explicit caps: DOM pages up to 256 KB, scripts up to 192 KB each, 12 scripts /
+  200 KB total per page, 80k compiled instructions, 1M VM steps per script, 400
+  timer callbacks and 20 DOM re-renders. Timer-driven re-renders serialize the
+  bounded DOM, write a temporary HTML file, and re-enter the normal parser
+  synchronously from the timer callback.
 - **Dark mode:** `ctx.device:display().dark` follows the host; images are drawn
   with `invert = true` through `Canvas.proxy` so they keep their original
   pixels while chrome/background follow the host.

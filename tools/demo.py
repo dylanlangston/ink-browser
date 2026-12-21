@@ -16,6 +16,8 @@ ARTICLE = 'https://en.wikipedia.org/wiki/Web_browser'
 LOGO = 'https://www.wikipedia.org/portal/logo.png'
 SAFARI = 'https://upload.example.org/safari.jpg'
 ACID3 = 'https://acid3.acidtests.org/'
+JS_DEMO = 'https://demo.example/js'
+JS_DEMO_SCRIPT = 'https://demo.example/demo.js'
 
 
 def fixture(name):
@@ -133,6 +135,25 @@ def routes(query='web browser'):
         ACID3: (200, fixture('acid3.html'), {'content-type': 'text/html'}),
         'https://acid3.acidtests.org': (200, fixture('acid3.html'), {'content-type': 'text/html'}),
         'http://acid3.acidtests.org/': (200, fixture('acid3.html'), {'content-type': 'text/html'}),
+        JS_DEMO: (
+            200,
+            b'<html><head><title>Script demo</title></head><body><main>'
+            b'<h1 id="title">Loading...</h1><ul id="list"></ul><p id="note"></p></main>'
+            b'<script src="/demo.js"></script></body></html>',
+            {'content-type': 'text/html'},
+        ),
+        JS_DEMO_SCRIPT: (
+            200,
+            b'var t = document.getElementById("title"); t.textContent = "Scripted page";'
+            b'var list = document.getElementById("list");'
+            b'var items = ["Inline DOM updates", "External script loaded", "Timers ran"];'
+            b'for (var i = 0; i < items.length; i++) {'
+            b'  var li = document.createElement("li"); li.textContent = items[i]; list.appendChild(li);'
+            b'}'
+            b'var note = document.getElementById("note");'
+            b'setTimeout(function () { note.textContent = "The page changed itself."; }, 40);',
+            {'content-type': 'application/javascript'},
+        ),
     }
 
 

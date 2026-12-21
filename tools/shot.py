@@ -5,14 +5,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from harness import Host
-from demo import ARTICLE, HOME, PORTAL, router, routes, workdir
+from demo import ACID3, JS_DEMO, router, routes, workdir
 
 SHOTS = ROOT / 'screenshots'
+ADDRESS = (200, 32)
 
 
 def pump(host, ms=5000):
     for _ in range(max(1, ms // 100)):
         host.advance(100)
+
+
+def swipe(host, dy=-450):
+    host.fire('pointer', 'down', 240, 420)
+    host.fire('pointer', 'up', 240, 420 + dy, 'swipe')
+    host.draw()
 
 
 def shot(host, name):
@@ -30,18 +37,16 @@ def main():
     host.tap_label('English 7,275,000+ articles')
     pump(host)
     shot(host, '02-article.png')
-    host.tap_label('Next')
-    host.draw()
+    swipe(host, -380)
     shot(host, '03-article-history.png')
 
     search = Host(ROOT, workdir(), net=router(routes()))
     pump(search)
-    for _ in range(4):
+    for _ in range(8):
         search.draw()
         if search.find_text('search'):
             break
-        search.tap_label('Next')
-        search.draw()
+        swipe(search, -450)
     search.tap_label('search')
     search.type_text('web browser')
     pump(search)
@@ -55,10 +60,17 @@ def main():
 
     acid = Host(ROOT, workdir(), net=router(routes()))
     pump(acid)
-    acid.tap(100, 30)
-    acid.type_text('acid3.acidtests.org')
-    pump(acid)
+    acid.tap(*ADDRESS)
+    acid.type_text('http://acid3.acidtests.org/')
+    pump(acid, 8000)
     shot(acid, '06-acid3.png')
+
+    scripted = Host(ROOT, workdir(), net=router(routes()))
+    pump(scripted)
+    scripted.tap(*ADDRESS)
+    scripted.type_text(JS_DEMO)
+    pump(scripted, 3000)
+    shot(scripted, '07-javascript.png')
 
 
 if __name__ == '__main__':

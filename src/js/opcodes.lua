@@ -1,0 +1,91 @@
+if package and package.loaded and package.loaded['src/js/opcodes.lua'] then
+  return package.loaded['src/js/opcodes.lua']
+end
+
+-- Numeric opcodes shared by the JS compiler and VM.
+local Op = {}
+local names = {
+  'PUSH_UNDEF',
+  'PUSH_NULL',
+  'PUSH_TRUE',
+  'PUSH_FALSE',
+  'PUSH_NUM',
+  'PUSH_STR',
+  'PUSH_REGEX',
+  'POP',
+  'DUP',
+  'SWAP',
+  'ROT3',
+  'GET_VAR',
+  'SET_VAR',
+  'DECL_VAR',
+  'DELETE_VAR',
+  'TYPEOF_VAR',
+  'GET_PROP',
+  'GET_PROP_KEEP',
+  'SET_PROP',
+  'DEL_PROP',
+  'GET_ELEM',
+  'GET_ELEM_KEEP',
+  'SET_ELEM',
+  'DEL_ELEM',
+  'NEW_OBJECT',
+  'NEW_ARRAY',
+  'INIT_PROP',
+  'ARRAY_PUSH',
+  'GET_THIS',
+  'MAKE_FUNCTION',
+  'CALL',
+  'NEW',
+  'RETURN',
+  'JFALSE',
+  'JTRUE',
+  'JUMP',
+  'JNULLISH',
+  'ADD',
+  'SUB',
+  'MUL',
+  'DIV',
+  'MOD',
+  'POW',
+  'EQ',
+  'NEQ',
+  'SEQ',
+  'SNEQ',
+  'LT',
+  'LE',
+  'GT',
+  'GE',
+  'BAND',
+  'BOR',
+  'BXOR',
+  'SHL',
+  'SHR',
+  'USHR',
+  'NEG',
+  'POS',
+  'NOT',
+  'BITNOT',
+  'TYPEOF',
+  'VOID',
+  'IN',
+  'INSTANCEOF',
+  'THROW',
+  'TRY',
+  'END_TRY',
+  'CATCH_STORE',
+  'ENUM_KEYS',
+  'ENUM_VALUES',
+  'GET_METHOD',
+  'PUSH_SCOPE',
+  'POP_SCOPE',
+}
+for i, name in ipairs(names) do
+  Op[name] = i
+end
+Op.NAMES = names
+if package and package.loaded then
+  package.loaded['src/js/opcodes.lua'] = Op
+end
+
+return Op

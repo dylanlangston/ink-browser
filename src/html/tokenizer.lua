@@ -53,6 +53,20 @@ local KEEP_ATTRS = {
   title = true,
   ['aria-label'] = true,
   ['data-src'] = true,
+  onload = true,
+  onclick = true,
+  onerror = true,
+  onchange = true,
+  oninput = true,
+  onsubmit = true,
+  onkeydown = true,
+  onkeyup = true,
+  onmousedown = true,
+  onmouseup = true,
+  onmouseover = true,
+  onmouseout = true,
+  onfocus = true,
+  onblur = true,
 }
 
 local function parse_attrs(s, at, stop)
@@ -142,7 +156,11 @@ function Tokenizer.run(ctx, name, h)
 
   local function emit(text, tag)
     if text ~= '' then
-      h.text(Entities.decode(text), tag)
+      if tag == 'script' or tag == 'style' or tag == 'svg' then
+        h.text(text, tag)
+      else
+        h.text(Entities.decode(text), tag)
+      end
     end
   end
 
@@ -232,6 +250,10 @@ function Tokenizer.run(ctx, name, h)
         elseif buf:sub(pos, pos + 1) == '<!' or buf:sub(pos, pos + 1) == '<?' then
           local gt = buf:find('>', pos + 2, true)
           if gt then
+            local chunk = buf:sub(pos, gt)
+            if h.doctype and chunk:lower():match('^<!doctype') then
+              h.doctype(chunk)
+            end
             pos = gt + 1
           elseif not eof then
             read_more()

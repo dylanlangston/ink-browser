@@ -6,13 +6,16 @@ end
 local S = {
   hits = {},
   history = {},
+  forward = {},
   loading = false,
   scroll = 0,
   url = '',
   title = '',
   width = 480,
   height = 800,
-  content_h = 692,
+  content_h = 736,
+  menu = false,
+  js_step = false,
 }
 
 if package and package.loaded then

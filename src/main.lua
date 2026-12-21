@@ -31,8 +31,9 @@ function on_load(ctx)
   Async.bind(ctx)
   LOG.init(ctx)
   LOG.set_level('info')
-  S.hits, S.history = {}, {}
+  S.hits, S.history, S.forward = {}, {}, {}
   S.scroll, S.doc, S.loading, S.error = 0, nil, false, nil
+  S.menu, S.js_step, S.js_page, S.js_gate, S.js_debug = false, false, nil, nil, nil
   local sw, sh = 480, 800
   pcall(function()
     if ctx.screen then
@@ -83,6 +84,14 @@ local function input(ctx, ev)
   end
   if ev.type ~= 'pointer' then
     return
+  end
+  if S.js_gate then
+    if ev.phase == 'up' then
+      local resume = S.js_gate
+      S.js_gate = nil
+      resume()
+    end
+    return true
   end
   local x = (ev.x or 0) - (S.inset and S.inset.left or 0)
   local y = (ev.y or 0) - (S.inset and S.inset.top or 0)

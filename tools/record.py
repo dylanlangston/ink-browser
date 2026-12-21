@@ -40,6 +40,20 @@ def pump(host, ms=5000):
         host.advance(100)
 
 
+def swipe(host, dy=-450):
+    host.fire('pointer', 'down', 240, 420)
+    host.fire('pointer', 'up', 240, 420 + dy, 'swipe')
+    host.draw()
+
+
+def search_visible(host):
+    for _ in range(8):
+        host.draw()
+        if host.find_text('search'):
+            return
+        swipe(host, -450)
+
+
 def browse_flow():
     host = Host(ROOT, workdir(), net=router(routes()))
     pump(host)
@@ -48,11 +62,9 @@ def browse_flow():
     host.tap_label('English 7,275,000+ articles')
     pump(host)
     rec.snap()
-    host.tap_label('Next')
-    host.draw()
+    swipe(host, -380)
     rec.snap()
-    host.tap_label('Prev')
-    host.draw()
+    swipe(host, 380)
     rec.snap()
     host.key('back')
     pump(host)
@@ -64,12 +76,7 @@ def search_flow():
     host = Host(ROOT, workdir(), net=router(routes()))
     pump(host)
     rec = Recorder(host)
-    for _ in range(4):
-        host.draw()
-        if host.find_text('search'):
-            break
-        host.tap_label('Next')
-        host.draw()
+    search_visible(host)
     rec.snap()
     host.tap_label('search')
     host.type_text('web browser')
@@ -153,26 +160,20 @@ def demo_flow():
     snap('A small web browser', 'Open m.wikipedia.com and read text-first pages on your e-reader.')
     host.tap_label('English 7,275,000+ articles')
     pump(host)
-    snap('Follow links', 'Tap underlined links; the chevron or Back key takes you back.')
-    host.tap_label('Next')
-    host.draw()
-    snap('Lightweight pages', 'Drag or tap Prev/Next to read comfortably on the e-ink screen.')
+    snap('Follow links', 'Tap underlined links; the chevrons or Back key move through history.')
+    swipe(host, -380)
+    snap('Swipe to read', 'Drag or swipe to scroll. A single minimal bar keeps the page front and centre.')
 
     search = Host(ROOT, workdir(), net=router(routes()))
     pump(search)
-    for _ in range(4):
-        search.draw()
-        if search.find_text('search'):
-            break
-        search.tap_label('Next')
-        search.draw()
+    search_visible(search)
     search.tap_label('search')
     search.type_text('web browser')
     pump(search)
-    snap('Search', 'Use the page search box, or type an address or words in the bar at the top.', search)
+    snap('Search', 'Use a page search box, or type an address or words in the URL bar.', search)
     search.tap_label('Web browser')
     pump(search)
-    snap('Read the result', 'A tap opens the article; every page stays a stream of text and links.', search)
+    snap('Read the result', 'A tap opens the article; pages stay a stream of text and links.', search)
 
     dark = Host(ROOT, workdir(), net=router(routes()), dark=True)
     pump(dark)

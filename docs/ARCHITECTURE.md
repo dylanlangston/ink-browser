@@ -12,6 +12,14 @@ URL input / link
 Browser.load ──► Net.get (redirects, busy retries, saved response)
    │
    ▼  p_<n>.tmp (up to 2 MB)
+   │
+   ├─ if HTML <= 256 KB and contains <script>:
+   │    DOM.build ──► JSVM (bytecode compile + sliced execution)
+   │       ├─ inline scripts + downloaded external scripts
+   │       ├─ DOM APIs, events, document.write, timers
+   │       └─ mutated DOM serialized back to HTML
+   │
+   ▼
 Parser.parse
    ├─ prescan: collect <style> blocks + detect <main>
    ├─ Tokenizer.run: streaming tokens in 32 KB buffers
@@ -19,7 +27,7 @@ Parser.parse
    └─ Layout: wrap words into positioned lines, link spans, image boxes
    │
    ▼
-S.doc ──► View.draw (content, then chrome overlay)
+S.doc ──► View.draw (content, then minimal top bar / menu)
    │
    └─► Images.start: background downloads/decodes, bounded to 6 images
 ```
@@ -30,8 +38,9 @@ S.doc ──► View.draw (content, then chrome overlay)
   `on_leave`) and pointer/key dispatch. Hits are tested topmost-first.
 - **`src/state.lua`** is the single `S` table: current document, history, URL,
   loading/error state, scroll offset, hit regions.
-- **`src/browser.lua`** handles navigation, redirect final URLs, history,
-  address editing, GET form submission, scrolling and page-step math.
+- **`src/browser.lua`** handles navigation, forward/back history, redirect
+  final URLs, address editing, GET form submission, scrolling, page loading,
+  external script downloads, JS timers/stepping and DOM re-renders.
 - **`src/net.lua`** wraps `ctx.net:request`: one in-flight request, `busy`
   retry timer, manual redirect handling, saved-file size checks, error mapping
   and cancellation.
@@ -52,8 +61,13 @@ S.doc ──► View.draw (content, then chrome overlay)
 - **`src/images.lua`** downloads image URLs sequentially, decodes small
   JPEG/PNG/BMP with the host decoder and larger/WebP/GIF with the Lua codecs,
   tracks live images and releases them on navigation.
-- **`src/view.lua`** draws content and chrome with the host canvas proxy and
-  registers hit regions for links, form fields, images, buttons and scrolling.
+- **`src/js/*`** is the Lua JavaScript subset: `lexer.lua`, `compiler.lua`
+  (single-pass bytecode compiler), `values.lua` (value/object/operator model),
+  `builtins.lua`, `vm.lua` (resumable stack VM with call frames and catch
+  handlers) and `dom.lua` (bounded DOM builder/serializer plus JS DOM bridge).
+- **`src/view.lua`** draws the minimal top bar (back/forward chevrons, URL pill
+  with globe and stop/reload, menu dots), the menu/JS-step overlay, page
+  content, links and forms, and registers hit regions.
 - **Foundation modules**: `src/async.lua` (cooperative sliced tasks),
   `src/stream.lua` (64 KB-safe file I/O), `src/guard.lua`, `src/log.lua`,
   `src/ui/text.lua`, `src/ui/canvas.lua`, and `src/image/*` codecs.
@@ -87,5 +101,11 @@ raw HTML is never retained after parsing.
   skipped so the 6-image per-page budget goes to content.
 - CSS is evaluated in a prescan so styles that appear after `<main>` (common
   in server-rendered portals) still apply to elements earlier in the document.
-- Linked stylesheets are not fetched yet. The Acid3 page intentionally renders
-  its "Scripting must be enabled" fallback; there is no JS engine.
+- Pages with scripts use the DOM path only up to 256 KB; larger pages keep the
+  fast streaming path. Script caps: 192 KB per script, 12 scripts and 200 KB
+  total per page, 80k bytecode instructions compiled, 1M VM steps per script,
+  400 timer callbacks and 20 DOM re-renders.
+- External scripts are fetched with the normal saved-file network path and
+  executed in document order; syntax/runtime errors are logged and skipped.
+- The Acid3 suite executes and currently scores 60/100 in the host harness; the
+  remaining DOM/CSSOM/SVG/Range/RegExp surface is documented in the README.

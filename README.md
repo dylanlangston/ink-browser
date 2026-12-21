@@ -18,7 +18,8 @@ Wikipedia portal) and Wikipedia article pages.
 
 |  |  |  |
 |---|---|---|
-| <img src="screenshots/03-article-history.png" width="160" alt="Article features and links"><br>Long articles | <img src="screenshots/05-dark-mode.png" width="160" alt="Dark mode"><br>Dark mode | <img src="screenshots/06-acid3.png" width="160" alt="Acid3 test page with its scripting fallback"><br>Acid3 fallback |
+| <img src="screenshots/03-article-history.png" width="160" alt="Article features and links"><br>Long articles | <img src="screenshots/05-dark-mode.png" width="160" alt="Dark mode"><br>Dark mode | <img src="screenshots/06-acid3.png" width="160" alt="Acid3 test page running in Ink Browser with a 60/100 score"><br>Acid3 (60/100) |
+| <img src="screenshots/07-javascript.png" width="160" alt="A scripted page changed by inline and external JavaScript"><br>Scripted page | | |
 
 | Browse and read | Search |
 |---|---|
@@ -29,16 +30,25 @@ Wikipedia portal) and Wikipedia article pages.
 - **Real HTTP/HTTPS over the host network API**: redirects, saved-page
   streaming for pages larger than the 128 KB in-memory response cap, and
   cancellation.
-- **A streaming HTML reader**: no DOM is built; tags become a bounded,
-  positioned line layout as they are tokenized. `<main>` is preferred when a
-  page has one, with a full-body fallback.
+- **A streaming HTML reader**: tags become a bounded, positioned line layout as
+  they are tokenized. `<main>` is preferred when a page has one, with a
+  full-body fallback. Pages with inline scripts use a bounded DOM bridge and
+  serialize back to the same layout path.
+- **A JavaScript subset and DOM**: a Lua bytecode compiler and resumable VM
+  supports ES5-style values, closures, prototypes, arrays, objects, strings,
+  JSON, basic RegExp/Date, errors, `try`/`catch` and a small DOM API. Inline
+  scripts and same-page external `<script src>` files are downloaded and run
+  in order, with timers, event listeners and `document.write`; DOM changes
+  re-render the page. Script size, instruction and timer caps keep runaway
+  scripts inside the heap and watchdog budget.
 - **A small CSS subset**: compound selectors (`tag`, `.class`, `#id`) and
   `display`, `visibility`, `font-size`, `text-align` and `white-space` rules
   from inline styles and `<style>` blocks. Linked stylesheets and full CSS
   layout are not implemented.
-- **Navigation**: tap links (underlined), drag or Prev/Next to scroll, a URL
-  bar for addresses or Wikipedia search, reload, back chevron and the host's
-  back key.
+- **Navigation**: one minimal top bar with back/forward chevrons, a rounded
+  URL pill with a globe and an in-pill stop/reload control, and a menu with
+  Home, Reload and a **Step JS** debug toggle. Tap links to follow them, drag
+  or swipe to scroll, and use the host's back key or chevron for history.
 - **Lightweight forms**: single-line text/search inputs submit GET forms with
   hidden fields and selected `<select>` defaults — enough for the Wikipedia
   portal search.
@@ -50,13 +60,19 @@ Wikipedia portal) and Wikipedia article pages.
 
 ## Not in this baseline
 
-- No JavaScript engine. Wikipedia's server-rendered pages are readable without
-  it. Porting mquickjs to Lua is not practical inside the InkApp code/heap
-  budgets; a JS VM alone would also not make Acid3 pass because it also needs a
-  full DOM, CSSOM, SVG, canvas and event model. Loading the Acid3 page shows its
-  "Scripting must be enabled" fallback ([see the screenshot](screenshots/06-acid3.png)),
-  which is the honest result for this browser.
+- **JavaScript is a practical subset, not a complete browser engine.** Modern
+  bundle syntax such as arrow functions, classes, modules, async/await and
+  template literals is rejected (scripts that fail to compile are skipped and
+  logged). There are no getters/setters, no full RegExp engine, no
+  `NodeIterator`/`TreeWalker`/`Range`, no SVG/canvas, and external scripts are
+  limited to 192 KB each / 12 scripts per page.
+- **Acid3 runs** with the built-in suite and currently scores **60/100** in the
+  host test harness ([screenshot](screenshots/06-acid3.png)). It needs the
+  remaining DOM/CSSOM/SVG/RegExp features above to go higher; the score is
+  shown honestly rather than hidden.
 - No linked stylesheets, full CSS box model, flex/grid, tables-as-grid or SVG.
+- Single-step JS mode pauses before each bytecode instruction and advances one
+  instruction per tap (menu → Step JS); it is meant for debugging small pages.
 - No cookies/auth UI yet (the network layer supports basic auth headers).
 - No tabbed browsing; history stores URLs and scroll positions and refetches a
   page when going back.

@@ -1,11 +1,10 @@
--- Drawing the browser page, chrome buttons and hit regions.
+-- Drawing the browser page, minimal top bar and hit regions.
 local S = dofile('src/state.lua')
 local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
 
 local View = {}
 View.TOP = 64
-View.BOTTOM = 40
 View.M = 16
 
 local FONT_OPTS = setmetatable({}, { __mode = 'k' })
@@ -32,6 +31,8 @@ local function error_text(err)
     return 'The server needs a sign-in.'
   elseif err == 'io_error' then
     return 'Could not read the downloaded page.'
+  elseif err == 'stopped' then
+    return 'Loading stopped.'
   end
   local code = tostring(err or ''):match('^http_(%d+)$')
   if code then
@@ -40,39 +41,189 @@ local function error_text(err)
   return 'Could not open this page (' .. tostring(err) .. ').'
 end
 
-local function draw_top(g, fonts, title, subtitle, opts)
-  g:rect(0, 0, S.w, View.TOP, { fill = true, color = 0 })
-  if opts.back then
-    local cx, cy = 16, 18
-    g:line(cx + 12, cy, cx, cy + 12, { line_width = 3 })
-    g:line(cx, cy + 12, cx + 12, cy + 24, { line_width = 3 })
+local function chevron(g, x, cy, dir, enabled)
+  local w = enabled and 3 or 1
+  local dx = dir == 'back' and 6 or -6
+  g:line(x + dx, cy - 10, x - dx, cy, { line_width = w })
+  g:line(x - dx, cy, x + dx, cy + 10, { line_width = w })
+end
+
+local function globe(g, cx, cy, r)
+  g:circle(cx, cy, r, { line_width = 2 })
+  g:line(cx, cy - r, cx, cy + r, { line_width = 1 })
+  g:line(cx - r, cy, cx + r, cy, { line_width = 1 })
+  local h = math.floor(r * 0.55)
+  local half = math.floor(math.sqrt(r * r - h * h))
+  g:line(cx - half, cy - h, cx + half, cy - h, { line_width = 1 })
+  g:line(cx - half, cy + h, cx + half, cy + h, { line_width = 1 })
+end
+
+local function reload_icon(g, cx, cy, loading)
+  if loading then
+    g:line(cx - 7, cy - 7, cx + 7, cy + 7, { line_width = 3 })
+    g:line(cx + 7, cy - 7, cx - 7, cy + 7, { line_width = 3 })
+    return
+  end
+  local r = 9
+  local a0, a1 = math.rad(40), math.rad(320)
+  local pts = {}
+  for i = 0, 14 do
+    local ang = a0 + (a1 - a0) * i / 14
+    pts[#pts + 1] = math.floor(cx + math.cos(ang) * r + 0.5)
+    pts[#pts + 1] = math.floor(cy + math.sin(ang) * r + 0.5)
+  end
+  g:polyline(pts, { line_width = 2 })
+  local ex, ey = cx + math.cos(a1) * r, cy + math.sin(a1) * r
+  for _, off in ipairs({ -0.55, 0.55 }) do
+    local ang = a1 + math.pi + off
+    g:line(
+      math.floor(ex + 0.5),
+      math.floor(ey + 0.5),
+      math.floor(ex + math.cos(ang) * 8 + 0.5),
+      math.floor(ey + math.sin(ang) * 8 + 0.5),
+      { line_width = 2 }
+    )
+  end
+end
+
+local function draw_top(g, fonts)
+  local w, h = S.w, View.TOP
+  g:rect(0, 0, w, h, { fill = true, color = 0 })
+  local cy = math.floor(h / 2)
+  local can_back = #S.history > 0
+  local can_forward = #S.forward > 0
+  chevron(g, 24, cy, 'back', can_back)
+  chevron(g, 72, cy, 'forward', can_forward)
+  if can_back then
     S.hits[#S.hits + 1] = {
-      x = 4,
+      x = 2,
       y = 4,
-      w = 42,
-      h = View.TOP - 8,
+      w = 44,
+      h = h - 8,
       action = function()
         Browser.back()
       end,
     }
   end
-  local left = opts.back and 46 or View.M
-  local right = S.w - (opts.action_label and 90 or View.M)
-  local tw = math.max(40, right - left)
-  local title_font = fonts.medium or fonts.medium
-  g:text(left, 8, Text.short(title_font, title or '', tw), opts_for(title_font))
-  local small = fonts.small
-  g:text(left, 36, Text.short(small, subtitle or '', tw), opts_for(small))
-  if opts.action_label and opts.action then
-    local bw, bh = 76, 36
-    local bx, by = S.w - View.M - bw, 14
-    g:rect(bx, by, bw, bh, { radius = 8, line_width = 2 })
-    local label = opts.action_label
-    local lw = Text.width(small, label)
-    g:text(bx + math.floor((bw - lw) / 2), by + 8, label, opts_for(small))
-    S.hits[#S.hits + 1] = { x = bx, y = by, w = bw, h = bh, action = opts.action }
+  if can_forward then
+    S.hits[#S.hits + 1] = {
+      x = 50,
+      y = 4,
+      w = 44,
+      h = h - 8,
+      action = function()
+        Browser.forward()
+      end,
+    }
   end
-  g:line(0, View.TOP - 1, S.w, View.TOP - 1, { line_width = 1 })
+  local px, py, pw, ph = 96, 9, w - 96 - 46, 46
+  local radius = math.floor(ph / 2)
+  g:rect(px, py, pw, ph, { radius = radius, line_width = 2 })
+  globe(g, px + 24, py + radius, 10)
+  local loading = S.loading == true
+  local url = (loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
+  local small = fonts.small
+  local text_x = px + 44
+  local text_w = math.max(40, pw - 44 - 44)
+  g:text(
+    text_x,
+    py + math.floor((ph - (small.line_height or 20)) / 2) + 1,
+    Text.short(small, url, text_w),
+    opts_for(small)
+  )
+  local btn_x = px + pw - 42
+  reload_icon(g, btn_x + 21, py + radius, loading)
+  S.hits[#S.hits + 1] = {
+    x = px,
+    y = 6,
+    w = pw - 42,
+    h = h - 12,
+    action = function()
+      Browser.edit_url()
+    end,
+  }
+  S.hits[#S.hits + 1] = {
+    x = btn_x,
+    y = py,
+    w = 42,
+    h = ph,
+    action = function()
+      if S.loading then
+        Browser.stop()
+      else
+        Browser.reload()
+      end
+    end,
+  }
+  local mx = w - 46
+  for i = -1, 1 do
+    g:circle(w - 24, cy + i * 10, 2, { line_width = 3 })
+  end
+  S.hits[#S.hits + 1] = {
+    x = mx,
+    y = 6,
+    w = 44,
+    h = h - 12,
+    action = function()
+      Browser.toggle_menu()
+    end,
+  }
+  g:line(0, h - 1, w, h - 1, { line_width = 1 })
+end
+
+local function draw_menu(g, fonts)
+  if not S.menu then
+    return
+  end
+  S.hits[#S.hits + 1] = {
+    x = 0,
+    y = View.TOP,
+    w = S.w,
+    h = S.h - View.TOP,
+    action = function()
+      Browser.close_menu()
+    end,
+  }
+  local items = {
+    {
+      label = 'Home',
+      fn = function()
+        Browser.home()
+      end,
+    },
+    {
+      label = 'Reload',
+      fn = function()
+        Browser.reload()
+      end,
+    },
+    {
+      label = S.js_step and 'Step JS: on' or 'Step JS: off',
+      fn = function()
+        Browser.toggle_js_step()
+      end,
+    },
+  }
+  local pw, row_h = 156, 42
+  local px, py = S.w - pw - View.M, View.TOP + 4
+  local ph = #items * row_h + 8
+  g:rect(px, py, pw, ph, { radius = 8, fill = true, color = 0 })
+  g:rect(px, py, pw, ph, { radius = 8, line_width = 2 })
+  local small = fonts.small
+  for i, item in ipairs(items) do
+    local y = py + 4 + (i - 1) * row_h
+    g:text(px + 16, y + 10, item.label, opts_for(small))
+    if i < #items then
+      g:line(px + 10, y + row_h, px + pw - 10, y + row_h, { line_width = 1 })
+    end
+    S.hits[#S.hits + 1] = {
+      x = px,
+      y = y,
+      w = pw,
+      h = row_h,
+      action = item.fn,
+    }
+  end
 end
 
 local function draw_content(g, fonts, doc)
@@ -192,42 +343,6 @@ local function draw_content(g, fonts, doc)
   end
 end
 
-local function draw_footer(g, fonts)
-  local y = S.h - View.BOTTOM
-  g:rect(0, y, S.w, View.BOTTOM, { fill = true, color = 0 })
-  g:line(0, y, S.w, y, { line_width = 1 })
-  local small = fonts.small
-  local bw, bh = 84, 30
-  local by = y + 5
-  g:rect(View.M, by, bw, bh, { radius = 7, line_width = 2 })
-  local prev = 'Prev'
-  g:text(View.M + math.floor((bw - Text.width(small, prev)) / 2), by + 4, prev, opts_for(small))
-  S.hits[#S.hits + 1] = {
-    x = View.M,
-    y = by,
-    w = bw,
-    h = bh,
-    action = function()
-      Browser.page(-1)
-    end,
-  }
-  local nx = S.w - View.M - bw
-  g:rect(nx, by, bw, bh, { radius = 7, line_width = 2 })
-  local next_label = 'Next'
-  g:text(nx + math.floor((bw - Text.width(small, next_label)) / 2), by + 4, next_label, opts_for(small))
-  S.hits[#S.hits + 1] = {
-    x = nx,
-    y = by,
-    w = bw,
-    h = bh,
-    action = function()
-      Browser.page(1)
-    end,
-  }
-  local pct = tostring(Browser.percent()) .. '%'
-  g:text(math.floor((S.w - Text.width(small, pct)) / 2), by + 4, pct, opts_for(small))
-end
-
 local function draw_center(g, fonts, title, subtitle, button_label, action)
   local large = fonts.large or fonts.medium
   local small = fonts.small
@@ -243,7 +358,7 @@ local function draw_center(g, fonts, title, subtitle, button_label, action)
   end
   if button_label and action then
     local bw, bh = 160, 44
-    local bx, by = math.floor((S.w - bw) / 2), math.min(y + 28, S.h - View.BOTTOM - 80)
+    local bx, by = math.floor((S.w - bw) / 2), math.min(y + 28, S.h - 80)
     g:rect(bx, by, bw, bh, { radius = 10, line_width = 2 })
     local lw = Text.width(fonts.medium, button_label)
     g:text(bx + math.floor((bw - lw) / 2), by + 9, button_label, opts_for(fonts.medium))
@@ -251,62 +366,34 @@ local function draw_center(g, fonts, title, subtitle, button_label, action)
   end
 end
 
+local function draw_step_overlay(g, fonts)
+  if not (S.js_gate and S.js_debug) then
+    return
+  end
+  local y = S.h - 36
+  g:rect(0, y, S.w, 36, { fill = true, color = 0 })
+  g:line(0, y, S.w, y, { line_width = 1 })
+  local small = fonts.small
+  local label = 'JS step ' .. tostring(S.js_debug.steps or 0) .. ' — tap to step'
+  g:text(View.M, y + 8, label, opts_for(small))
+end
+
 function View.draw(g)
   local fonts = S.fonts
   S.hits = S.hits or {}
-  S.content_h = math.max(60, S.h - View.TOP - View.BOTTOM)
+  S.content_h = math.max(60, S.h - View.TOP)
   if S.doc then
-    local title = S.doc.title ~= '' and S.doc.title or 'Ink Browser'
-    local subtitle = (S.url or ''):gsub('^https?://', ''):gsub('/$', '')
     draw_content(g, fonts, S.doc)
-    draw_top(g, fonts, title, subtitle, {
-      back = #S.history > 0,
-      action_label = 'Reload',
-      action = function()
-        Browser.reload()
-      end,
-    })
-    S.hits[#S.hits + 1] = {
-      x = 46,
-      y = 4,
-      w = math.max(40, S.w - 46 - 90),
-      h = View.TOP - 8,
-      action = function()
-        Browser.edit_url()
-      end,
-    }
-    draw_footer(g, fonts)
   elseif S.error then
-    draw_top(g, fonts, 'Ink Browser', (S.error_url or S.url or ''):gsub('^https?://', ''), {
-      back = #S.history > 0,
-    })
-    S.hits[#S.hits + 1] = {
-      x = View.M,
-      y = 4,
-      w = S.w - 2 * View.M,
-      h = View.TOP - 8,
-      action = function()
-        Browser.edit_url()
-      end,
-    }
     draw_center(g, fonts, 'Could not open page', error_text(S.error), 'Retry', function()
       Browser.reload()
     end)
   else
-    draw_top(g, fonts, 'Ink Browser', (S.loading_url or S.url or ''):gsub('^https?://', ''), {
-      back = #S.history > 0,
-    })
-    S.hits[#S.hits + 1] = {
-      x = View.M,
-      y = 4,
-      w = S.w - 2 * View.M,
-      h = View.TOP - 8,
-      action = function()
-        Browser.edit_url()
-      end,
-    }
     draw_center(g, fonts, 'Loading…', S.loading_url or S.url or '', nil, nil)
   end
+  draw_top(g, fonts)
+  draw_menu(g, fonts)
+  draw_step_overlay(g, fonts)
 end
 
 return View

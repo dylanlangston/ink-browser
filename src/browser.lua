@@ -1,10 +1,14 @@
--- Navigation, page loading and document lifetime.
+-- Navigation, page loading, JavaScript execution and document lifetime.
 local S = dofile('src/state.lua')
 local Async = dofile('src/async.lua')
 local NET = dofile('src/net.lua')
 local URL = dofile('src/url.lua')
+local Stream = dofile('src/stream.lua')
 local Layout = dofile('src/layout.lua')
 local Parser = dofile('src/html/parser.lua')
+local DOM = dofile('src/js/dom.lua')
+local JSVM = dofile('src/js/vm.lua')
+local JSV = JSVM.V
 local Images = dofile('src/images.lua')
 local LOG = dofile('src/log.lua')
 
@@ -13,8 +17,17 @@ local Browser = {}
 Browser.HOME = 'https://m.wikipedia.com/'
 Browser.MAX_PAGE_BYTES = 2097152
 Browser.MAX_HISTORY = 50
+Browser.MAX_JS_PAGE_BYTES = 262144
+Browser.MAX_SCRIPT_BYTES = 196608
+Browser.MAX_TOTAL_SCRIPT_BYTES = 204800
+Browser.MAX_SCRIPTS = 12
+Browser.MAX_SCRIPT_INSTRUCTIONS = 80000
+Browser.MAX_SCRIPT_STEPS = 1000000
+Browser.MAX_TIMER_RUNS = 400
+Browser.MAX_TIMER_FIRES = 160
+Browser.MAX_RERENDERS = 32
 
-local job, gen, counter = nil, 0, 0
+local job, gen, counter, render_counter = nil, 0, 0, 0
 
 local function invalidate()
   if S.ctx then
@@ -30,11 +43,42 @@ local function remove(name)
   end
 end
 
+local function write_file(name, text)
+  local files = S.ctx.files
+  local chunk = 200000
+  if #text <= chunk then
+    files:write(name, text)
+    return
+  end
+  files:write(name, text:sub(1, chunk))
+  local at = chunk
+  while at < #text do
+    local part = text:sub(at + 1, math.min(#text, at + chunk))
+    files:append(name, part)
+    at = at + #part
+  end
+end
+
+local function read_file(name, size)
+  local reader = Stream.reader(S.ctx, name)
+  local parts, at = {}, 0
+  while at < size do
+    Async.checkpoint()
+    local chunk = reader:read(math.min(Stream.CHUNK, size - at))
+    if not chunk or chunk == '' then
+      break
+    end
+    parts[#parts + 1] = chunk
+    at = at + #chunk
+  end
+  return table.concat(parts)
+end
+
 local function max_scroll()
   if not S.doc then
     return 0
   end
-  return math.max(0, S.doc.height - (S.content_h or 692) + 16)
+  return math.max(0, S.doc.height - (S.content_h or 736) + 16)
 end
 
 local function edit_text(title, text, cb)
@@ -51,6 +95,25 @@ local function edit_text(title, text, cb)
   end)
 end
 
+local function now_ms()
+  local ms = 0
+  pcall(function()
+    ms = tonumber(S.ctx.clock:millis()) or 0
+  end)
+  return ms
+end
+
+local function cancel_js()
+  local page = S.js_page
+  if page then
+    page.cancelled = true
+    page.timers = {}
+    S.js_page = nil
+  end
+  S.js_gate = nil
+  S.js_debug = nil
+end
+
 function Browser.cancel()
   gen = gen + 1
   if job then
@@ -58,6 +121,323 @@ function Browser.cancel()
     job = nil
   end
   Images.cancel()
+  cancel_js()
+end
+
+local function has_scripts(filename)
+  local reader = Stream.reader(S.ctx, filename, { chunk = 32768 })
+  local tail = ''
+  while true do
+    Async.checkpoint()
+    local chunk = reader:read(32768)
+    if not chunk then
+      return false
+    end
+    local lower = (tail .. chunk):lower()
+    if lower:find('<script', 1, true) then
+      return true
+    end
+    tail = lower:sub(-8)
+  end
+end
+
+local schedule_timer
+
+local function schedule_rerender(page)
+  if page.rerender_scheduled or page.rerenders >= Browser.MAX_RERENDERS then
+    return
+  end
+  page.rerender_scheduled = true
+  pcall(S.ctx.after, S.ctx, 40, function()
+    page.rerender_scheduled = false
+    if S.js_page ~= page or page.gen ~= gen or page.cancelled then
+      return
+    end
+    if not page.dom.dirty then
+      return
+    end
+    page.rerenders = page.rerenders + 1
+    local html = DOM.serialize(page.dom)
+    render_counter = render_counter + 1
+    local rtmp = 'r' .. tostring(render_counter % 1000) .. '.tmp'
+    write_file(rtmp, html)
+    local layout = Layout.new(S.fonts, { width = S.width or 480 })
+    local doc = Parser.parse(S.ctx, rtmp, page.base, layout, { max_images = 12 })
+    remove(rtmp)
+    if S.js_page ~= page or page.gen ~= gen or page.cancelled then
+      return
+    end
+    page.dom.dirty = false
+    Images.cancel()
+    S.doc = doc
+    S.base = page.base
+    S.url = page.base
+    S.title = doc.title ~= '' and doc.title or page.base
+    S.scroll = math.min(S.scroll or 0, max_scroll())
+    invalidate()
+    Images.start()
+  end)
+end
+Browser.schedule_rerender = schedule_rerender
+
+local function prepare_js(dom, base, page_gen)
+  local page = {
+    dom = dom,
+    base = base,
+    gen = page_gen,
+    timers = {},
+    seq = 0,
+    timer_runs = 0,
+    rerenders = 0,
+    rerender_scheduled = false,
+    cancelled = false,
+  }
+  schedule_timer = function(pg, timer)
+    local delay = math.max(0, tonumber(timer.delay) or 0)
+    pcall(S.ctx.after, S.ctx, delay, function()
+      if S.js_page ~= pg or pg.gen ~= gen or pg.cancelled then
+        return
+      end
+      if pg.timers[timer.id] ~= timer then
+        return
+      end
+      if not timer.every then
+        pg.timers[timer.id] = nil
+      end
+      timer.runs = timer.runs + 1
+      pg.timer_runs = pg.timer_runs + 1
+      if pg.timer_runs > Browser.MAX_TIMER_RUNS then
+        pg.timers = {}
+        LOG.warn('js', 'timer limit reached')
+        return
+      end
+      local ok, err = pcall(pg.rt.call, timer.fn, pg.rt.global, {})
+      if not ok then
+        local ev = type(err) == 'table' and err.__js_error and err.value or err
+        LOG.warn('js', 'timer error ' .. JSV.to_string(pg.rt, ev))
+      end
+      if timer.every and timer.runs < Browser.MAX_TIMER_FIRES and pg.timers[timer.id] == timer then
+        schedule_timer(pg, timer)
+      end
+      if pg.dom.dirty then
+        schedule_rerender(pg)
+      end
+      invalidate()
+    end)
+  end
+  local rt = JSVM.new({
+    hooks = {
+      console = function(level, msg)
+        LOG.debug('js', tostring(level) .. ': ' .. tostring(msg))
+      end,
+      set_timer = function(fn, ms, every)
+        if not JSV.is_function(fn) then
+          return 0
+        end
+        page.seq = page.seq + 1
+        local id = page.seq
+        local timer = { id = id, fn = fn, delay = ms, every = every, runs = 0 }
+        page.timers[id] = timer
+        schedule_timer(page, timer)
+        return id
+      end,
+      clear_timer = function(id)
+        page.timers[tonumber(JSV.to_number(rt, id)) or -1] = nil
+      end,
+    },
+    now = now_ms,
+    invoke_limit = 200000,
+  })
+  page.rt = rt
+  DOM.install(rt, dom)
+  return page
+end
+
+local function fetch_script(url)
+  counter = counter + 1
+  local tmp = 'j' .. tostring(counter % 1000) .. '.tmp'
+  local result = Async.await(function(resolve)
+    return NET.get(S.ctx, url, {
+      headers = { ['Accept'] = 'application/javascript,text/javascript,*/*;q=0.5' },
+      save = { to = 'files', name = tmp, keep = true, max_bytes = Browser.MAX_SCRIPT_BYTES + 1 },
+      timeout_ms = 15000,
+    }, function(body, err, headers, nbytes, status, final_url)
+      resolve({ err = err, nbytes = nbytes, final = final_url })
+    end)
+  end)
+  if Async.cancelled() then
+    remove(tmp)
+    return nil
+  end
+  if not result or result.err then
+    remove(tmp)
+    LOG.debug('js', 'script fetch failed ' .. url .. ' ' .. tostring(result and result.err))
+    return nil
+  end
+  local size = 0
+  pcall(function()
+    size = tonumber(S.ctx.files:size(tmp) or 0)
+  end)
+  if size <= 0 or size > Browser.MAX_SCRIPT_BYTES then
+    remove(tmp)
+    return nil
+  end
+  local text = read_file(tmp, size)
+  remove(tmp)
+  return text
+end
+
+local function decode_base64(s)
+  local b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  s = s:gsub('%s+', '')
+  local out = {}
+  local i = 1
+  while i <= #s do
+    local a = b64:find(s:sub(i, i), 1, true)
+    local b = b64:find(s:sub(i + 1, i + 1), 1, true)
+    local c = s:sub(i + 2, i + 2) ~= '=' and b64:find(s:sub(i + 2, i + 2), 1, true) or nil
+    local d = s:sub(i + 3, i + 3) ~= '=' and b64:find(s:sub(i + 3, i + 3), 1, true) or nil
+    if not a or not b then
+      break
+    end
+    local n = (a - 1) * 262144 + (b - 1) * 4096 + ((c or 1) - 1) * 64 + ((d or 1) - 1)
+    out[#out + 1] = string.char(math.floor(n / 65536) % 256)
+    if c then
+      out[#out + 1] = string.char(math.floor(n / 256) % 256)
+    end
+    if d then
+      out[#out + 1] = string.char(n % 256)
+    end
+    i = i + 4
+  end
+  return table.concat(out)
+end
+
+local function data_uri_source(src)
+  if src:sub(1, 5):lower() ~= 'data:' then
+    return nil
+  end
+  local rest = src:sub(6)
+  local comma = rest:find(',', 1, true)
+  if not comma then
+    return nil
+  end
+  local meta = rest:sub(1, comma - 1):lower()
+  local payload = rest:sub(comma + 1)
+  payload = payload:gsub('%%(%x%x)', function(h)
+    return string.char(tonumber(h, 16))
+  end)
+  if meta:find(';base64', 1, true) then
+    return decode_base64(payload)
+  end
+  return payload
+end
+
+local function run_page_scripts(page)
+  local scripts = DOM.script_nodes(page.dom)
+  local ran, executed, total = false, 0, 0
+  for _, node in ipairs(scripts) do
+    if Async.cancelled() or page.gen ~= gen then
+      return ran
+    end
+    local attrs = node.attrs
+    local typ = tostring(attrs.type or ''):lower():gsub('%s+', '')
+    local is_js = typ == '' or typ:find('javascript', 1, true) or typ:find('ecmascript', 1, true)
+    if
+      is_js
+      and typ ~= 'module'
+      and executed < Browser.MAX_SCRIPTS
+      and total < Browser.MAX_TOTAL_SCRIPT_BYTES
+    then
+      local source, label
+      if attrs.src then
+        source = data_uri_source(attrs.src)
+        label = source and 'data:' or nil
+        if not source then
+          local url = URL.absolute(page.base, attrs.src)
+          if url then
+            source, label = fetch_script(url), url
+          end
+        end
+      else
+        source, label = DOM.text_of(node), page.base
+      end
+      if source then
+        source = source:gsub('^%s+', ''):gsub('%s+$', '')
+        if source ~= '' then
+          if #source > Browser.MAX_SCRIPT_BYTES or total + #source > Browser.MAX_TOTAL_SCRIPT_BYTES then
+            LOG.debug('js', 'skip script ' .. tostring(label) .. ' ' .. #source .. ' bytes')
+          else
+            total = total + #source
+            executed = executed + 1
+            ran = true
+            local chunk, cerr = JSVM.compile(source, { max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
+            if not chunk then
+              LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
+            else
+              local state = JSVM.start(page.rt, chunk)
+              while not state.done do
+                if Async.cancelled() or page.gen ~= gen then
+                  S.js_gate, S.js_debug = nil, nil
+                  return ran
+                end
+                if S.js_step then
+                  S.js_debug = { steps = state.steps, page = page }
+                  Async.await(function(resolve)
+                    S.js_gate = resolve
+                    return function()
+                      if S.js_gate == resolve then
+                        S.js_gate = nil
+                      end
+                    end
+                  end)
+                  if Async.cancelled() or page.gen ~= gen then
+                    return ran
+                  end
+                  JSVM.step(state, 1)
+                  invalidate()
+                else
+                  JSVM.step(state, 2000)
+                  Async.yield()
+                end
+                if state.steps > Browser.MAX_SCRIPT_STEPS then
+                  LOG.warn('js', 'step limit ' .. tostring(label))
+                  break
+                end
+              end
+              S.js_gate, S.js_debug = nil, nil
+              if state.error then
+                LOG.warn(
+                  'js',
+                  'runtime error ' .. tostring(label) .. ' ' .. JSV.to_string(page.rt, state.error)
+                )
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  if ran then
+    local body = DOM.find_first(page.dom, 'body')
+    if body and body.attrs.onload and body.attrs.onload ~= '' then
+      local ok, err = pcall(page.rt.eval_hook, body.attrs.onload)
+      if not ok then
+        local ev = type(err) == 'table' and err.__js_error and err.value or err
+        LOG.warn('js', 'onload error ' .. JSV.to_string(page.rt, ev))
+      end
+    end
+    local onload = rawget(page.rt.global.props, 'onload')
+    if JSV.is_function(onload) then
+      local ok, err = pcall(page.rt.call, onload, page.rt.global, {})
+      if not ok then
+        local ev = type(err) == 'table' and err.__js_error and err.value or err
+        LOG.warn('js', 'window.onload error ' .. JSV.to_string(page.rt, ev))
+      end
+    end
+  end
+  LOG.debug('js', 'ran ' .. tostring(executed) .. ' script(s), ' .. total .. ' bytes')
+  return ran
 end
 
 function Browser.load(url, opts)
@@ -75,6 +455,7 @@ function Browser.load(url, opts)
     if #S.history > Browser.MAX_HISTORY then
       table.remove(S.history, 1)
     end
+    S.forward = {}
   end
   if job then
     Async.cancel(job)
@@ -83,6 +464,7 @@ function Browser.load(url, opts)
   gen = gen + 1
   local mygen = gen
   Images.cancel()
+  cancel_js()
   S.doc = nil
   S.url = target
   S.title = ''
@@ -91,6 +473,7 @@ function Browser.load(url, opts)
   S.error_url = nil
   S.loading_url = target
   S.scroll = 0
+  S.menu = false
   invalidate()
   LOG.info('page', 'open ' .. target)
   counter = counter + 1
@@ -103,6 +486,7 @@ function Browser.load(url, opts)
     if mygen ~= gen then
       return
     end
+    cancel_js()
     S.loading = false
     S.error = why
     S.error_url = target
@@ -143,6 +527,25 @@ function Browser.load(url, opts)
     if size == 0 then
       return fail('empty')
     end
+    local page = nil
+    local ran = false
+    if size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp) then
+      local dom = DOM.build(S.ctx, temp, base, { max_nodes = 3500, max_text = 131072 })
+      if Async.cancelled() or mygen ~= gen then
+        return cleanup()
+      end
+      page = prepare_js(dom, base, mygen)
+      ran = run_page_scripts(page)
+      if Async.cancelled() or mygen ~= gen then
+        cleanup()
+        return
+      end
+      if ran then
+        write_file(temp, DOM.serialize(dom))
+      else
+        page = nil
+      end
+    end
     local layout = Layout.new(S.fonts, { width = S.width or 480 })
     local doc = Parser.parse(S.ctx, temp, base, layout, { max_images = 12 })
     if Async.cancelled() or mygen ~= gen then
@@ -160,6 +563,10 @@ function Browser.load(url, opts)
     S.loading = false
     S.error = nil
     S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
+    if page then
+      page.dom.dirty = false
+      S.js_page = page
+    end
     job = nil
     LOG.info('page', 'ready ' .. base .. ' ' .. #doc.lines .. ' lines')
     LOG.flush()
@@ -169,6 +576,7 @@ function Browser.load(url, opts)
     on_error = function(e)
       LOG.error('page', 'task error ' .. tostring(e))
       cleanup()
+      cancel_js()
       if mygen == gen then
         job = nil
         S.loading = false
@@ -187,6 +595,10 @@ function Browser.start()
   Browser.load(Browser.HOME, { record = false })
 end
 
+function Browser.home()
+  Browser.load(Browser.HOME, { record = true })
+end
+
 function Browser.follow(href)
   if href and href ~= '' then
     Browser.load(href, { record = true })
@@ -198,8 +610,46 @@ function Browser.back()
     return false
   end
   local entry = table.remove(S.history)
+  if S.url ~= '' then
+    S.forward[#S.forward + 1] = {
+      url = S.url,
+      title = S.title or '',
+      scroll = S.scroll or 0,
+    }
+    if #S.forward > Browser.MAX_HISTORY then
+      table.remove(S.forward, 1)
+    end
+  end
   Browser.load(entry.url, { record = false, restore = entry.scroll })
   return true
+end
+
+function Browser.forward()
+  if #S.forward == 0 then
+    return false
+  end
+  local entry = table.remove(S.forward)
+  if S.url ~= '' then
+    S.history[#S.history + 1] = {
+      url = S.url,
+      title = S.title or '',
+      scroll = S.scroll or 0,
+    }
+  end
+  Browser.load(entry.url, { record = false, restore = entry.scroll })
+  return true
+end
+
+function Browser.stop()
+  if not S.loading then
+    return
+  end
+  local url = S.loading_url or S.url
+  Browser.cancel()
+  S.loading = false
+  S.error = 'stopped'
+  S.error_url = url
+  invalidate()
 end
 
 function Browser.reload()
@@ -213,7 +663,8 @@ function Browser.reload()
 end
 
 function Browser.edit_url()
-  edit_text('Open address or search', S.url, function(value)
+  local current = S.loading and S.loading_url or S.url
+  edit_text('Open address or search', current, function(value)
     local next_url = URL.normalize_input(value)
     if next_url then
       Browser.load(next_url, { record = true })
@@ -262,19 +713,26 @@ function Browser.scroll_by(delta)
 end
 
 function Browser.page(direction)
-  local step = math.max(120, (S.content_h or 692) - 80)
+  local step = math.max(120, (S.content_h or 736) - 80)
   Browser.scroll_by(direction * step)
 end
 
-function Browser.percent()
-  if not S.doc then
-    return 0
+function Browser.toggle_menu()
+  S.menu = not S.menu
+  invalidate()
+end
+
+function Browser.close_menu()
+  if S.menu then
+    S.menu = false
+    invalidate()
   end
-  local max = max_scroll()
-  if max <= 0 then
-    return 100
-  end
-  return math.floor((S.scroll or 0) * 100 / max)
+end
+
+function Browser.toggle_js_step()
+  S.js_step = not S.js_step
+  S.menu = false
+  invalidate()
 end
 
 function Browser.leave()

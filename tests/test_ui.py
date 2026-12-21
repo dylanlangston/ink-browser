@@ -1,4 +1,5 @@
 import io
+import re
 import sys
 import tempfile
 import unittest
@@ -19,6 +20,11 @@ ARTICLE = 'https://en.wikipedia.org/'
 LOGO = 'https://www.wikipedia.org/portal/logo.png'
 SEARCH = 'https://www.wikipedia.org/search-redirect.php'
 SAFARI = 'https://upload.example.org/safari.jpg'
+BACK = (24, 32)
+FORWARD = (72, 32)
+ADDRESS = (200, 32)
+RELOAD = (413, 32)
+MENU = (456, 32)
 
 
 def fixture(name):
@@ -107,6 +113,21 @@ def text_calls(host):
     return [c for c in host.calls() if c[0] == b'text']
 
 
+def swipe(host, dy=-500):
+    host.fire('pointer', 'down', 240, 400)
+    host.fire('pointer', 'up', 240, 400 + dy, 'swipe')
+    host.draw()
+
+
+def scroll_until(host, label, tries=10):
+    for _ in range(tries):
+        host.draw()
+        if host.find_text(label):
+            return
+        swipe(host, -500)
+    raise AssertionError((label, host.texts()))
+
+
 def tap_link(host, line_part, word=None):
     host.draw()
     for c in text_calls(host):
@@ -136,7 +157,7 @@ class BrowserTest(unittest.TestCase):
         self.assertIn(PORTAL, requests)
         texts = host.texts()
         self.assertIn('Wikipedia', texts)
-        self.assertIn('www.wikipedia.org', texts)
+        self.assertIn('https://www.wikipedia.org/', texts)
         self.assertTrue(any('English 7,275,000+' in t for t in texts), texts)
         self.assertFalse(any('outside main' in t or 'outside main'.upper() in t for t in texts), texts)
         self.assertFalse(any('Footer outside main' in t for t in texts), texts)
@@ -152,31 +173,32 @@ class BrowserTest(unittest.TestCase):
         tap_link(host, 'English 7,275,000+ articles')
         pump(host)
         texts = host.texts()
-        self.assertIn('Web browser - Wikipedia', texts)
-        self.assertTrue(any('web browser' in t and 'abbreviated' in t for t in texts) or 'Web browser' in texts)
+        self.assertIn('Web browser', texts)
+        self.assertIn('https://en.wikipedia.org/', texts)
+        self.assertTrue(any('abbreviated' in t for t in texts), texts)
         self.assertFalse(any('Hidden boilerplate' in t for t in texts), texts)
-        # Follow the first paragraph link Safari.
         tap_link(host, 'A web browser', 'Safari')
         pump(host)
         self.assertTrue(any('Safari page' in t for t in host.texts()), host.texts())
         host.key('back')
         pump(host)
-        self.assertIn('Web browser - Wikipedia', host.texts())
-        # Back chevron in the header returns to the portal.
-        host.tap(22, 30)
+        self.assertIn('Web browser', host.texts())
+        # Forward chevron returns to the Safari page.
+        host.tap(*FORWARD)
         pump(host)
-        self.assertIn('Wikipedia', host.texts())
+        self.assertTrue(any('Safari page' in t for t in host.texts()), host.texts())
+        # Back chevron and host back key walk history to the portal.
+        host.tap(*BACK)
+        pump(host)
+        self.assertIn('Web browser', host.texts())
+        host.key('back')
+        pump(host)
         self.assertTrue(any('English 7,275,000+' in t for t in host.texts()))
 
     def test_search_form_submits_hidden_and_selected_fields(self):
         requests = []
         host = boot(router(portal_routes(), requests))
-        for _ in range(4):
-            host.draw()
-            if host.find_text('search'):
-                break
-            host.tap_label('Next')
-            host.draw()
+        scroll_until(host, 'search')
         host.tap_label('search')
         self.assertIsNotNone(host.pending_input)
         self.assertEqual(host.initial_text(), '')
@@ -184,21 +206,20 @@ class BrowserTest(unittest.TestCase):
         pump(host)
         self.assertTrue(any('family=wikipedia' in u and 'language=en' in u and 'search=test%20query' in u
                             for u in requests), requests)
-        self.assertIn('Search done', host.texts())
         self.assertIn('Search results page', host.texts())
 
     def test_address_bar_edits_and_reloads(self):
         requests = []
         host = boot(router(portal_routes(article_routes()), requests))
-        host.tap(100, 30)
+        host.tap(*ADDRESS)
         self.assertIsNotNone(host.pending_input)
         self.assertEqual(host.initial_text(), 'https://www.wikipedia.org/')
         host.type_text('en.wikipedia.org/wiki/Web_browser')
         pump(host)
-        self.assertIn('Web browser - Wikipedia', host.texts())
+        self.assertIn('Web browser', host.texts())
         page_url = 'https://en.wikipedia.org/wiki/Web_browser'
         before = sum(1 for u in requests if u == page_url)
-        host.tap_label('Reload')
+        host.tap(*RELOAD)
         pump(host)
         after = sum(1 for u in requests if u == page_url)
         self.assertEqual(after, before + 1, 'reload requests the page again')
@@ -211,7 +232,7 @@ class BrowserTest(unittest.TestCase):
                 {'content-type': 'text/html'}),
         })
         host = boot(router(routes, requests))
-        host.tap(100, 30)
+        host.tap(*ADDRESS)
         host.type_text('web browser')
         pump(host)
         self.assertTrue(any(u.startswith('https://en.wikipedia.org/w/index.php?search=web%20browser') for u in requests),
@@ -233,13 +254,11 @@ class BrowserTest(unittest.TestCase):
         }
         host = boot(router(routes))
         pump(host, 10000)
-        self.assertIn('Gallery', host.texts())
-        pump(host, 10000)
+        self.assertIn('Pictures', host.texts())
         images = kinds(host, 'image')
         self.assertEqual(len(images), 2, [str(c) for c in images])
         self.assertEqual(len(host.live_images), 2)
-        # Navigating away releases the runtime images.
-        host.tap(100, 30)
+        host.tap(*ADDRESS)
         host.type_text('https://example.org/other')
         pump(host)
         self.assertIn('Other page', host.texts())
@@ -255,22 +274,20 @@ class BrowserTest(unittest.TestCase):
             routes[f'https://img.example.org/{i}.png'] = (200, png(120, 80), {'content-type': 'image/png'})
         host = boot(router(routes))
         pump(host, 10000)
-        requests_to_images = sum(1 for c in host.calls() if c[0] == b'image')
-        self.assertLessEqual(requests_to_images, 6, 'only a few images render')
+        shown = len(kinds(host, 'image'))
+        self.assertLessEqual(shown, 6, 'only a few images render')
         self.assertLessEqual(len(host.live_images), 8, 'host runtime image budget respected')
 
-    def test_scroll_by_pages_and_drag(self):
+    def test_scroll_by_swipe_and_drag(self):
         paras = ''.join(f'<p>Paragraph number {i} with enough words to be visible.</p>' for i in range(80))
         page = f'<html><head><title>Long page</title></head><body><main>{paras}</main></body></html>'.encode()
         host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
         text0 = host.texts()
         self.assertTrue(any('Paragraph number 0 ' in t for t in text0), text0)
-        host.tap_label('Next')
-        host.draw()
+        swipe(host, -500)
         text1 = host.texts()
         self.assertFalse(any('Paragraph number 0 ' in t for t in text1), text1)
         self.assertNotEqual(text0, text1)
-        # Drag upward (finger moves up): content scrolls down.
         host.fire('pointer', 'down', 240, 500)
         host.fire('pointer', 'move', 240, 400)
         host.fire('pointer', 'up', 240, 400, 'tap')
@@ -293,7 +310,6 @@ class BrowserTest(unittest.TestCase):
         state['fail'] = False
         host.tap_label('Retry')
         pump(host)
-        self.assertIn('Recovered', host.texts())
         self.assertIn('Recovered page', host.texts())
 
     def test_non_html_content_explains_itself(self):
@@ -309,16 +325,6 @@ class BrowserTest(unittest.TestCase):
         host.screenshot(path)
         self.assertEqual(Image.open(path).getpixel((4, 2)), 0, 'dark background follows host')
 
-    def test_acid3_page_shows_no_scripting_fallback(self):
-        host = boot(router({
-            HOME: (301, b'', {'location': 'https://acid3.acidtests.org/'}),
-            'https://acid3.acidtests.org/': (200, fixture('acid3.html'), {'content-type': 'text/html'}),
-        }))
-        texts = host.texts()
-        self.assertIn('The Acid3 Test', texts)
-        self.assertIn('Acid3', texts)
-        self.assertTrue(any('Scripting must be enabled to use this test' in t for t in texts), texts)
-
     def test_script_style_and_malformed_markup(self):
         page = b'''<!doctype html><html><head><title>Stress</title>
 <style>.hidden{display:none} p{text-align:left}</style>
@@ -330,9 +336,102 @@ class BrowserTest(unittest.TestCase):
 line</pre></main></body></html>'''
         host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
         texts = host.texts()
-        self.assertIn('Stress', texts)
+        self.assertIn('Stress page', texts)
         self.assertTrue(any('Visible bold italic tail & entity' in t for t in texts), texts)
         self.assertFalse(any('Hidden' in t or 'ignored' in t or 'fake' in t for t in texts), texts)
+
+    def test_inline_script_updates_dom_and_links(self):
+        page = b'''<html><head><title>Before</title></head><body><main>
+<h1 id="h">Original</h1><div id="out"></div><a id="link" href="#">Link</a></main>
+<script>
+document.title = 'After JS';
+document.getElementById('h').textContent = 'Changed by JS';
+var out = document.getElementById('out');
+for (var i = 0; i < 3; i++) {
+  var p = document.createElement('p');
+  p.textContent = 'Item ' + i;
+  out.appendChild(p);
+}
+document.getElementById('link').setAttribute('href', 'https://js.example/next');
+</script></body></html>'''
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://js.example/next': (200, b'<html><body><p>Next page</p></body></html>', {'content-type': 'text/html'}),
+        }
+        host = boot(router(routes))
+        texts = host.texts()
+        self.assertIn('Changed by JS', texts)
+        for i in range(3):
+            self.assertIn(f'Item {i}', texts)
+        self.assertNotIn('Original', texts)
+        tap_link(host, 'Link')
+        pump(host)
+        self.assertIn('Next page', host.texts())
+
+    def test_external_script_and_timer_update_dom(self):
+        requests = []
+        routes = {
+            HOME: (200, b'<html><head><title>Ext</title></head><body><main><p id="x">wait</p></main>'
+                        b'<script src="/s.js"></script></body></html>', {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/s.js': (
+                200, b'var e = document.getElementById("x"); e.textContent = "from external";'
+                     b'setTimeout(function () { e.textContent += " + timer"; }, 50);',
+                {'content-type': 'application/javascript'}),
+        }
+        host = boot(router(routes, requests), dark=False)
+        pump(host, 1000)
+        self.assertIn('https://m.wikipedia.com/s.js', requests)
+        self.assertIn('from external + timer', host.texts())
+
+    def test_script_error_does_not_break_page(self):
+        page = (b'<html><body><main><p id="ok">Still here</p></main>'
+                b'<script>document.getElementById("missing").textContent = "boom";</script></body></html>')
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        self.assertIn('Still here', host.texts())
+
+    def test_js_stepping_option(self):
+        routes = portal_routes({
+            'https://js.example/step': (
+                200, b'<html><body><main><p id="out">before</p></main>'
+                     b'<script>document.getElementById("out").textContent = "stepped";</script></body></html>',
+                {'content-type': 'text/html'}),
+        })
+        host = boot(router(routes))
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Step JS: off' in t for t in host.texts()), host.texts())
+        host.tap_label('Step JS: off')
+        host.draw()
+        host.tap(*ADDRESS)
+        host.type_text('https://js.example/step')
+        host.advance(20)
+        host.draw()
+        self.assertTrue(any('JS step' in t for t in host.texts()), host.texts())
+        for _ in range(500):
+            host.tap(240, 650)
+            host.advance(5)
+            host.draw()
+            if host.find_text('stepped'):
+                break
+        self.assertIn('stepped', host.texts())
+
+    def test_acid3_executes_scripts(self):
+        host = boot(router({
+            HOME: (301, b'', {'location': 'http://acid3.acidtests.org/'}),
+            'http://acid3.acidtests.org/': (200, fixture('acid3.html'), {'content-type': 'text/html'}),
+        }))
+        texts = host.texts()
+        self.assertIn('Acid3', texts)
+        score = None
+        for t in texts:
+            m = re.search(r'(\d+)/100', t)
+            if m:
+                score = int(m.group(1))
+                break
+        self.assertIsNotNone(score, texts)
+        self.assertGreaterEqual(score, 50, 'the Lua JS subset passes a solid chunk of Acid3')
+        self.assertFalse(any('Scripting must be enabled' in t for t in texts), texts)
+        self.assertFalse(any('FAIL' == t for t in texts), texts)
 
 
 if __name__ == '__main__':
