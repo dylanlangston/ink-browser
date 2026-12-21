@@ -79,7 +79,7 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 864,192 B package (689,488 B single-file streamed code
+  sleeps. The current 866,672 B package (691,961 B single-file streamed code
   section + 172,376 B DATA) launched and rendered the suite on the same
   firmware.
 - Progressive rendering was verified on the firmware with a 242-line local
@@ -94,6 +94,11 @@ On the Licorice 26121904 emulator with the network agent:
 - Side buttons (`x4emu press left` / `press right`) scrolled the 242-line
   progressive page down and back to the top in captured screenshots; the left
   button maps to up and the right button to down on the firmware.
+- Toggling **Desktop site** on the firmware reloaded the same progressive page
+  at the 1024px virtual desktop viewport (162 lines instead of 242); the top
+  screenshot showed wide clipped lines and a horizontal swipe panned to the
+  right half of each line. The refreshed `17-desktop-site.png` and
+  `18-desktop-site-menu.png` screenshots show the wide desktop layout.
 - Diagnostics on QEMU showed the log level, line count, full log path
   `/AppFiles/inkbrowser/browser.log`, HTTP cache count/size, runtime image
   count and live `ctx.perf:info()` draw/frame figures. Tapping Export logs

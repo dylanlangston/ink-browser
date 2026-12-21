@@ -777,6 +777,66 @@ class BrowserTest(unittest.TestCase):
         self.assertNotIn('Mozilla', ua)
         self.assertNotIn('site=www.wikipedia.org', (host2.sandbox / 'settings.cfg').read_text())
 
+    def test_desktop_site_renders_wide_viewport_and_scrolls_horizontally(self):
+        page = ('<html><head><title>Wide desktop</title></head><body><main><p>'
+                + ('word ' * 120)
+                + '</p></main></body></html>').encode()
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        mobile_calls = text_calls(host)
+        mobile_lines = [c[3].decode() for c in mobile_calls if c[3].decode().startswith('word ')]
+        self.assertTrue(mobile_lines)
+        self.assertLessEqual(max(len(line) for line in mobile_lines), 48)
+
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Desktop site: off')
+        pump(host)
+        host.draw()
+        desktop_calls = text_calls(host)
+        desktop_lines = [c[3].decode() for c in desktop_calls if c[3].decode().startswith('word ')]
+        self.assertTrue(desktop_lines)
+        self.assertGreater(max(len(line) for line in desktop_lines), 70, 'desktop wraps at a wider viewport')
+
+        content = next(c for c in desktop_calls if b'word word' in c[3])
+        before_x = int(content[1])
+        host.fire('pointer', 'down', 400, 400)
+        host.fire('pointer', 'move', 200, 400)
+        host.fire('pointer', 'up', 200, 400, 'tap')
+        host.draw()
+        dragged = next(c for c in text_calls(host) if b'word word' in c[3])
+        self.assertLess(int(dragged[1]), before_x - 100, 'horizontal drag pans the desktop viewport')
+        host.fire('pointer', 'down', 400, 400)
+        host.fire('pointer', 'up', 100, 400, 'swipe')
+        host.draw()
+        swiped = next(c for c in text_calls(host) if b'word word' in c[3])
+        self.assertLess(int(swiped[1]), int(dragged[1]) - 100, 'horizontal swipe pans too')
+
+        rich_work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-desktop-rich-'))
+        rich_page = (
+            b'<html><head><title>Desktop box</title><style>'
+            b'body{margin:0} #wide{width:1200px;height:80px;background:black}'
+            b'</style></head><body><div id="wide"></div><p>Desktop box text</p></body></html>'
+        )
+        rich = Host(ROOT, rich_work, net=router({HOME: (200, rich_page, {'content-type': 'text/html'})}))
+        pump(rich)
+        fill = lambda h: next(
+            c for c in kinds(h, 'rect')
+            if c[5] is not None and tget(c[5], 'fill', False)
+            and int(c[2]) >= 64 and int(c[3]) > 400
+        )
+        self.assertEqual(int(fill(rich)[3]), 480, 'mobile rich layout scales the 1200px box into 480px')
+        rich.tap(*MENU)
+        rich.draw()
+        rich.tap_label('Desktop site: off')
+        pump(rich)
+        rich.draw()
+        self.assertEqual(int(fill(rich)[3]), 1200, 'desktop rich layout keeps the 1200px box at full width')
+        rich.fire('pointer', 'down', 400, 300)
+        rich.fire('pointer', 'move', 200, 300)
+        rich.fire('pointer', 'up', 200, 300, 'tap')
+        rich.draw()
+        self.assertLess(int(fill(rich)[1]), 0, 'rich desktop ops pan horizontally')
+
     def test_long_press_link_opens_menu_and_shares_link_qr(self):
         target = 'https://example.org/target'
         seen = []

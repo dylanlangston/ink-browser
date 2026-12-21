@@ -285,12 +285,8 @@ local function draw_menu(g, fonts)
   end
 end
 
-local function draw_rich(g, fonts, doc)
-  local top, scroll = View.TOP, S.scroll or 0
-  local content_h = S.content_h
-  local scale = doc.scale or 1
-  local page_fonts = S.page_fonts or fonts
-  S.hits[#S.hits + 1] = {
+local function page_scroll_region(doc, top, content_h)
+  local region = {
     x = 0,
     y = top,
     w = S.w,
@@ -299,6 +295,20 @@ local function draw_rich(g, fonts, doc)
       Browser.scroll_by(delta)
     end,
   }
+  if (tonumber(doc.viewport_w or doc.width) or S.w) > S.w then
+    region.scroll_xy = function(dx, dy)
+      Browser.scroll_by_xy(dx, dy)
+    end
+  end
+  return region
+end
+
+local function draw_rich(g, fonts, doc)
+  local top, scroll, scroll_x = View.TOP, S.scroll or 0, S.scroll_x or 0
+  local content_h = S.content_h
+  local scale = doc.scale or 1
+  local page_fonts = S.page_fonts or fonts
+  S.hits[#S.hits + 1] = page_scroll_region(doc, top, content_h)
   local function sx(v)
     return math.floor(v * scale + 0.5)
   end
@@ -311,40 +321,52 @@ local function draw_rich(g, fonts, doc)
   local function shifted(op)
     return op.fixed and 0 or scroll
   end
+  local function op_x(op)
+    return sx(op.x) - (op.fixed and 0 or scroll_x)
+  end
+  local function visible_text(font, x, text)
+    if x >= S.w then
+      return false
+    end
+    if x < 0 then
+      return x + Text.width(font, text) > 0
+    end
+    return true
+  end
   for _, op in ipairs(doc.ops or {}) do
     if op.kind == 'fill' then
-      local y = top + sy(op.y) - shifted(op)
-      local h = sw(op.h)
-      if y + h >= top and y <= top + content_h then
-        g:rect(sx(op.x), y, sw(op.w), h, { fill = true, color = op.color })
+      local x, y = op_x(op), top + sy(op.y) - shifted(op)
+      local w, h = sw(op.w), sw(op.h)
+      if y + h >= top and y <= top + content_h and x + w >= 0 and x <= S.w then
+        g:rect(x, y, w, h, { fill = true, color = op.color })
       end
     elseif op.kind == 'pattern' then
-      local y = top + sy(op.y) - shifted(op)
-      local h = sw(op.h)
-      if y + h >= top and y <= top + content_h then
-        g:pattern(sx(op.x), y, sw(op.w), h, { density = op.density })
+      local x, y = op_x(op), top + sy(op.y) - shifted(op)
+      local w, h = sw(op.w), sw(op.h)
+      if y + h >= top and y <= top + content_h and x + w >= 0 and x <= S.w then
+        g:pattern(x, y, w, h, { density = op.density })
       end
     elseif op.kind == 'bgtile' then
-      local ex, ey = sx(op.x), top + sy(op.y) - scroll
+      local ex, ey = op_x(op), top + sy(op.y) - scroll
       local ew, eh = sw(op.w), sw(op.h)
       local x0, y0 = math.max(ex, 0), math.max(ey, top)
       local x1, y1 = math.min(ex + ew, S.w), math.min(ey + eh, top + content_h)
       if x1 > x0 and y1 > y0 then
         local tw, th = sw(op.tile_w), sw(op.tile_h)
-        local ox, oy
+        local tile_x, tile_y
         if op.attachment == 'fixed' then
-          ox, oy = sx(op.pos_x), top + sy(op.pos_y)
+          tile_x, tile_y = sx(op.pos_x), top + sy(op.pos_y)
         else
-          ox, oy = ex + sx(op.pos_x), ey + sy(op.pos_y)
+          tile_x, tile_y = ex + sx(op.pos_x), ey + sy(op.pos_y)
         end
         local rep = op['repeat'] or 'repeat'
         local rx0, ry0, rx1, ry1
         if rep == 'no-repeat' then
-          rx0, ry0, rx1, ry1 = ox, oy, ox + tw, oy + th
+          rx0, ry0, rx1, ry1 = tile_x, tile_y, tile_x + tw, tile_y + th
         elseif rep == 'repeat-x' then
-          rx0, ry0, rx1, ry1 = x0, oy, x1, oy + th
+          rx0, ry0, rx1, ry1 = x0, tile_y, x1, tile_y + th
         elseif rep == 'repeat-y' then
-          rx0, ry0, rx1, ry1 = ox, y0, ox + tw, y1
+          rx0, ry0, rx1, ry1 = tile_x, y0, tile_x + tw, y1
         else
           rx0, ry0, rx1, ry1 = x0, y0, x1, y1
         end
@@ -362,44 +384,49 @@ local function draw_rich(g, fonts, doc)
       end
     elseif op.kind == 'text' then
       local y = top + sy(op.y) - shifted(op)
+      local x = op_x(op)
       if y + 30 >= top and y <= top + content_h then
         local font = page_fonts[op.font] or page_fonts.medium or fonts.medium
-        local opts
-        if op.color ~= nil then
-          opts = { font = font, color = op.color }
-        else
-          opts = opts_for(font)
+        if visible_text(font, x, op.text) then
+          local opts
+          if op.color ~= nil then
+            opts = { font = font, color = op.color }
+          else
+            opts = opts_for(font)
+          end
+          g:text(x, y, op.text, opts)
         end
-        g:text(sx(op.x), y, op.text, opts)
       end
     elseif op.kind == 'circle' then
       local y = top + sy(op.y) - shifted(op)
-      if y + op.r >= top and y - op.r <= top + content_h then
+      local x = op_x(op)
+      local r = math.max(1, math.floor(op.r * scale + 0.5))
+      if y + r >= top and y - r <= top + content_h and x + r >= 0 and x - r <= S.w then
         local opts
         if op.color ~= nil then
           opts = { line_width = 1, color = op.color }
         else
           opts = { line_width = 1 }
         end
-        g:circle(sx(op.x), y, math.max(1, math.floor(op.r * scale + 0.5)), opts)
+        g:circle(x, y, r, opts)
       end
     elseif op.kind == 'outline' then
-      local y = top + sy(op.y) - shifted(op)
-      local h = sw(op.h)
-      if y + h >= top and y <= top + content_h then
+      local x, y = op_x(op), top + sy(op.y) - shifted(op)
+      local w, h = sw(op.w), sw(op.h)
+      if y + h >= top and y <= top + content_h and x + w >= 0 and x <= S.w then
         local opts
         if op.color ~= nil then
           opts = { line_width = 1, color = op.color }
         else
           opts = { line_width = 1 }
         end
-        g:rect(sx(op.x), y, sw(op.w), h, opts)
+        g:rect(x, y, w, h, opts)
       end
     elseif op.kind == 'link' then
       local y = top + sy(op.y) - shifted(op)
       local h = sw(op.h)
-      if y + h >= top and y <= top + content_h then
-        local x, w = sx(op.x), sw(op.w)
+      local x, w = op_x(op), sw(op.w)
+      if y + h >= top and y <= top + content_h and x + w >= 0 and x <= S.w then
         local ul_y = y + math.max(8, h - 3)
         g:line(x, ul_y, x + w, ul_y, { line_width = 1 })
         S.hits[#S.hits + 1] = {
@@ -420,19 +447,11 @@ local function draw_content(g, fonts, doc)
   if doc.rich then
     return draw_rich(g, fonts, doc)
   end
-  local top, scroll = View.TOP, S.scroll or 0
+  local top, scroll, scroll_x = View.TOP, S.scroll or 0, S.scroll_x or 0
   local content_h = S.content_h
   local bottom = top + content_h
   local page_fonts = S.page_fonts or fonts
-  S.hits[#S.hits + 1] = {
-    x = 0,
-    y = top,
-    w = S.w,
-    h = content_h,
-    scroll = function(delta)
-      Browser.scroll_by(delta)
-    end,
-  }
+  S.hits[#S.hits + 1] = page_scroll_region(doc, top, content_h)
   local lines = doc.lines
   local lo, hi = 1, #lines
   while lo < hi do
@@ -450,16 +469,19 @@ local function draw_content(g, fonts, doc)
       break
     end
     local sy = top + line.y - scroll
-    if sy >= top and sy + line.h <= bottom then
+    local lx = line.x - scroll_x
+    local line_visible = lx < S.w and (line.w == nil or lx + line.w > 0)
+    if sy >= top and sy + line.h <= bottom and line_visible then
       if line.kind == 'text' then
         local font = page_fonts[line.font] or page_fonts.medium or fonts.medium
-        g:text(line.x, sy, line.text, opts_for(font))
+        g:text(lx, sy, line.text, opts_for(font))
         if line.links then
           local uy = sy + math.max(12, (line.line_height or 24) - 4)
           for _, l in ipairs(line.links) do
-            g:line(l.x, uy, l.x + math.max(2, l.w - 1), uy, { line_width = 1 })
+            local link_x = l.x - scroll_x
+            g:line(link_x, uy, link_x + math.max(2, l.w - 1), uy, { line_width = 1 })
             S.hits[#S.hits + 1] = {
-              x = math.floor(l.x),
+              x = math.floor(link_x),
               y = sy,
               w = math.max(8, math.ceil(l.w)),
               h = line.h,
@@ -475,12 +497,13 @@ local function draw_content(g, fonts, doc)
         local rec = line.rec
         local box = rec.box
         local by = top + box.y - scroll
+        local box_x = box.x - scroll_x
         if rec.image and box then
           local iw, ih = rec.image.width, rec.image.height
           if iw > 0 and ih > 0 then
             local scale = math.min(box.w / iw, box.h / ih)
             local dw, dh = math.max(1, math.floor(iw * scale)), math.max(1, math.floor(ih * scale))
-            local dx = box.x + math.floor((box.w - dw) / 2)
+            local dx = box_x + math.floor((box.w - dw) / 2)
             local dy = by + math.floor((box.h - dh) / 2)
             g:image(rec.image, dx, dy, { w = dw, h = dh })
           end
@@ -494,11 +517,11 @@ local function draw_content(g, fonts, doc)
           end
           local art_h = box.h >= 90 and math.floor(box.h * 0.45) or 0
           if art_h > 0 then
-            Placeholder.art(g, box.x, by, box.w, art_h, rec.alt ~= '' and rec.alt or rec.url)
-            g:line(box.x, by + art_h, box.x + box.w, by + art_h, { line_width = 1 })
-            g:rect(box.x, by, box.w, box.h, { radius = 4, line_width = 1 })
+            Placeholder.art(g, box_x, by, box.w, art_h, rec.alt ~= '' and rec.alt or rec.url)
+            g:line(box_x, by + art_h, box_x + box.w, by + art_h, { line_width = 1 })
+            g:rect(box_x, by, box.w, box.h, { radius = 4, line_width = 1 })
           else
-            g:rect(box.x, by, box.w, box.h, { radius = 4, line_width = 1 })
+            g:rect(box_x, by, box.w, box.h, { radius = 4, line_width = 1 })
           end
           local wrapped = Text.wrap(small, label, math.max(40, box.w - 20))
           local lh = small.line_height or 20
@@ -509,12 +532,12 @@ local function draw_content(g, fonts, doc)
           for n = 1, count do
             local text = wrapped[n]
             local tw = Text.width(small, text)
-            g:text(box.x + math.floor((box.w - tw) / 2), start_y + (n - 1) * lh, text, opts_for(small))
+            g:text(box_x + math.floor((box.w - tw) / 2), start_y + (n - 1) * lh, text, opts_for(small))
           end
         end
         if box and rec.href then
           S.hits[#S.hits + 1] = {
-            x = box.x,
+            x = box_x,
             y = by,
             w = box.w,
             h = box.h,
@@ -529,18 +552,19 @@ local function draw_content(g, fonts, doc)
         local field = line.field
         local box = field.box
         local by = top + box.y - scroll
-        g:rect(box.x, by, box.w, box.h, { radius = 8, fill = true, color = 0 })
-        g:rect(box.x, by, box.w, box.h, { radius = 8, line_width = Widgets.LINE })
+        local box_x = box.x - scroll_x
+        g:rect(box_x, by, box.w, box.h, { radius = 8, fill = true, color = 0 })
+        g:rect(box_x, by, box.w, box.h, { radius = 8, line_width = Widgets.LINE })
         local small = page_fonts.small or fonts.small
         local label = Text.short(small, field.label or T(field.label_key or 'form.search'), box.w - 24)
         g:text(
-          box.x + 12,
+          box_x + 12,
           by + math.floor((box.h - (small.line_height or 20)) / 2) + 1,
           label,
           opts_for(small)
         )
         S.hits[#S.hits + 1] = {
-          x = box.x,
+          x = box_x,
           y = by,
           w = box.w,
           h = box.h,
@@ -551,9 +575,10 @@ local function draw_content(g, fonts, doc)
       elseif line.kind == 'placeholder' then
         local rec = line.rec
         local box = rec.box
-        g:rect(box.x, sy, box.w, box.h, { radius = 6, fill = true, color = 0 })
-        Widgets.shade(g, box.x, sy, box.w, box.h, 4)
-        g:rect(box.x, sy, box.w, box.h, { radius = 6, line_width = Widgets.LINE })
+        local box_x = box.x - scroll_x
+        g:rect(box_x, sy, box.w, box.h, { radius = 6, fill = true, color = 0 })
+        Widgets.shade(g, box_x, sy, box.w, box.h, 4)
+        g:rect(box_x, sy, box.w, box.h, { radius = 6, line_width = Widgets.LINE })
         local small = page_fonts.small or fonts.small
         local text = rec.key and T(rec.key) or rec.text or T('placeholder.generic')
         if rec.source and rec.source ~= '' then
@@ -562,13 +587,13 @@ local function draw_content(g, fonts, doc)
         local label = Text.short(small, text, box.w - 24)
         local tw = Text.width(small, label)
         g:text(
-          box.x + math.floor((box.w - tw) / 2),
+          box_x + math.floor((box.w - tw) / 2),
           sy + math.floor((box.h - (small.line_height or 20)) / 2) + 1,
           label,
           opts_for(small)
         )
       elseif line.kind == 'rule' then
-        g:line(line.x, sy, line.x + line.w, sy, { line_width = 1 })
+        g:line(lx, sy, lx + line.w, sy, { line_width = 1 })
       end
     end
   end

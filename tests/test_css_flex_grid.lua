@@ -1,6 +1,7 @@
 local DOM = dofile('src/js/dom.lua')
 local Style = dofile('src/css_style.lua')
 local Box = dofile('src/css_box.lua')
+local Layout = dofile('src/css_layout.lua')
 
 local function font(name, px, lh)
   return {
@@ -140,3 +141,17 @@ eq(item_style.flex_shrink, '0', 'flex shrink expanded')
 eq(item_style.flex_basis, '25px', 'flex basis expanded')
 eq(item_style.order, '2', 'order kept')
 eq(item_style.grid_column, '1 / span 2', 'grid-column kept')
+
+local overflow_doc = load_html([[
+<style>
+body { margin: 0; }
+#wide { width: 1200px; height: 80px; background: black; }
+</style>
+<div id="wide"></div>
+]])
+local desktop_rich = Layout.build(overflow_doc, fonts, 1024, 800, { allow_overflow = true, max_width = 2048 })
+eq(desktop_rich.scale, 1, 'desktop rich layout keeps content wider than the viewport at full scale')
+eq(desktop_rich.viewport_w, 1200, 'desktop rich layout reports scrollable content width')
+local mobile_rich = Layout.build(overflow_doc, fonts, 480, 800)
+check(mobile_rich.scale < 1, 'mobile rich layout still scales overflow to fit')
+eq(mobile_rich.viewport_w, 480, 'mobile rich layout has no horizontal viewport overflow')

@@ -34,7 +34,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   `Net.USER_AGENT` can be overridden per request with `opts.user_agent`, or per
   redirect host with `opts.user_agent_for`. Per-site **Desktop site** uses
   `Net.DESKTOP_USER_AGENT` for the host's page, image, script and download
-  requests.
+  requests and lays the page out in a 1024px virtual desktop viewport (rich
+  CSS overflow up to 2048px stays at full scale) with horizontal and vertical
+  drag/swipe panning.
 - **One network request at a time.** `ctx.net:request` returns `job, err`;
   while another request is in flight or aborting it returns `nil, 'busy'`.
   Response tables carry `ok`, `err` (`timeout`, `io_error`, `limit_exceeded`,
@@ -67,8 +69,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   position/background/flex/grid properties; bounded at 192 rules, 96
   declarations per block, 3500 DOM nodes, 4096 boxes, 4096 lines, PNG data-URI
   decode at 8192 pixels / 256 KB inflated and 8000 draw ops. Fixed content
-  wider than 480 px is uniformly shrunk to fit; colours and decoded image
-  pixels become paper/ink fills or ordered-dither patterns for the 1-bit
+  wider than 480 px is uniformly shrunk to fit on mobile pages; in desktop
+  mode content up to 2048 px keeps scale 1 and pans horizontally instead.
+  Colours and decoded image pixels become paper/ink fills or ordered-dither
+  patterns for the 1-bit
   display without consuming the 8 runtime-image host slots. Flex layout
   supports row/column and reverse directions, wrap, grow/shrink/basis, order,
   gap and justify/align properties; grid supports fixed/auto/fr/minmax/repeat

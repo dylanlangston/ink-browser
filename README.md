@@ -27,7 +27,7 @@ fixtures remain for deterministic unit/UI edge-case tests).
 | <img src="screenshots/07-javascript.png" width="160" alt="A scripted page changed by inline and external JavaScript"><br>Scripted page | <img src="screenshots/08-menu.png" width="160" alt="Open browser menu with Home, Reload and Step JS"><br>Menu | <img src="screenshots/09-menu-step-js-on.png" width="160" alt="Menu with Step JS enabled"><br>Step JS enabled |
 | <img src="screenshots/10-js-step.png" width="160" alt="JavaScript single-step overlay"><br>JS stepping | <img src="screenshots/11-hackernews.png" width="160" alt="Hacker News front page"><br>Hacker News | <img src="screenshots/12-duckduckgo.png" width="160" alt="DuckDuckGo Lite search results"><br>DuckDuckGo Lite |
 | <img src="screenshots/13-settings.png" width="160" alt="Settings view with home page, adblock, theme, language and diagnostics"><br>Settings | <img src="screenshots/14-settings-engines.png" width="160" alt="Search engine submenu in Settings"><br>Search engine | <img src="screenshots/15-diagnostics.png" width="160" alt="Diagnostics view with log level, log path, HTTP cache, runtime images and performance rows"><br>Diagnostics |
-| <img src="screenshots/16-settings-fr-dark.png" width="160" alt="French localized settings in the dark theme override"><br>Localized + dark override | <img src="screenshots/17-desktop-site.png" width="160" alt="Wikipedia desktop Monobook skin loaded via Request desktop site"><br>Desktop site | <img src="screenshots/18-desktop-site-menu.png" width="160" alt="Menu showing Desktop site enabled"><br>Desktop site enabled |
+| <img src="screenshots/16-settings-fr-dark.png" width="160" alt="French localized settings in the dark theme override"><br>Localized + dark override | <img src="screenshots/17-desktop-site.png" width="160" alt="Wikipedia desktop Monobook skin loaded at the wide desktop viewport via Request desktop site"><br>Desktop site | <img src="screenshots/18-desktop-site-menu.png" width="160" alt="Menu showing Desktop site enabled"><br>Desktop site enabled |
 | <img src="screenshots/14-acid1.png" width="160" alt="Acid1 CSS1 box, float and clear test rendered in monochrome"><br>Acid1 CSS1 test | <img src="screenshots/17-acid2.png" width="160" alt="Acid2 CSS2.1 smiley face test rendered in monochrome with Hello World text"><br>Acid2 CSS2.1 test | |
 
 | Browse and read | Search |
@@ -105,14 +105,17 @@ fixtures remain for deterministic unit/UI edge-case tests).
   and a scannable QR code. The address bar is an omnibar: it opens a valid URL
   directly and falls back to the configured
   search engine for ordinary words. Tap links to follow them, drag or swipe to
-  scroll, use the side buttons to page up/down (left/up scrolls up, right/down
-  scrolls down, including scrollable Settings submenus), and use the host's
-  back key or chevron for history.
+  scroll (horizontally too on desktop-site pages), use the side buttons to page
+  up/down (left/up scrolls up, right/down scrolls down, including scrollable
+  Settings submenus), and use the host's back key or chevron for history.
 - **Per-site zoom and desktop mode**: the menu's **Zoom** item cycles the
   current host through 100% / 125% / 150%, reflows the page, and remembers the
-  choice for that host. **Desktop site** toggles a desktop User-Agent for that
-  host, reloads the current page, and restores the preference on later visits.
-  Both are stored per host in `settings.cfg`.
+  choice for that host. **Desktop site** toggles a desktop User-Agent and
+  reloads the page in a 1024px virtual desktop viewport instead of the 480px
+  mobile reflow: streaming text wraps at desktop width, rich CSS content can
+  extend to 2048px without shrink-to-fit scaling, and drag/swipe pans
+  horizontally and vertically. The preference is restored on later visits and
+  stored per host in `settings.cfg`.
 - **Link actions**: long-pressing a link opens a small Link menu without
   following it; **Share link as QR** opens the same alert/QR flow for that link
   URL instead of the current page. Cancel, back or tapping outside closes the

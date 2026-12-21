@@ -51,16 +51,19 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/main.lua`** owns host callbacks (`on_load`, `on_draw`, `on_input`,
   `on_leave`) and pointer/key dispatch. Hits are tested topmost-first;
   side-button key events (`up`/`left` scroll up, `down`/`right` scroll down)
-  page the document or scrollable Settings/Ad blocking submenus.
+  page the document or scrollable Settings/Ad blocking submenus. Pointer drags
+  and swipes pan vertically and, when the document has a wider virtual
+  viewport, horizontally through the page scroll region.
 - **`src/state.lua`** is the single `S` table: current document, history, URL,
   loading/error state, scroll offset, hit regions.
 - **`src/browser.lua`** handles navigation, forward/back history, redirect
   final URLs, address editing, GET form submission, scrolling, page loading
   (including progressive partial-layout publication), external script and
   ES-module downloads, async VM execution, JS timers/stepping, DOM
-  re-renders, per-site zoom/desktop toggles, link share actions,
-  language/theme cycling and diagnostics actions (log export/clear, HTTP
-  cache clear and stats).
+  re-renders, per-site zoom/desktop toggles (desktop pages use a 1024px
+  virtual viewport, capped at 2048px of rich CSS content before scaling),
+  link share actions, language/theme cycling and diagnostics actions (log
+  export/clear, HTTP cache clear and stats).
 - **`src/settings.lua`** loads/saves app settings (`home`, `engine`, `adblock`,
   `adblock_url`, bounded `adblock_blacklist`/`adblock_whitelist` entries,
   `lang`, `theme`, `log`) plus bounded per-host zoom and desktop-site
@@ -206,7 +209,8 @@ Rich CSS documents keep the same `S.doc` shape with `rich = true`, `scale`,
 records, with `fixed` flags for viewport-positioned ops) and empty
 `lines`/`images`. `View.draw` scales positions and hit regions, draws fixed
 ops without scrolling, paints `bgtile` background tiles clipped to their
-element and repeats offscreen ops.
+element and repeats offscreen ops. Horizontal panning shifts non-fixed ops,
+links and image/control hit regions by `S.scroll_x`; fixed ops stay anchored.
 
 ## Rich CSS layout
 
@@ -293,7 +297,9 @@ renderer.
   plus fetch/XHR through the same sliced task and re-render lifecycle.
   Streaming pages emit throttled `on_progress` snapshots (at least 6 new lines
   or 120 ms) while parsing so `S.doc` paints partial content before
-  `page: ready`.
+  `page: ready`. Desktop-site documents record `viewport_w` (1024px, or up to
+  2048px for overflowed rich CSS) and are panned with `S.scroll_x`; rich layout
+  keeps content at scale 1 up to the cap instead of shrinking to 480px.
 - Rich CSS layout uses the bounded DOM builder (3500 nodes, 128 KB text) and
   caps stylesheets at 192 rules / 64 KB, declarations at 96 per block, boxes
   at 4096, floats and positioned boxes at 256, lines at 4096, PNG data-URI

@@ -9,6 +9,7 @@ local S = {
   forward = {},
   loading = false,
   scroll = 0,
+  scroll_x = 0,
   url = '',
   title = '',
   width = 480,

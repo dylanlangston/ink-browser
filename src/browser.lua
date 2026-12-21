@@ -37,6 +37,8 @@ Browser.MAX_SCRIPT_STEPS = 1000000
 Browser.MAX_TIMER_RUNS = 400
 Browser.MAX_TIMER_FIRES = 160
 Browser.MAX_RERENDERS = 128
+Browser.DESKTOP_WIDTH = 1024
+Browser.DESKTOP_MAX_WIDTH = 2048
 
 local job, gen, counter, render_counter = nil, 0, 0, 0
 local url_scroll_gen = 0
@@ -155,12 +157,32 @@ local function max_scroll()
   return math.max(0, S.doc.height - (S.content_h or 736) + 16)
 end
 
+local function max_scroll_x()
+  if not S.doc then
+    return 0
+  end
+  local viewport = tonumber(S.doc.viewport_w or S.doc.width) or S.width or 480
+  return math.max(0, viewport - (S.w or S.width or 480))
+end
+
+local function desktop_mode(url)
+  return url ~= nil and Settings.desktop_for(S.settings, URL.host(url))
+end
+
+local function layout_width(url)
+  if desktop_mode(url) then
+    return math.max(Browser.DESKTOP_WIDTH, S.width or 480)
+  end
+  return S.width or 480
+end
+
 local function restore_view(previous, fallback_url)
   S.doc = previous.doc
   S.base = previous.base
   S.url = previous.url
   S.title = previous.title
   S.scroll = previous.scroll
+  S.scroll_x = previous.scroll_x or 0
   S.error = previous.error
   S.error_url = previous.error_url
   S.page_fonts = previous.page_fonts
@@ -373,7 +395,7 @@ local function schedule_rerender(page)
       write_file(rtmp, html)
       html = nil
       local page_fonts = S.page_fonts or Zoom.fonts(S.ctx, S.zoom)
-      local layout = Layout.new(page_fonts, { width = S.width or 480 })
+      local layout = Layout.new(page_fonts, { width = layout_width(page.base) })
       local doc = Parser.parse(S.ctx, rtmp, page.base, layout, {
         max_images = 12,
         adblock = Adblock.enabled(S.settings),
@@ -400,6 +422,7 @@ local function schedule_rerender(page)
     S.url = page.base
     S.title = doc.title ~= '' and doc.title or page.base
     S.scroll = math.min(S.scroll or 0, max_scroll())
+    S.scroll_x = math.min(S.scroll_x or 0, max_scroll_x())
     LOG.debug('page', 'rerender ' .. tostring(page.rerenders) .. ' ' .. #doc.lines .. ' lines')
     invalidate()
     Images.start()
@@ -919,6 +942,7 @@ function Browser.load(url, opts)
     url = S.url,
     title = S.title,
     scroll = S.scroll,
+    scroll_x = S.scroll_x,
     error = S.error,
     error_url = S.error_url,
     page_fonts = S.page_fonts,
@@ -936,6 +960,7 @@ function Browser.load(url, opts)
       url = S.url,
       title = S.title or '',
       scroll = S.scroll or 0,
+      scroll_x = S.scroll_x or 0,
     }
     S.forward = {}
   end
@@ -956,6 +981,7 @@ function Browser.load(url, opts)
   S.error_url = nil
   S.loading_url = target
   S.scroll = 0
+  S.scroll_x = 0
   stop_url_scroll()
   S.menu = false
   S.settings_open = false
@@ -1121,7 +1147,12 @@ function Browser.load(url, opts)
       if Async.cancelled() or mygen ~= gen then
         return cleanup()
       end
-      local rich = CSSLayout.build(dom, page_fonts or S.fonts, S.width or 480, S.height or 800)
+      local desktop = desktop_mode(base)
+      local viewport_w = layout_width(base)
+      local rich = CSSLayout.build(dom, page_fonts or S.fonts, viewport_w, S.height or 800, {
+        allow_overflow = desktop,
+        max_width = Browser.DESKTOP_MAX_WIDTH,
+      })
       if Async.cancelled() or mygen ~= gen then
         return cleanup()
       end
@@ -1134,6 +1165,7 @@ function Browser.load(url, opts)
       S.loading = false
       S.error = nil
       S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
+      S.scroll_x = math.max(0, math.min(max_scroll_x(), tonumber(opts.restore_x) or 0))
       job = nil
       LOG.info('page', 'ready ' .. base .. ' ' .. #rich.ops .. ' ops')
       LOG.info('page', 'settled ' .. base .. ' 0 rerenders')
@@ -1141,7 +1173,8 @@ function Browser.load(url, opts)
       invalidate()
       return
     end
-    local layout = Layout.new(page_fonts, { width = S.width or 480 })
+    local viewport_w = layout_width(base)
+    local layout = Layout.new(page_fonts, { width = viewport_w })
     local progress_lines, progress_ms = 0, -1000
     local function on_progress()
       if Async.cancelled() or mygen ~= gen then
@@ -1198,6 +1231,7 @@ function Browser.load(url, opts)
     S.loading = false
     S.error = nil
     S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
+    S.scroll_x = math.max(0, math.min(max_scroll_x(), tonumber(opts.restore_x) or 0))
     if page then
       page.ready = true
       S.js_page = page
@@ -1294,12 +1328,13 @@ function Browser.back()
       url = S.url,
       title = S.title or '',
       scroll = S.scroll or 0,
+      scroll_x = S.scroll_x or 0,
     }
     if #S.forward > Browser.MAX_HISTORY then
       table.remove(S.forward, 1)
     end
   end
-  Browser.load(entry.url, { record = false, restore = entry.scroll })
+  Browser.load(entry.url, { record = false, restore = entry.scroll, restore_x = entry.scroll_x })
   return true
 end
 
@@ -1313,9 +1348,10 @@ function Browser.forward()
       url = S.url,
       title = S.title or '',
       scroll = S.scroll or 0,
+      scroll_x = S.scroll_x or 0,
     }
   end
-  Browser.load(entry.url, { record = false, restore = entry.scroll })
+  Browser.load(entry.url, { record = false, restore = entry.scroll, restore_x = entry.scroll_x })
   return true
 end
 
@@ -1340,7 +1376,7 @@ function Browser.reload()
     url = S.error_url
   end
   if url and url ~= '' then
-    Browser.load(url, { record = false, restore = S.scroll or 0 })
+    Browser.load(url, { record = false, restore = S.scroll or 0, restore_x = S.scroll_x or 0 })
   end
 end
 
@@ -1398,6 +1434,30 @@ function Browser.scroll_by(delta)
   end
   S.scroll = math.max(0, math.min(max_scroll(), (S.scroll or 0) + delta))
   invalidate()
+end
+
+function Browser.scroll_by_xy(dx, dy)
+  if not S.doc then
+    return
+  end
+  local changed = false
+  if dx and dx ~= 0 then
+    local next_x = math.max(0, math.min(max_scroll_x(), (S.scroll_x or 0) + dx))
+    if next_x ~= (S.scroll_x or 0) then
+      S.scroll_x = next_x
+      changed = true
+    end
+  end
+  if dy and dy ~= 0 then
+    local next_y = math.max(0, math.min(max_scroll(), (S.scroll or 0) + dy))
+    if next_y ~= (S.scroll or 0) then
+      S.scroll = next_y
+      changed = true
+    end
+  end
+  if changed then
+    invalidate()
+  end
 end
 
 function Browser.page(direction)

@@ -28,7 +28,7 @@ function on_load(ctx)
   Async.bind(ctx)
   LOG.init(ctx)
   S.hits, S.history, S.forward = {}, {}, {}
-  S.scroll, S.doc, S.loading, S.error = 0, nil, false, nil
+  S.scroll, S.scroll_x, S.doc, S.loading, S.error = 0, 0, nil, false, nil
   S.menu, S.download, S.js_step, S.js_page, S.js_gate, S.js_debug = false, nil, false, nil, nil, nil
   S.settings_open = false
   S.diag_open = false
@@ -164,12 +164,19 @@ local function input(ctx, ev)
     local press = S.press
     if press then
       local region = hit(S.hits, press.x, press.y, 'scroll')
-      if region and region.scroll then
+      if region then
+        local dx = x - (press.last_x or press.x)
         local dy = y - (press.last_y or press.y)
-        if dy ~= 0 then
-          press.panned = true
-          press.last_x, press.last_y = x, y
-          region.scroll(-dy)
+        if dx ~= 0 or dy ~= 0 then
+          if region.scroll_xy then
+            press.panned = true
+            press.last_x, press.last_y = x, y
+            region.scroll_xy(-dx, -dy)
+          elseif region.scroll and dy ~= 0 then
+            press.panned = true
+            press.last_x, press.last_y = x, y
+            region.scroll(-dy)
+          end
         end
       end
     end
@@ -189,6 +196,13 @@ local function input(ctx, ev)
     local region = hit(S.hits, press.x, press.y, 'scroll')
     if region and region.scroll then
       region.scroll(-dy)
+      return
+    end
+  end
+  if press and math.abs(dx) >= 28 and math.abs(dx) > math.abs(dy) then
+    local region = hit(S.hits, press.x, press.y, 'scroll')
+    if region and region.scroll_xy then
+      region.scroll_xy(-dx, 0)
       return
     end
   end

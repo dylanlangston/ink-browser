@@ -418,6 +418,7 @@ function Layout:snapshot()
     images = self.images,
     height = self.y,
     width = self.inner,
+    viewport_w = self.screen_w,
     title = self.title,
     url = self.url,
     partial = true,
@@ -434,6 +435,7 @@ function Layout:finish()
     images = self.images,
     height = self.y,
     width = self.inner,
+    viewport_w = self.screen_w,
     title = self.title,
     url = self.url,
   }
