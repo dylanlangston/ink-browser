@@ -2218,6 +2218,15 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertEqual(len([c for c in kinds(host, 'text') if b'wait' in c[3]]), 0, 'all async placeholders replaced')
 
 
+    def test_browser_log_marks_page_lifecycle_for_test_sync(self):
+        host = boot(router(portal_routes()))
+        logfile = host.sandbox / 'browser.log'
+        self.assertTrue(logfile.exists(), 'browser.log is flushed during page lifecycle')
+        log = logfile.read_text()
+        self.assertIn('page: open', log)
+        self.assertIn('page: ready', log)
+
+
 class PackageDataTest(unittest.TestCase):
     def test_data_section_carries_all_locale_catalogs(self):
         import json
