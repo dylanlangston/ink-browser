@@ -101,11 +101,11 @@ fixtures remain for deterministic unit/UI edge-case tests).
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
   URL pill with an in-pill stop/reload control, and a menu with
   Home, History, Bookmarks, Add bookmark, Reload, Save page, Zoom, Desktop
-  site, Share, Settings and a **Step JS** mode toggle cycling normal JS,
-  single-step and **JS off** (menu stays usable while single-stepping). Share
-  opens an on-screen alert with the current URL
-  and a scannable QR code. The address bar is an omnibar: it opens a valid URL
-  directly and falls back to the configured
+  site, Share, Settings and a **Step JS** mode toggle, each with a menu icon;
+  the JS toggle cycles normal JS, single-step and **JS off** (menu stays
+  usable while single-stepping). Share opens an on-screen alert with the
+  current URL and a scannable QR code. The address bar is an omnibar: it opens
+  a valid URL directly and falls back to the configured
   search engine for ordinary words. Tap links to follow them, drag or swipe to
   scroll (horizontally too on desktop-site pages), use the side buttons to page
   up/down (left/up scrolls up, right/down scrolls down, including scrollable

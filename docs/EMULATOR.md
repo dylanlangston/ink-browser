@@ -92,6 +92,16 @@ The script fails on logged `ERROR` lines or unexpected `page: failed` /
 `page: task error` markers. Network-dependent sites can change markup or be
 unreachable; the deterministic host-stub suite remains the regression gate.
 
+Verified QEMU runs passed all three flows without logged errors: the
+Wikipedia portal loaded 6 images and opened the 356-line English article
+(29.7 s guest time from the portal), DuckDuckGo Lite opened the next results
+page through its submit button and restored the first page with Back, and
+Hacker News opened a 327-line comments thread, reached the reply login form and
+returned, then followed an external story link slowly, backed out while it was
+still loading, and scrolled the restored list. Diagnostics reported `Draw
+71590 us, 130 frames` on the Hacker News run. Each flow also saves its
+`browser.log` under `<work>/output/<flow>/`.
+
 ## Verified live run
 
 On the Licorice 26121904 emulator with the network agent:
@@ -116,9 +126,10 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 905,120 B package (705,234 B streamed code in three
-  files: 302 KB entry + 297 KB lazy JS/DOM module + 106 KB lazy CSS/SVG module,
-  plus 197,537 B DATA) launched and rendered the suite on the same firmware.
+  sleeps. The current 916,752 B package (709,045 B streamed code in five
+  files: 221 KB entry + 29 KB lazy UI/QR module + 56 KB lazy codec module +
+  297 KB lazy JS/DOM module + 106 KB lazy CSS/SVG module, plus 205,373 B DATA)
+  launched and rendered the suite on the same firmware.
   The failures from real-device logs were reproduced locally: a single-file
   precursor hit `not enough memory` on the captured 122 KB Wikipedia portal
   after its scripts ran, and a 391 KB desktop Wikipedia capture hit it while

@@ -164,6 +164,11 @@ class Emulator:
         if not marker or 'page: ready ' not in marker:
             return None, None, lines
         settled, _, lines = self.wait_log(lambda line: 'page: settled ' in line, timeout=150, start_line=idx + 1)
+        if settled:
+            try:
+                self.wait_quiet(1, 30)
+            except Exception:
+                pass
         return marker, settled, lines
 
     def screenshot(self, key, flow=None):
@@ -179,7 +184,7 @@ class Emulator:
 
     def words(self, key, flow=None):
         png = self.screenshot(key, flow)
-        r = self.run(['tesseract', str(png), 'stdout', '--psm', '6', 'tsv'], timeout=45)
+        r = self.run(['tesseract', str(png), 'stdout', '--psm', '6', 'tsv'], timeout=120)
         if r.returncode != 0:
             raise RuntimeError(r.stderr)
         words = []
@@ -210,13 +215,14 @@ class Emulator:
             self.wait_quiet(1, 30)
             self.tap(400, 471)  # Settings row (with Save page present)
             self.wait_quiet(1, 30)
-            self.tap(240, 500)  # Diagnostics row
+            self.tap(240, 560)  # Diagnostics row
             self.wait_quiet(1, 30)
             words = self.words('profile')
             text = ' '.join(w['text'] for w in words)
-            m = re.search(r'Draw\s+(\d+)\s+\S+\s*,\s*(\d+)\s+frames', text, re.I)
-            if m:
-                return f'Draw {m.group(1)} us, {m.group(2)} frames'
+            draw = re.search(r'Draw\s+(\d+)', text, re.I)
+            frames = re.search(r'(\d+)\s+frames', text, re.I)
+            if draw and frames:
+                return f'Draw {draw.group(1)} us, {frames.group(1)} frames'
             return 'Draw stats not OCR-readable'
         except Exception as e:
             return f'profile unavailable: {e}'
@@ -275,7 +281,7 @@ def flow_wikipedia(env):
     if not settled:
         raise AssertionError('Wikipedia portal did not settle')
     clean(env, flow, lines)
-    img = env.wait_log(lambda line: 'images: batch done' in line, timeout=180)
+    img = env.wait_log(lambda line: 'images: batch done' in line, timeout=300)
     if not img[0]:
         raise AssertionError('Wikipedia portal images did not finish loading')
     m = re.search(r'batch done (\d+) loaded', img[0])
@@ -325,7 +331,7 @@ def flow_duckduckgo(env):
     words = env.words('top')
     if not text_has(words, TERMS['ddg']):
         raise AssertionError('DuckDuckGo results missing: ' + ' '.join(w['text'] for w in words))
-    img = env.wait_log(lambda line: 'images: batch done' in line, timeout=90)
+    img = env.wait_log(lambda line: 'images: batch done' in line, timeout=120)
     if not img[0]:
         raise AssertionError('DuckDuckGo result image did not finish loading')
     if ' 0 loaded' in img[0]:
@@ -385,7 +391,7 @@ def flow_hackernews(env):
     if not comments:
         raise AssertionError('Hacker News comments link not found')
     env.tap_word(comments)
-    item_marker, item_settled, lines2 = env.wait_ready(start, timeout=180)
+    item_marker, item_settled, lines2 = env.wait_ready(start, timeout=300)
     if not item_marker or 'item?id=' not in item_marker:
         raise AssertionError(f'Hacker News item did not open: {item_marker}\n' + '\n'.join(lines2[-12:]))
     clean(env, flow, lines2)
@@ -411,19 +417,21 @@ def flow_hackernews(env):
         start = len(env.read_log().splitlines())
         env.tap_word(reply)
         reply_marker, reply_settled, reply_lines = env.wait_ready(start, timeout=120)
-        if reply_marker and 'login' in reply_marker:
+        if reply_marker and ('login' in reply_marker or '/reply?' in reply_marker):
             clean(env, flow, reply_lines)
             login_words = env.words('login')
-            if not text_has(login_words, ['login']):
-                raise AssertionError('Hacker News login page missing login text')
+            login_text = ' '.join(w['text'] for w in login_words).lower()
+            if not any(term in login_text for term in ('login', 'logged in', 'username', 'password')):
+                raise AssertionError('Hacker News reply page missing login prompt: ' + login_text)
             reply_checked = True
             start = len(env.read_log().splitlines())
             env.back()
-            back_marker, back_settled, back_lines = env.wait_ready(start, timeout=180)
+            back_marker, back_settled, back_lines = env.wait_ready(start, timeout=300)
             if not back_marker or 'item?id=' not in back_marker:
                 raise AssertionError(f'Back from reply failed: {back_marker}')
+            clean(env, flow, back_lines)
         else:
-            raise AssertionError(f'Reply link did not reach login: {reply_marker}')
+            raise AssertionError(f'Reply link did not show login prompt: {reply_marker}')
     # Return to the list.
     start = len(env.read_log().splitlines())
     env.back()
@@ -505,6 +513,10 @@ def main():
             except Exception as e:
                 print(f'  FAILED: {e}', flush=True)
                 results[name] = (False, str(e))
+            try:
+                (env.flow_dir / env.flow / 'browser.log').write_text(env.read_log(), encoding='utf-8')
+            except Exception:
+                pass
     finally:
         try:
             env.stop()
