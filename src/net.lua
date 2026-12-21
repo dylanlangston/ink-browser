@@ -6,6 +6,8 @@ local Net = {}
 
 Net.ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
 Net.USER_AGENT = 'Opera/9.80 (Android; Opera Mini/7.5.54678/28.2555; U; en) Presto/2.10.289 Version/12.02'
+Net.DESKTOP_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 Net.MAX_REDIRECTS = 8
 Net.CHUNK = 65536
 Net.BUSY_DELAY = 150
@@ -88,6 +90,7 @@ function Net.get(ctx, url, opts, cb)
   if auth then
     headers['Authorization'] = auth
   end
+  local fixed_ua = opts.headers ~= nil and Net.header(opts.headers, 'User-Agent') ~= nil
   local settled, hops, cancelled, job, busies = false, 0, false, nil, 0
   local method, payload = opts.method, opts.body
   local final_url = url
@@ -157,6 +160,12 @@ function Net.get(ctx, url, opts, cb)
   send = function(target)
     if settled or cancelled then
       return
+    end
+    if opts.user_agent_for and not fixed_ua then
+      local ok_ua, ua = pcall(opts.user_agent_for, target)
+      if ok_ua and ua then
+        headers['User-Agent'] = ua
+      end
     end
     local req = { url = target, headers = headers, timeout_ms = opts.timeout_ms or 30000 }
     if method then

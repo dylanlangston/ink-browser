@@ -81,6 +81,18 @@ function URL.origin(url)
   return (tostring(url or ''):match('^(%a+://[^/?#]+)'))
 end
 
+function URL.host(url)
+  local authority = tostring(url or ''):match('^%a[%w+.-]*://([^/?#]+)')
+  if not authority then
+    return nil
+  end
+  authority = authority:gsub('^.*@', ''):lower()
+  if authority == '' then
+    return nil
+  end
+  return authority
+end
+
 function URL.without_fragment(url)
   return (tostring(url or ''):gsub('#.*$', ''))
 end

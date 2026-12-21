@@ -5,6 +5,7 @@ local Text = dofile('src/ui/text.lua')
 local Icons = dofile('src/ui/icons.lua')
 local Name = dofile('src/download_name.lua')
 local Share = dofile('src/ui/share.lua')
+local LinkMenu = dofile('src/ui/link_menu.lua')
 
 local View = {}
 View.TOP = 64
@@ -194,6 +195,18 @@ local function draw_menu(g, fonts)
       end,
     },
     {
+      label = 'Zoom: ' .. tostring(Browser.current_zoom()) .. '%',
+      fn = function()
+        Browser.cycle_zoom()
+      end,
+    },
+    {
+      label = Browser.desktop_enabled() and 'Desktop site: on' or 'Desktop site: off',
+      fn = function()
+        Browser.toggle_desktop()
+      end,
+    },
+    {
       label = 'Share',
       fn = function()
         Browser.open_share()
@@ -224,7 +237,7 @@ local function draw_menu(g, fonts)
       end,
     })
   end
-  local pw, row_h = 176, 42
+  local pw, row_h = 208, 42
   local px, py = S.w - pw - View.M, View.TOP + 4
   local ph = #items * row_h + 8
   g:rect(px, py, pw, ph, { radius = 8, fill = true, color = 0 })
@@ -328,6 +341,7 @@ local function draw_content(g, fonts, doc)
   local top, scroll = View.TOP, S.scroll or 0
   local content_h = S.content_h
   local bottom = top + content_h
+  local page_fonts = S.page_fonts or fonts
   S.hits[#S.hits + 1] = {
     x = 0,
     y = top,
@@ -356,7 +370,7 @@ local function draw_content(g, fonts, doc)
     local sy = top + line.y - scroll
     if sy >= top and sy + line.h <= bottom then
       if line.kind == 'text' then
-        local font = fonts[line.font] or fonts.medium
+        local font = page_fonts[line.font] or page_fonts.medium or fonts.medium
         g:text(line.x, sy, line.text, opts_for(font))
         if line.links then
           local uy = sy + math.max(12, (line.line_height or 24) - 4)
@@ -367,6 +381,8 @@ local function draw_content(g, fonts, doc)
               y = sy,
               w = math.max(8, math.ceil(l.w)),
               h = line.h,
+              link = true,
+              href = l.href,
               action = function()
                 Browser.follow(l.href, l.download)
               end,
@@ -388,7 +404,7 @@ local function draw_content(g, fonts, doc)
           end
         elseif box then
           g:rect(box.x, by, box.w, box.h, { radius = 4, line_width = 1 })
-          local small = fonts.small
+          local small = page_fonts.small or fonts.small
           local label = rec.alt ~= '' and rec.alt or 'Image'
           if rec.failed then
             label = label .. ' (image unavailable)'
@@ -412,6 +428,8 @@ local function draw_content(g, fonts, doc)
             y = by,
             w = box.w,
             h = box.h,
+            link = true,
+            href = rec.href,
             action = function()
               Browser.follow(rec.href, rec.download)
             end,
@@ -422,7 +440,7 @@ local function draw_content(g, fonts, doc)
         local box = field.box
         local by = top + box.y - scroll
         g:rect(box.x, by, box.w, box.h, { radius = 8, line_width = 2 })
-        local small = fonts.small
+        local small = page_fonts.small or fonts.small
         local label = Text.short(small, field.label or 'Search', box.w - 24)
         g:text(
           box.x + 12,
@@ -443,7 +461,7 @@ local function draw_content(g, fonts, doc)
         local rec = line.rec
         local box = rec.box
         g:rect(box.x, sy, box.w, box.h, { radius = 6, line_width = 1 })
-        local small = fonts.small
+        local small = page_fonts.small or fonts.small
         local label = Text.short(small, rec.text or 'Content not supported', box.w - 24)
         local tw = Text.width(small, label)
         g:text(
@@ -558,6 +576,7 @@ function View.draw(g)
     draw_notice(g, fonts)
   end
   draw_step_overlay(g, fonts)
+  LinkMenu.draw(g, fonts)
 end
 
 return View

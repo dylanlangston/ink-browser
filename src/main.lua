@@ -37,6 +37,9 @@ function on_load(ctx)
   S.menu, S.download, S.js_step, S.js_page, S.js_gate, S.js_debug = false, nil, false, nil, nil, nil
   S.settings_open = false
   S.share = nil
+  S.link_menu = nil
+  S.page_fonts = nil
+  S.zoom = 100
   S.settings_engines = Settings.ENGINES
   S.settings = Settings.load(ctx)
   local sw, sh = 480, 800
@@ -139,6 +142,15 @@ local function input(ctx, ev)
       region.scroll(-dy)
       return
     end
+  end
+  if ev.gesture == 'long' then
+    if press then
+      local region = hit(S.hits, press.x, press.y)
+      if region and region.link and region.href then
+        Browser.open_link_menu(region.href)
+      end
+    end
+    return
   end
   local region = hit(S.hits, x, y)
   if region and region.action then

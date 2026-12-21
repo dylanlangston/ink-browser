@@ -5,6 +5,8 @@ local Settings = {}
 Settings.FILE = 'settings.cfg'
 Settings.DEFAULT_HOME = 'https://m.wikipedia.com/'
 Settings.DEFAULT_ENGINE = 'ddg'
+Settings.DEFAULT_ZOOM = 100
+Settings.ZOOMS = { 100, 125, 150 }
 Settings.ENGINES = {
   { id = 'ddg', label = 'DuckDuckGo Lite', prefix = 'https://lite.duckduckgo.com/lite/?q=' },
   { id = 'frogfind', label = 'FrogFind', prefix = 'https://frogfind.com/?q=' },
@@ -17,6 +19,9 @@ Settings.ENGINES = {
   { id = 'yahoojp', label = 'Yahoo Japan', prefix = 'https://search.yahoo.co.jp/search?p=' },
 }
 
+local MAX_SITES = 32
+local MAX_FILE_BYTES = 4096
+
 function Settings.engine_by_id(id)
   for _, engine in ipairs(Settings.ENGINES) do
     if engine.id == id then
@@ -26,12 +31,129 @@ function Settings.engine_by_id(id)
   return nil
 end
 
+function Settings.zoom_valid(level)
+  level = tonumber(level)
+  for _, value in ipairs(Settings.ZOOMS) do
+    if value == level then
+      return true
+    end
+  end
+  return false
+end
+
+function Settings.next_zoom(level)
+  level = tonumber(level) or Settings.DEFAULT_ZOOM
+  for i, value in ipairs(Settings.ZOOMS) do
+    if value == level then
+      return Settings.ZOOMS[(i % #Settings.ZOOMS) + 1]
+    end
+  end
+  return Settings.DEFAULT_ZOOM
+end
+
+local function valid_host(host)
+  return type(host) == 'string' and #host > 0 and #host <= 255 and not host:find('[%s=]')
+end
+
+local function site_entry(cfg, host)
+  local sites = cfg and cfg.sites
+  if type(sites) ~= 'table' or not valid_host(host) then
+    return nil
+  end
+  local entry = sites[host]
+  return type(entry) == 'table' and entry or nil
+end
+
+function Settings.zoom_for(cfg, host)
+  local entry = site_entry(cfg, host)
+  local zoom = entry and tonumber(entry.zoom)
+  if Settings.zoom_valid(zoom) then
+    return zoom
+  end
+  return Settings.DEFAULT_ZOOM
+end
+
+function Settings.desktop_for(cfg, host)
+  local entry = site_entry(cfg, host)
+  return entry ~= nil and entry.desktop == true
+end
+
+local function store_site(cfg, host, zoom, desktop)
+  if not cfg or not valid_host(host) then
+    return false
+  end
+  cfg.sites = cfg.sites or {}
+  if zoom == Settings.DEFAULT_ZOOM and not desktop then
+    cfg.sites[host] = nil
+    return true
+  end
+  if not cfg.sites[host] then
+    local count = 0
+    for _ in pairs(cfg.sites) do
+      count = count + 1
+    end
+    if count >= MAX_SITES then
+      return false
+    end
+  end
+  cfg.sites[host] = { zoom = zoom, desktop = desktop == true }
+  return true
+end
+
+function Settings.set_zoom(cfg, host, zoom)
+  zoom = tonumber(zoom)
+  if not cfg or not valid_host(host) or not Settings.zoom_valid(zoom) then
+    return false
+  end
+  return store_site(cfg, host, zoom, Settings.desktop_for(cfg, host))
+end
+
+function Settings.set_desktop(cfg, host, on)
+  if not cfg or not valid_host(host) then
+    return false
+  end
+  return store_site(cfg, host, Settings.zoom_for(cfg, host), on == true)
+end
+
 function Settings.default()
-  return { home = Settings.DEFAULT_HOME, engine = Settings.DEFAULT_ENGINE, adblock = true }
+  return { home = Settings.DEFAULT_HOME, engine = Settings.DEFAULT_ENGINE, adblock = true, sites = {} }
 end
 
 function Settings.adblock_enabled(cfg)
   return not (cfg and cfg.adblock == false)
+end
+
+local function parse_site(cfg, value)
+  local host, rest = value:match('^([^%s]+)%s*(.*)$')
+  if not valid_host(host) or cfg.sites[host] then
+    return
+  end
+  local count = 0
+  for _ in pairs(cfg.sites) do
+    count = count + 1
+  end
+  if count >= MAX_SITES then
+    return
+  end
+  local zoom, desktop = Settings.DEFAULT_ZOOM, false
+  for key, raw in rest:gmatch('(%w+)=(%S+)') do
+    if key == 'zoom' then
+      local level = tonumber(raw)
+      if Settings.zoom_valid(level) then
+        zoom = level
+      end
+    elseif key == 'desktop' then
+      local flag = raw:lower()
+      if flag == 'on' or flag == 'true' or flag == '1' then
+        desktop = true
+      elseif flag == 'off' or flag == 'false' or flag == '0' then
+        desktop = false
+      end
+    end
+  end
+  if zoom ~= Settings.DEFAULT_ZOOM or desktop then
+    cfg.sites[host] = { zoom = zoom, desktop = desktop }
+  end
 end
 
 function Settings.load(ctx)
@@ -42,7 +164,7 @@ function Settings.load(ctx)
   pcall(function()
     local files = ctx.files
     local size = tonumber(files:size(Settings.FILE) or 0)
-    if size <= 0 or size > 4096 then
+    if size <= 0 or size > MAX_FILE_BYTES then
       return
     end
     local text = files:read(Settings.FILE, 0, size)
@@ -63,6 +185,8 @@ function Settings.load(ctx)
         elseif value == 'off' or value == 'false' or value == '0' then
           cfg.adblock = false
         end
+      elseif key == 'site' then
+        parse_site(cfg, value)
       end
     end
   end)
@@ -76,11 +200,51 @@ function Settings.save(ctx, cfg)
   local home = URL.normalize_url(cfg.home) or Settings.DEFAULT_HOME
   local engine = Settings.engine_by_id(cfg.engine) and cfg.engine or Settings.DEFAULT_ENGINE
   local adblock = Settings.adblock_enabled(cfg)
+  local lines = {
+    'home=' .. home,
+    'engine=' .. engine,
+    'adblock=' .. (adblock and 'on' or 'off'),
+  }
+  local size = 0
+  for _, line in ipairs(lines) do
+    size = size + #line + 1
+  end
+  local hosts = {}
+  for host in pairs(cfg.sites or {}) do
+    if valid_host(host) then
+      hosts[#hosts + 1] = host
+    end
+  end
+  table.sort(hosts)
+  local saved = 0
+  for _, host in ipairs(hosts) do
+    if saved >= MAX_SITES then
+      break
+    end
+    local entry = cfg.sites[host]
+    if type(entry) == 'table' then
+      local zoom = Settings.zoom_valid(tonumber(entry.zoom)) and tonumber(entry.zoom) or Settings.DEFAULT_ZOOM
+      local desktop = entry.desktop == true
+      if zoom ~= Settings.DEFAULT_ZOOM or desktop then
+        local parts = { 'site=' .. host }
+        if zoom ~= Settings.DEFAULT_ZOOM then
+          parts[#parts + 1] = 'zoom=' .. zoom
+        end
+        if desktop then
+          parts[#parts + 1] = 'desktop=on'
+        end
+        local line = table.concat(parts, ' ')
+        if size + #line + 1 > MAX_FILE_BYTES then
+          break
+        end
+        lines[#lines + 1] = line
+        size = size + #line + 1
+        saved = saved + 1
+      end
+    end
+  end
   local ok = pcall(function()
-    ctx.files:write(
-      Settings.FILE,
-      'home=' .. home .. '\nengine=' .. engine .. '\nadblock=' .. (adblock and 'on' or 'off') .. '\n'
-    )
+    ctx.files:write(Settings.FILE, table.concat(lines, '\n') .. '\n')
   end)
   return ok
 end

@@ -45,10 +45,15 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   loading/error state, scroll offset, hit regions.
 - **`src/browser.lua`** handles navigation, forward/back history, redirect
   final URLs, address editing, GET form submission, scrolling, page loading,
-  external script downloads, JS timers/stepping and DOM re-renders.
+  external script downloads, JS timers/stepping, DOM re-renders, per-site
+  zoom/desktop toggles and link share actions.
+- **`src/settings.lua`** loads/saves app settings plus bounded per-host zoom
+  and desktop-site preferences. **`src/zoom.lua`** builds bounded scaled font
+  roles for 100/125/150% zoom, with a guarded fallback to built-in fonts.
 - **`src/net.lua`** wraps `ctx.net:request`: one in-flight request, `busy`
-  retry timer, manual redirect handling, saved-file size checks, error mapping
-  and cancellation.
+  retry timer, manual redirect handling, per-host User-Agent selection (mobile
+  by default, desktop override), saved-file size checks, error mapping and
+  cancellation.
 - **`src/adblock.lua`** and **`src/adblock/rules.lua`** provide the bundled
   static blocker: curated host suffixes, path/query patterns and common ad
   container classes/ids/attributes. `Adblock.match` runs before image and
@@ -83,7 +88,10 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   handlers) and `dom.lua` (bounded DOM builder/serializer plus JS DOM bridge).
 - **`src/view.lua`** draws the minimal top bar (back/forward chevrons, URL pill
   with stop/reload, menu dots), the menu/JS-step overlay, page
-  content, links and forms, and registers hit regions.
+  content, links and forms, and registers hit regions. Page text uses
+  `S.page_fonts` for zoom; link hit regions carry `link`/`href` for long-press
+  actions. **`src/ui/share.lua`** and **`src/ui/link_menu.lua`** render the QR
+  share alert (current page or link URL) and the link context menu.
 - **Foundation modules**: `src/async.lua` (cooperative sliced tasks),
   `src/stream.lua` (64 KB-safe file I/O), `src/guard.lua`, `src/log.lua`,
   `src/ui/text.lua`, `src/ui/canvas.lua`, and `src/image/*` codecs.

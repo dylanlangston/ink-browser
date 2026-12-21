@@ -18,7 +18,10 @@ local S = {
   download = nil,
   js_step = false,
   settings_open = false,
-  settings = { home = 'https://m.wikipedia.com/', engine = 'ddg', adblock = true },
+  link_menu = nil,
+  page_fonts = nil,
+  zoom = 100,
+  settings = { home = 'https://m.wikipedia.com/', engine = 'ddg', adblock = true, sites = {} },
 }
 
 if package and package.loaded then

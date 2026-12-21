@@ -5,6 +5,7 @@ local NET = dofile('src/net.lua')
 local URL = dofile('src/url.lua')
 local Adblock = dofile('src/adblock.lua')
 local Settings = dofile('src/settings.lua')
+local Zoom = dofile('src/zoom.lua')
 local Stream = dofile('src/stream.lua')
 local Layout = dofile('src/layout.lua')
 local QR = dofile('src/qr.lua')
@@ -37,6 +38,13 @@ local function invalidate()
   if S.ctx then
     pcall(S.ctx.invalidate, S.ctx)
   end
+end
+
+local function ua_for(url)
+  if Settings.desktop_for(S.settings, URL.host(url)) then
+    return NET.DESKTOP_USER_AGENT
+  end
+  return NET.USER_AGENT
 end
 
 local function remove(name)
@@ -93,6 +101,8 @@ local function restore_view(previous, fallback_url)
   S.scroll = previous.scroll
   S.error = previous.error
   S.error_url = previous.error_url
+  S.page_fonts = previous.page_fonts
+  S.zoom = previous.zoom
   if previous.pushed then
     table.remove(S.history)
     if previous.dropped then
@@ -190,7 +200,8 @@ local function schedule_rerender(page)
       local html = DOM.serialize(page.dom)
       write_file(rtmp, html)
       html = nil
-      local layout = Layout.new(S.fonts, { width = S.width or 480 })
+      local page_fonts = S.page_fonts or Zoom.fonts(S.ctx, S.zoom)
+      local layout = Layout.new(page_fonts, { width = S.width or 480 })
       local doc = Parser.parse(S.ctx, rtmp, page.base, layout, {
         max_images = 12,
         adblock = Adblock.enabled(S.settings),
@@ -305,6 +316,8 @@ local function fetch_script(url, page_url)
   local result = Async.await(function(resolve)
     return NET.get(S.ctx, url, {
       headers = { ['Accept'] = 'application/javascript,text/javascript,*/*;q=0.5' },
+      user_agent = ua_for(url),
+      user_agent_for = ua_for,
       save = { to = 'files', name = tmp, keep = true, max_bytes = Browser.MAX_SCRIPT_BYTES + 1 },
       timeout_ms = 15000,
     }, function(body, err, headers, nbytes, status, final_url)
@@ -502,6 +515,8 @@ function Browser.load(url, opts)
     scroll = S.scroll,
     error = S.error,
     error_url = S.error_url,
+    page_fonts = S.page_fonts,
+    zoom = S.zoom,
     pushed = false,
     dropped = nil,
     forward = S.forward,
@@ -539,6 +554,7 @@ function Browser.load(url, opts)
   S.settings_open = false
   S.download = nil
   S.share = nil
+  S.link_menu = nil
   invalidate()
   LOG.info('page', 'open ' .. target)
   counter = counter + 1
@@ -571,6 +587,8 @@ function Browser.load(url, opts)
         headers = req_headers,
         method = opts.method,
         body = opts.body,
+        user_agent = ua_for(target),
+        user_agent_for = ua_for,
         save = {
           to = 'files',
           name = temp,
@@ -637,6 +655,10 @@ function Browser.load(url, opts)
     if size > Browser.MAX_PAGE_BYTES then
       return fail('too_large')
     end
+    local zoom = Settings.zoom_for(S.settings, URL.host(base))
+    local page_fonts = Zoom.fonts(S.ctx, zoom)
+    S.zoom = zoom
+    S.page_fonts = page_fonts
     local page = nil
     local ran = false
     if size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp) then
@@ -660,7 +682,7 @@ function Browser.load(url, opts)
         page = nil
       end
     end
-    local layout = Layout.new(S.fonts, { width = S.width or 480 })
+    local layout = Layout.new(page_fonts, { width = S.width or 480 })
     local doc = Parser.parse(S.ctx, temp, base, layout, {
       max_images = 12,
       adblock = Adblock.enabled(S.settings),
@@ -738,6 +760,10 @@ end
 function Browser.back()
   if S.share then
     Browser.close_share()
+    return true
+  end
+  if S.link_menu then
+    Browser.close_link_menu()
     return true
   end
   if #S.history == 0 then
@@ -904,6 +930,54 @@ function Browser.toggle_js_step()
   invalidate()
 end
 
+local function current_url()
+  return (S.loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
+end
+
+function Browser.current_host()
+  return URL.host(current_url())
+end
+
+function Browser.current_zoom()
+  return Settings.zoom_for(S.settings, Browser.current_host())
+end
+
+function Browser.desktop_enabled()
+  return Settings.desktop_for(S.settings, Browser.current_host())
+end
+
+function Browser.cycle_zoom()
+  local host = Browser.current_host()
+  if not host then
+    return
+  end
+  S.settings = S.settings or Settings.default()
+  local next_zoom = Settings.next_zoom(Settings.zoom_for(S.settings, host))
+  if not Settings.set_zoom(S.settings, host, next_zoom) then
+    return
+  end
+  Settings.save(S.ctx, S.settings)
+  S.menu = false
+  Browser.reload()
+  invalidate()
+end
+
+function Browser.toggle_desktop()
+  local host = Browser.current_host()
+  if not host then
+    return
+  end
+  S.settings = S.settings or Settings.default()
+  local enabled = not Settings.desktop_for(S.settings, host)
+  if not Settings.set_desktop(S.settings, host, enabled) then
+    return
+  end
+  Settings.save(S.ctx, S.settings)
+  S.menu = false
+  Browser.reload()
+  invalidate()
+end
+
 function Browser.open_settings()
   S.menu = false
   S.settings_open = true
@@ -911,7 +985,7 @@ function Browser.open_settings()
 end
 
 function Browser.open_share()
-  local url = (S.loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
+  local url = current_url()
   local qr, err
   if url ~= '' then
     qr, err = QR.encode(url)
@@ -928,6 +1002,39 @@ function Browser.close_share()
     S.share = nil
     invalidate()
   end
+end
+
+function Browser.open_link_menu(href)
+  if not href or href == '' then
+    return
+  end
+  S.menu = false
+  S.link_menu = { href = href }
+  invalidate()
+end
+
+function Browser.close_link_menu()
+  if S.link_menu then
+    S.link_menu = nil
+    invalidate()
+  end
+end
+
+function Browser.open_link_share(href)
+  if not href or href == '' then
+    return
+  end
+  local qr, err = QR.encode(href)
+  S.link_menu = nil
+  S.menu = false
+  S.share = {
+    url = href,
+    qr = qr,
+    err = err,
+    title = 'Share link',
+    caption = 'Scan with a phone to open this link.',
+  }
+  invalidate()
 end
 
 function Browser.close_settings()

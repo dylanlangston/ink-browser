@@ -19,7 +19,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   folders and host file-manager visibility of app files are not verified here.
 - **User-Agent:** requests identify as a lightweight mobile Opera Mini/Presto
   browser so sites that still do user-agent negotiation serve simpler HTML.
-  `Net.USER_AGENT` can be overridden per request with `opts.user_agent`.
+  `Net.USER_AGENT` can be overridden per request with `opts.user_agent`, or per
+  redirect host with `opts.user_agent_for`. Per-site **Desktop site** uses
+  `Net.DESKTOP_USER_AGENT` for the host's page, image, script and download
+  requests.
 - **One network request at a time.** `ctx.net:request` returns `job, err`;
   while another request is in flight or aborting it returns `nil, 'busy'`.
   Response tables carry `ok`, `err` (`timeout`, `io_error`, `limit_exceeded`,
@@ -37,7 +40,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   BMP/PNG and then decoded natively; lossless WebP (VP8L) is not supported.
 - **Fonts:** `ctx.fonts.small/medium/large` have `measure(text)` and
   `line_height`. Layout measures words during parsing inside sliced async
-  tasks; drawing is synchronous.
+  tasks; drawing is synchronous. Per-site zoom builds scaled font sizes through
+  `ctx.fonts:size(px)` when available (the host stub provides it) and otherwise
+  falls back to mapping the built-in font roles; the `size` factory has not been
+  verified on device.
 - **Watchdog/budget:** long work is sliced through `Async` checkpoints
   (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
   parsing, image decoding and JS VM execution can yield. The JS layer adds
@@ -47,7 +53,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   bounded DOM, write a temporary HTML file, and re-enter the normal parser
   synchronously from the timer callback.
 - **Settings:** stored in `settings.cfg` under the app's `ctx.files`
-  directory (`home`, `engine` and `adblock=on|off`), loaded on start so
+  directory (`home`, `engine`, `adblock=on|off`, and bounded per-host
+  `site=<host> zoom=<100|125|150> desktop=on` lines), loaded on start so
   changes survive a relaunch or cold boot. The omnibar tries the input as an
   `http(s)` URL first and otherwise queries the configured engine (DuckDuckGo
   Lite, FrogFind or Wikipedia).

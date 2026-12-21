@@ -8,6 +8,9 @@ eq(URL.resolve('https://x.org/a/b', '../c'), 'https://x.org/c', 'parent segment'
 eq(URL.resolve('https://x.org/a/b', 'https://y.org/'), 'https://y.org/', 'absolute')
 eq(URL.origin('https://x.org:8080/a/b'), 'https://x.org:8080', 'origin includes port')
 eq(URL.origin('http://x.org/a'), 'http://x.org', 'http origin')
+eq(URL.host('https://WWW.Example.org:8080/a/b'), 'www.example.org:8080', 'host is lowercased with port')
+eq(URL.host('https://user:pass@example.org/a'), 'example.org', 'host strips userinfo')
+eq(URL.host('not a url'), nil, 'host is nil without scheme')
 eq(URL.without_fragment('https://x.org/a#b'), 'https://x.org/a', 'fragment stripped')
 eq(URL.resolve('https://x.org/a', '#frag'), 'https://x.org/a#frag', 'hash-only resolution')
 

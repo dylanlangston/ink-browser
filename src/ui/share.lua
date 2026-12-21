@@ -37,12 +37,12 @@ local function draw_grid(g, qr, x, y, w, h)
   end
 end
 
-local function share_body(qr)
+local function share_body(qr, caption)
   return function(g, fonts, x, y, w, h)
     local small = fonts.small
     local lh = small.line_height or 20
     if qr then
-      local caption = 'Scan with a phone to open this page.'
+      caption = caption or 'Scan with a phone to open this page.'
       local cw = Text.width(small, caption)
       g:text(x + math.floor((w - cw) / 2), y, caption, Alert.opts(small))
       draw_grid(g, qr, x, y + lh + 6, w, h - lh - 6)
@@ -63,10 +63,10 @@ function Share.draw(g, fonts)
     return
   end
   Alert.draw(g, fonts, {
-    title = 'Share',
+    title = share.title or 'Share',
     message = share.url ~= '' and share.url or 'No page open',
     button = 'Close',
-    body = share_body(share.qr),
+    body = share_body(share.qr, share.caption),
     on_close = function()
       Browser.close_share()
     end,

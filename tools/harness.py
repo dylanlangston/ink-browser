@@ -39,7 +39,7 @@ function g:arc(...) end
 
 local function make_font(name, px, lh)
   return { name = name, px = px, line_height = lh,
-           measure = function(self, s) return py_measure(name, s) end }
+           measure = function(self, s) return py_measure(name, s, px) end }
 end
 
 function make_image(key, w, h)
@@ -89,7 +89,7 @@ ctx.capabilities = { pointer = true, dialog = true, image_decode = true, image_t
 ctx.i18n = { locale = 'en' }
 ctx.fonts = { small = make_font('small', 17, 20), medium = make_font('medium', 20, 24),
               large = make_font('large', 26, 30) }
-function ctx.fonts.size(self, n) return make_font('size', n, n) end
+function ctx.fonts.size(self, n) return make_font('size', n, math.floor(n * 1.2 + 0.5)) end
 
 ctx.storage = {
   read = function(self, n, offset, len) return py_storage_read(n, offset, len) end,
@@ -289,8 +289,8 @@ class Host:
             self._fonts[size] = ImageFont.truetype(FONT, size)
         return self._fonts[size]
 
-    def measure(self, name, s):
-        return int(round(self.font(name).getlength(text(s))))
+    def measure(self, name, s, px=None):
+        return int(round(self.font(name, px).getlength(text(s))))
 
     def sandbox_path(self, name):
         return self.sandbox / text(name)

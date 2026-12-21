@@ -1,6 +1,8 @@
 -- Background image loader: bounded downloads, native/Lua decode, runtime-image cleanup.
 local S = dofile('src/state.lua')
 local Adblock = dofile('src/adblock.lua')
+local URL = dofile('src/url.lua')
+local Settings = dofile('src/settings.lua')
 local NET = dofile('src/net.lua')
 local Async = dofile('src/async.lua')
 local Stream = dofile('src/stream.lua')
@@ -18,6 +20,13 @@ Images.MAX_PIXELS = 262144
 
 local job, gen, counter = nil, 0, 0
 local live = {}
+
+local function ua_for(url)
+  if Settings.desktop_for(S.settings, URL.host(url)) then
+    return NET.DESKTOP_USER_AGENT
+  end
+  return NET.USER_AGENT
+end
 
 local function remove(name)
   if name then
@@ -86,6 +95,8 @@ local function fetch_image(rec, temp)
   Async.await(function(resolve)
     return NET.get(S.ctx, rec.url, {
       headers = { ['Accept'] = 'image/jpeg,image/png,image/webp,image/gif,image/bmp,*/*;q=0.5' },
+      user_agent = ua_for(rec.url),
+      user_agent_for = ua_for,
       save = { to = 'files', name = temp, keep = true, max_bytes = Images.MAX_BYTES },
       timeout_ms = 20000,
     }, function(body, err, headers, nbytes, status, final_url)

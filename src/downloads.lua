@@ -1,5 +1,7 @@
 local S = dofile('src/state.lua')
 local Async = dofile('src/async.lua')
+local URL = dofile('src/url.lua')
+local Settings = dofile('src/settings.lua')
 local NET = dofile('src/net.lua')
 local Stream = dofile('src/stream.lua')
 local LOG = dofile('src/log.lua')
@@ -11,6 +13,13 @@ Downloads.MAX_BYTES = 8388608
 Downloads.CHUNK = 32768
 
 local job, gen, counter = nil, 0, 0
+
+local function ua_for(url)
+  if Settings.desktop_for(S.settings, URL.host(url)) then
+    return NET.DESKTOP_USER_AGENT
+  end
+  return NET.USER_AGENT
+end
 
 local function remove(name)
   if name then
@@ -136,6 +145,8 @@ function Downloads.start(url, opts)
     local result = Async.await(function(resolve)
       return NET.get(S.ctx, url, {
         headers = opts.headers or { ['Accept'] = NET.ACCEPT },
+        user_agent = ua_for(url),
+        user_agent_for = ua_for,
         save = { to = 'files', name = temp, keep = true, max_bytes = opts.max_bytes or Downloads.MAX_BYTES },
         timeout_ms = opts.timeout_ms or 30000,
       }, function(body, err, headers, nbytes, status, final_url)

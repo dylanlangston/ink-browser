@@ -65,6 +65,32 @@ def router(routes, requests=None):
     return fetch
 
 
+def header_router(routes, seen):
+    keys = sorted(routes, key=len, reverse=True)
+
+    def fetch(url, headers, method='GET', payload=None):
+        seen.append((url, {str(k): str(v) for k, v in headers.items()}))
+        for key in keys:
+            if url == key or url.startswith(key):
+                answer = routes[key]
+                if callable(answer):
+                    return answer(url, headers, method, payload)
+                return answer
+        return 404, b'not found', {}
+
+    return fetch
+
+
+def request_header(seen, url, name):
+    value = None
+    for seen_url, headers in seen:
+        if seen_url == url:
+            for key, header_value in headers.items():
+                if key.lower() == name.lower():
+                    value = header_value
+    return value
+
+
 def portal_routes(extra=None):
     routes = {
         HOME: (301, b'', {'location': 'https://m.wikipedia.org/'}),
@@ -132,7 +158,7 @@ def scroll_until(host, label, tries=10):
     raise AssertionError((label, host.texts()))
 
 
-def tap_link(host, line_part, word=None):
+def text_position(host, line_part, word=None):
     host.draw()
     for c in text_calls(host):
         s = c[3].decode('utf-8', 'replace')
@@ -146,10 +172,31 @@ def tap_link(host, line_part, word=None):
             x, y = int(c[1]) + 4, int(c[2])
         else:
             continue
-        host.tap(x, y + 8)
-        host.draw()
-        return
+        return x, y + 8
     raise AssertionError((line_part, word, host.texts()))
+
+
+def tap_link(host, line_part, word=None):
+    x, y = text_position(host, line_part, word)
+    host.tap(x, y)
+    host.draw()
+
+
+def long_press_link(host, line_part, word=None):
+    x, y = text_position(host, line_part, word)
+    host.long_press(x, y)
+    host.draw()
+
+
+def text_font_px(host, label):
+    host.draw()
+    for c in text_calls(host):
+        s = c[3].decode('utf-8', 'replace')
+        if s == label or label in s:
+            options = c[4]
+            font = tget(options, 'font') if options is not None else None
+            return int(tget(font, 'px', 20))
+    raise AssertionError((label, host.texts()))
 
 
 class BrowserTest(unittest.TestCase):
@@ -579,6 +626,175 @@ class BrowserTest(unittest.TestCase):
                          'QR dark module stays black in dark mode')
         self.assertEqual(im.getpixel((x + scale, y + scale)), 255,
                          'QR quiet zone stays white in dark mode')
+
+    def test_site_zoom_cycles_scales_and_persists_per_host(self):
+        requests = []
+        other = 'https://example.org/zoom'
+        routes = portal_routes({
+            other: (
+                200,
+                b'<html><head><title>Other</title></head><body><main><p>Other zoom page</p></main></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        })
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-zoom-'))
+        host = Host(ROOT, work, net=router(routes, requests))
+        pump(host)
+        base_px = text_font_px(host, 'Wikipedia')
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Zoom: 100%' in t for t in host.texts()), host.texts())
+        host.tap_label('Zoom: 100%')
+        pump(host)
+        zoomed_px = text_font_px(host, 'Wikipedia')
+        self.assertGreater(zoomed_px, base_px, '125 percent zoom enlarges layout text')
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Zoom: 125%' in t for t in host.texts()), host.texts())
+        host.tap_label('Zoom: 125%')
+        pump(host)
+        zoomed_150_px = text_font_px(host, 'Wikipedia')
+        self.assertGreater(zoomed_150_px, zoomed_px, '150 percent zoom enlarges layout text further')
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Zoom: 150%' in t for t in host.texts()), host.texts())
+        self.assertIn('site=www.wikipedia.org zoom=150', (host.sandbox / 'settings.cfg').read_text())
+        host.tap(*MENU)
+        host.tap(*ADDRESS)
+        host.type_text(other)
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Zoom: 100%' in t for t in host.texts()), host.texts())
+        host.tap(*MENU)
+        host.tap(*ADDRESS)
+        host.type_text(PORTAL)
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Zoom: 150%' in t for t in host.texts()), host.texts())
+        host2 = Host(ROOT, work, net=router(routes, requests))
+        pump(host2)
+        host2.tap(*MENU)
+        host2.draw()
+        self.assertTrue(any('Zoom: 150%' in t for t in host2.texts()), host2.texts())
+        self.assertGreater(text_font_px(host2, 'Wikipedia'), base_px)
+
+    def test_desktop_site_toggle_uses_desktop_ua_per_host_and_persists(self):
+        seen = []
+        other = 'https://example.org/desktop'
+        routes = portal_routes({
+            other: (
+                200,
+                b'<html><head><title>Other</title></head><body><main><p>Other desktop page</p></main></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        })
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-desktop-'))
+        host = Host(ROOT, work, net=header_router(routes, seen))
+        pump(host)
+        self.assertIn('Opera Mini', request_header(seen, PORTAL, 'User-Agent') or '')
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Desktop site: off' in t for t in host.texts()), host.texts())
+        host.tap_label('Desktop site: off')
+        pump(host)
+        ua = request_header(seen, PORTAL, 'User-Agent') or ''
+        self.assertIn('Mozilla', ua)
+        self.assertNotIn('Opera Mini', ua)
+        self.assertIn('site=www.wikipedia.org desktop=on', (host.sandbox / 'settings.cfg').read_text())
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Desktop site: on' in t for t in host.texts()), host.texts())
+        host.tap(*MENU)
+        host.tap(*ADDRESS)
+        host.type_text(other)
+        pump(host)
+        self.assertIn('Opera Mini', request_header(seen, other, 'User-Agent') or '')
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Desktop site: off' in t for t in host.texts()), host.texts())
+        host.tap(*MENU)
+        host.tap(*ADDRESS)
+        host.type_text(PORTAL)
+        pump(host)
+        ua = request_header(seen, PORTAL, 'User-Agent') or ''
+        self.assertIn('Mozilla', ua)
+        self.assertNotIn('Opera Mini', ua)
+        host2 = Host(ROOT, work, net=header_router(routes, seen))
+        pump(host2)
+        ua = request_header(seen, PORTAL, 'User-Agent') or ''
+        self.assertIn('Mozilla', ua)
+        self.assertNotIn('Opera Mini', ua)
+        host2.tap(*MENU)
+        host2.draw()
+        self.assertTrue(any('Desktop site: on' in t for t in host2.texts()), host2.texts())
+        host2.tap_label('Desktop site: on')
+        pump(host2)
+        ua = request_header(seen, PORTAL, 'User-Agent') or ''
+        self.assertIn('Opera Mini', ua)
+        self.assertNotIn('Mozilla', ua)
+        self.assertNotIn('site=www.wikipedia.org', (host2.sandbox / 'settings.cfg').read_text())
+
+    def test_long_press_link_opens_menu_and_shares_link_qr(self):
+        target = 'https://example.org/target'
+        seen = []
+        page = (
+            b'<html><head><title>Links</title></head><body><main>'
+            b'<p>Plain page text stays.</p>'
+            b'<p>Go <a href="https://example.org/target">Example target</a> now.</p>'
+            b'</main></body></html>'
+        )
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            target: (
+                200,
+                b'<html><head><title>Target</title></head><body><main><p>Target destination</p></main></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        }
+        host = boot(router(routes, seen))
+        host.long_press(*text_position(host, 'Plain page text stays.'))
+        host.draw()
+        self.assertIsNone(host.find_text('Share link as QR'))
+        long_press_link(host, 'Example target', 'target')
+        texts = host.texts()
+        self.assertIn('Share link as QR', texts)
+        self.assertIn('Cancel', texts)
+        self.assertNotIn('Target destination', texts)
+        self.assertEqual(seen, [HOME])
+        host.key('back')
+        host.draw()
+        self.assertIsNone(host.find_text('Share link as QR'))
+        self.assertTrue(any('Plain page text stays.' in t for t in host.texts()))
+        long_press_link(host, 'Example target', 'target')
+        host.tap_label('Cancel')
+        host.draw()
+        self.assertIsNone(host.find_text('Share link as QR'))
+        self.assertTrue(any('Plain page text stays.' in t for t in host.texts()))
+        long_press_link(host, 'Example target', 'target')
+        host.tap_label('Share link as QR')
+        host.draw()
+        texts = host.texts()
+        self.assertIn('Share link', texts)
+        self.assertIn(target, texts)
+        self.assertNotIn(HOME, texts)
+        self.assertTrue(any('open this link' in t for t in texts), texts)
+        self.assertIn('Close', texts)
+        qr_rects = [
+            c
+            for c in kinds(host, 'rect')
+            if c[5] is not None and tget(c[5], 'fill', False) and tget(c[5], 'color') is None
+        ]
+        self.assertGreater(len(qr_rects), 50)
+        host.tap_label('Close')
+        host.draw()
+        self.assertTrue(any('Plain page text stays.' in t for t in host.texts()))
+        self.assertEqual(seen, [HOME])
+        tap_link(host, 'Example target', 'target')
+        pump(host)
+        self.assertIn('Target destination', host.texts())
+        self.assertIn(target, seen)
 
     def test_article_images_load_including_lua_webp_and_release(self):
         webp_bytes = webp(32, 32, 90)

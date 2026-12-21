@@ -54,6 +54,28 @@ eq(sent[1].headers.Accept, Net.ACCEPT, 'browser accept header used')
 eq(sent[1].headers['User-Agent'], Net.USER_AGENT, 'mobile Opera Mini user agent sent')
 check(sent[1].timeout_ms > 0, 'timeout set')
 
+local desktop_ctx, desktop_sent = host({ ok = true, status = 200, body = 'x', headers = {} })
+fetch(desktop_ctx, 'https://x.org/', { user_agent = Net.DESKTOP_USER_AGENT })
+eq(desktop_sent[1].headers['User-Agent'], Net.DESKTOP_USER_AGENT, 'desktop user agent override sent')
+
+local ua_routes = {
+  ['https://x.org/a'] = { ok = true, status = 302, headers = { Location = 'https://y.org/b' }, body = '' },
+  ['https://y.org/b'] = { ok = true, status = 200, body = 'real', headers = {} },
+}
+local ua_ctx, ua_sent = host(function(opts)
+  return ua_routes[opts.url]
+end)
+fetch(ua_ctx, 'https://x.org/a', {
+  user_agent_for = function(target)
+    if target:find('y.org', 1, true) then
+      return Net.DESKTOP_USER_AGENT
+    end
+    return Net.USER_AGENT
+  end,
+})
+eq(ua_sent[1].headers['User-Agent'], Net.USER_AGENT, 'first hop uses mobile user agent')
+eq(ua_sent[2].headers['User-Agent'], Net.DESKTOP_USER_AGENT, 'redirect host uses its own user agent')
+
 local noauth_ctx, noauth_sent = host({ ok = true, status = 200, body = 'x', headers = {} })
 fetch(noauth_ctx, 'https://x.org/')
 local saw_auth = false

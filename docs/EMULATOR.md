@@ -68,7 +68,10 @@ The host's `ctx.input:text` keyboard has not been exercised through QEMU yet;
 address/form editing is covered by the host-stub UI suite. The built-in
 ad/tracker blocker and its Settings toggle, and file downloads (streamed
 copies, status banner, cancellation and Save page), have been verified in the
-Lua and host-stub suites but not separately on the QEMU firmware. Acid1 and
+Lua and host-stub suites but not separately on the QEMU firmware. Per-site
+zoom (including the `ctx.fonts:size` path), per-site desktop User-Agent
+switching, and the long-press link QR menu are also covered by Lua and
+host-stub UI tests only, not yet verified on the QEMU firmware. Acid1 and
 Acid2 are visual CSS layout tests and are not supported by the text-first
 renderer.
 

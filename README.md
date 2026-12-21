@@ -49,12 +49,21 @@ Wikipedia portal) and Wikipedia article pages.
   blocks. Linked stylesheets and full CSS layout are not implemented.
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
   URL pill with an in-pill stop/reload control, and a menu with
-  Home, Reload, Save page, Share, Settings and a **Step JS** debug toggle.
-  Share opens an on-screen alert with the current URL and a scannable QR code.
-  The address bar is an omnibar: it opens a valid URL directly and falls back
-  to the configured
+  Home, Reload, Save page, Zoom, Desktop site, Share, Settings and a
+  **Step JS** debug toggle. Share opens an on-screen alert with the current URL
+  and a scannable QR code. The address bar is an omnibar: it opens a valid URL
+  directly and falls back to the configured
   search engine for ordinary words. Tap links to follow them, drag or swipe to
   scroll, and use the host's back key or chevron for history.
+- **Per-site zoom and desktop mode**: the menu's **Zoom** item cycles the
+  current host through 100% / 125% / 150%, reflows the page, and remembers the
+  choice for that host. **Desktop site** toggles a desktop User-Agent for that
+  host, reloads the current page, and restores the preference on later visits.
+  Both are stored per host in `settings.cfg`.
+- **Link actions**: long-pressing a link opens a small Link menu without
+  following it; **Share link as QR** opens the same alert/QR flow for that link
+  URL instead of the current page. Cancel, back or tapping outside closes the
+  menu; normal link taps and scrolling are unchanged.
 - **Built-in ad/tracker blocking**: a bounded, bundled static rule set blocks
   common ad/tracker hosts, ad-like URL paths and query parameters, and common
   ad container classes/ids/attributes before images or external scripts are
@@ -71,7 +80,8 @@ Wikipedia portal) and Wikipedia article pages.
   **Save page** action re-fetches the current page URL as HTML.
 - **Settings**: choose the home page, search engine (DuckDuckGo Lite by
   default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
-  Yahoo Japan) and the **Adblock** toggle. Settings are saved in
+  Yahoo Japan) and the **Adblock** toggle. Settings, including per-host zoom
+  and desktop-site preferences, are saved in
   `/AppFiles/inkbrowser/settings.cfg` and restored on the next launch.
 - **Images and unsupported content**: images show a bordered placeholder with
   their alt text while loading (and an unavailable state if decoding or fetching
