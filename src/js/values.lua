@@ -671,49 +671,38 @@ V.to_int32 = function(n)
   return u
 end
 
-local function band(a, b)
+local function bit16(a, b, op)
   local bit, res = 1, 0
-  for _ = 1, 32 do
-    if a % (bit * 2) >= bit and b % (bit * 2) >= bit then
+  for _ = 1, 16 do
+    local ai, bi = a % 2, b % 2
+    if op(ai, bi) then
       res = res + bit
     end
-    bit = bit * 2
+    a, b, bit = math.floor(a / 2), math.floor(b / 2), bit * 2
   end
   return res
 end
 
-local function bor(a, b)
-  local bit, res = 1, 0
-  for _ = 1, 32 do
-    if a % (bit * 2) >= bit or b % (bit * 2) >= bit then
-      res = res + bit
-    end
-    bit = bit * 2
-  end
-  return res
-end
-
-local function bxor(a, b)
-  local bit, res = 1, 0
-  for _ = 1, 32 do
-    local abit = a % (bit * 2) >= bit
-    local bbit = b % (bit * 2) >= bit
-    if abit ~= bbit then
-      res = res + bit
-    end
-    bit = bit * 2
-  end
-  return res
+local function bit32(a, b, op)
+  local alo, blo = a % 65536, b % 65536
+  local ahi, bhi = math.floor(a / 65536) % 65536, math.floor(b / 65536) % 65536
+  return bit16(alo, blo, op) + bit16(ahi, bhi, op) * 65536
 end
 
 V.band = function(a, b)
-  return V.to_int32(band(V.to_uint32(a), V.to_uint32(b)))
+  return V.to_int32(bit32(V.to_uint32(a), V.to_uint32(b), function(x, y)
+    return x >= 1 and y >= 1
+  end))
 end
 V.bor = function(a, b)
-  return V.to_int32(bor(V.to_uint32(a), V.to_uint32(b)))
+  return V.to_int32(bit32(V.to_uint32(a), V.to_uint32(b), function(x, y)
+    return x >= 1 or y >= 1
+  end))
 end
 V.bxor = function(a, b)
-  return V.to_int32(bxor(V.to_uint32(a), V.to_uint32(b)))
+  return V.to_int32(bit32(V.to_uint32(a), V.to_uint32(b), function(x, y)
+    return (x >= 1) ~= (y >= 1)
+  end))
 end
 
 V.relational = function(rt, a, b, op)

@@ -17,7 +17,9 @@ ORDER = [
     'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'html/entities', 'html/tokenizer', 'css', 'layout', 'html/parser',
     'css_values', 'css_image', 'css_selector', 'css_style', 'css_inline', 'css_box', 'css_paint', 'css_layout',
     'js/opcodes', 'js/lexer', 'js/compiler', 'js/values', 'js/regex', 'js/url_builtins', 'js/builtins_extra',
-    'web_window', 'web_client', 'web_xhr', 'web_fetch', 'web_js', 'js/builtins', 'js/vm', 'js/dom',
+    'web_window', 'web_client', 'web_xhr', 'web_fetch', 'web_js', 'js/builtins', 'js/vm',
+    'js/dom_selectors', 'js/dom_attrs', 'js/dom_events', 'js/dom_forms', 'js/dom_tables',
+    'js/dom_traversal', 'js/dom',
     'qr/tables', 'qr/reedsolomon', 'qr/encode', 'qr/pattern', 'qr/data', 'qr/penalty', 'qr/matrix', 'qr',
     'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'view', 'ui/canvas', 'main',
 ]

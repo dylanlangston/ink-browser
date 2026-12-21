@@ -4,6 +4,12 @@ local URL = dofile('src/url.lua')
 local Entities = dofile('src/html/entities.lua')
 local V = dofile('src/js/values.lua')
 local WebJS = dofile('src/web_js.lua')
+local Selectors = dofile('src/js/dom_selectors.lua')
+local AttrsLib = dofile('src/js/dom_attrs.lua')
+local EventsLib = dofile('src/js/dom_events.lua')
+local FormsLib = dofile('src/js/dom_forms.lua')
+local TablesLib = dofile('src/js/dom_tables.lua')
+local TraversalLib = dofile('src/js/dom_traversal.lua')
 local HTML_VOID = {
   area = true,
   base = true,
@@ -601,6 +607,24 @@ function DOM.install(rt, doc, install_opts)
     V.throw(rt, dom_error(name, code, msg))
   end
 
+  local function node_of(v)
+    if V.is_object(v) and v.host and v.host.data and v.host.data.node then
+      return v.host.data.node
+    end
+    return nil
+  end
+
+  local Attrs = AttrsLib.install({ rt = rt, V = V, native = native, mark_dirty = mark_dirty })
+  local Events = EventsLib.install({
+    rt = rt,
+    V = V,
+    wrap = wrap,
+    native = native,
+    fail_dom = fail_dom,
+  })
+  local selector_cache = {}
+  local selector_cache_count = 0
+
   local function check_node_name(name)
     if
       type(name) ~= 'string'
@@ -663,8 +687,8 @@ function DOM.install(rt, doc, install_opts)
     return found
   end
 
-  local function make_live_collection(getter, named_null)
-    local obj = V.new_host(rt, 'HTMLCollection', {}, nil, nil)
+  local function make_live_collection(getter, named_null, kind)
+    local obj = V.new_host(rt, kind or 'HTMLCollection', {}, nil, nil)
     obj.host.get = function(_, key)
       local items = getter()
       if key == 'length' then
@@ -680,26 +704,55 @@ function DOM.install(rt, doc, install_opts)
           local list = getter()
           return list[i + 1] and wrap(list[i + 1]) or V.NULL
         end, 1)
-      end
-      if key == 'namedItem' then
+      elseif key == 'namedItem' then
         return native('namedItem', function(_, _, args)
           local want = V.to_string(rt, args[1])
           local list = getter()
           for _, n in ipairs(list) do
-            if n.attrs.name == want or n.attrs.id == want then
+            if n.attrs and (n.attrs.name == want or n.attrs.id == want) then
               return wrap(n)
             end
           end
           return V.NULL
         end, 1)
+      elseif key == 'forEach' then
+        return native('forEach', function(_, self, args)
+          local cb = args[1]
+          if not V.is_function(cb) then
+            V.throw(rt, V.type_error(rt, 'callback is not a function'))
+          end
+          local list = getter()
+          for i = 1, #list do
+            rt.call(cb, args[2] or V.UNDEF, { wrap(list[i]), i - 1, self })
+          end
+          return V.UNDEF
+        end, 1)
+      elseif key == 'entries' or key == 'keys' or key == 'values' then
+        return native(key, function(_, _, args)
+          local list = getter()
+          local out = V.new_array(rt)
+          for i = 1, #list do
+            if key == 'keys' then
+              V.array_push(out, i - 1)
+            elseif key == 'values' then
+              V.array_push(out, wrap(list[i]))
+            else
+              V.array_push(out, V.new_array(rt, { i - 1, wrap(list[i]) }))
+            end
+          end
+          return out
+        end, 0)
       end
-      for _, n in ipairs(items) do
-        if n.attrs.name == key or n.attrs.id == key then
-          return wrap(n)
+      if kind ~= 'NodeList' then
+        for _, n in ipairs(items) do
+          if n.attrs and (n.attrs.name == key or n.attrs.id == key) then
+            return wrap(n)
+          end
         end
       end
       return named_null and V.NULL or V.UNDEF
     end
+    local _ = named_null
     return obj
   end
 
@@ -734,277 +787,44 @@ function DOM.install(rt, doc, install_opts)
     return out
   end
 
-  local function table_rows(table)
-    return collect(table, function(n)
-      return n.tag == 'tr'
-    end, {})
-  end
-
-  local function section_rows(section)
-    return direct_children(section, 'tr')
-  end
-
-  local function row_cells(row)
-    local out = {}
-    for _, c in ipairs(row.children or {}) do
-      if c.type == 'element' and (c.tag == 'td' or c.tag == 'th') then
-        out[#out + 1] = c
-      end
-    end
-    return out
-  end
-
-  local function nearest_table(node)
-    local cur = node.parent
-    while cur do
-      if cur.type == 'element' and cur.tag == 'table' then
-        return cur
-      end
-      cur = cur.parent
-    end
-    return nil
-  end
-
-  local function owner_of_node(node)
-    return node.owner_doc or (node.type == 'document' and node or doc)
-  end
-
-  local function new_row_like(doc_node)
-    local row = new_element('tr')
-    row.owner_doc = doc_node
-    return row
-  end
-
-  local function table_section_for_row(table, index)
-    local rows = table_rows(table)
-    if #rows == 0 then
-      local tb = new_element('tbody')
-      tb.owner_doc = owner_of_node(table)
-      append_child(table, tb)
-      return tb, 0
-    end
-    local head = direct_child(table, 'thead')
-    if index == 0 and head then
-      return head, 0
-    end
-    local bodies = direct_children(table, 'tbody')
-    local sec = bodies[#bodies]
-    if sec then
-      local offset = #section_rows(sec)
-      if head then
-        offset = offset + #section_rows(head)
-      end
-      local local_index = math.max(0, index - offset)
-      return sec, local_index
-    end
-    if head then
-      return head, math.min(index, #section_rows(head))
-    end
-    local foot = direct_child(table, 'tfoot')
-    if foot then
-      return foot, math.min(index, #section_rows(foot))
-    end
-    local tb = new_element('tbody')
-    tb.owner_doc = owner_of_node(table)
-    append_child(table, tb)
-    return tb, 0
-  end
-
-  local function insert_row_in_section(sec, index)
-    local rows = section_rows(sec)
-    local row = new_row_like(owner_of_node(sec))
-    if index == nil or index < 0 or index >= #rows then
-      append_child(sec, row)
-    else
-      local ref = rows[index + 1]
-      local at = #sec.children + 1
-      for i, c in ipairs(sec.children) do
-        if c == ref then
-          at = i
-          break
-        end
-      end
-      row.parent = sec
-      row.owner_doc = owner_of_node(sec)
-      table.insert(sec.children, at, row)
-    end
-    mark_dirty()
-    return row
-  end
-
   local function collection(nodes)
-    local arr = V.new_array(rt)
-    for _, n in ipairs(nodes) do
-      V.array_push(arr, wrap(n))
+    return make_live_collection(function()
+      return nodes
+    end, false, 'NodeList')
+  end
+
+  local function compile_selector(sel)
+    local hit = selector_cache[sel]
+    if hit then
+      return hit
     end
-    return arr
+    local parsed, err = Selectors.compile(sel)
+    if not parsed then
+      fail_dom('SYNTAX_ERR', 12, err or 'invalid selector')
+    end
+    if selector_cache_count < 64 then
+      selector_cache[sel] = parsed
+      selector_cache_count = selector_cache_count + 1
+    end
+    return parsed
   end
 
   local function matches_selector(node, sel)
-    if type(sel) ~= 'string' or node.type ~= 'element' then
+    if node.type ~= 'element' then
       return false
     end
-    sel = sel:match('^%s*(.-)%s*$')
-    if sel:sub(1, 1) == '#' then
-      return node.attrs.id == sel:sub(2)
-    elseif sel:sub(1, 1) == '.' then
-      local want = sel:sub(2)
-      for c in tostring(node.attrs.class or ''):gmatch('%S+') do
-        if c == want then
-          return true
-        end
-      end
-      return false
-    end
-    local tag, cls = sel:match('^([%w%-]+)%.(.+)$')
-    if tag then
-      if node.tag ~= tag:lower() then
-        return false
-      end
-      for c in tostring(node.attrs.class or ''):gmatch('%S+') do
-        if c == cls then
-          return true
-        end
-      end
-      return false
-    end
-    return node.tag == sel:lower()
+    return Selectors.matches(node, compile_selector(sel))
   end
 
   local function query_all(root, sel)
+    local parsed = compile_selector(sel)
     return collect(root, function(n)
-      return matches_selector(n, sel)
+      return Selectors.matches(n, parsed)
     end, {})
   end
 
-  local function event_ensure_methods(ev)
-    if not V.get(rt, ev, 'preventDefault') or V.get(rt, ev, 'preventDefault') == V.UNDEF then
-      V.set(
-        rt,
-        ev,
-        'preventDefault',
-        native('preventDefault', function(_, this)
-          if V.truthy(V.get(rt, this, 'cancelable')) then
-            V.set(rt, this, 'defaultPrevented', true)
-          end
-          return V.UNDEF
-        end, 0)
-      )
-      V.set(
-        rt,
-        ev,
-        'stopPropagation',
-        native('stopPropagation', function(_, this)
-          V.set(rt, this, 'propagationStopped', true)
-          return V.UNDEF
-        end, 0)
-      )
-      V.set(
-        rt,
-        ev,
-        'stopImmediatePropagation',
-        native('stopImmediatePropagation', function(_, this)
-          V.set(rt, this, 'propagationStopped', true)
-          V.set(rt, this, 'immediateStopped', true)
-          return V.UNDEF
-        end, 0)
-      )
-    end
-  end
-
-  local function run_listeners(node, ev, event_type, capture, phase)
-    local list = node.listeners[event_type] or {}
-    V.set(rt, ev, 'currentTarget', wrap(node))
-    V.set(rt, ev, 'eventPhase', phase)
-    for _, rec in ipairs(list) do
-      if rec.capture == capture or phase == 2 then
-        if not V.truthy(V.get(rt, ev, 'immediateStopped')) then
-          if V.is_function(rec.fn) then
-            rt.call(rec.fn, wrap(node), { ev })
-          end
-        end
-      end
-    end
-    if phase == 2 then
-      local prop = V.get(rt, wrap(node), 'on' .. event_type)
-      if V.is_function(prop) and not V.truthy(V.get(rt, ev, 'immediateStopped')) then
-        rt.call(prop, wrap(node), { ev })
-      end
-      local inline = node.attrs['on' .. event_type]
-      if type(inline) == 'string' and inline ~= '' and rt.eval_hook then
-        pcall(rt.eval_hook, inline)
-      end
-    end
-  end
-
-  local function dispatch(node, ev, event_type)
-    event_ensure_methods(ev)
-    V.set(rt, ev, 'type', event_type)
-    V.set(rt, ev, 'target', wrap(node))
-    V.set(rt, ev, 'defaultPrevented', false)
-    V.set(rt, ev, 'propagationStopped', false)
-    V.set(rt, ev, 'immediateStopped', false)
-    local path = {}
-    local cur = node
-    while cur do
-      path[#path + 1] = cur
-      cur = cur.parent
-    end
-    for i = #path, 2, -1 do
-      run_listeners(path[i], ev, event_type, true, 1)
-      if V.truthy(V.get(rt, ev, 'propagationStopped')) then
-        return ev
-      end
-    end
-    run_listeners(node, ev, event_type, false, 2)
-    if V.truthy(V.get(rt, ev, 'bubbles')) and not V.truthy(V.get(rt, ev, 'propagationStopped')) then
-      for i = 2, #path do
-        run_listeners(path[i], ev, event_type, false, 3)
-        if V.truthy(V.get(rt, ev, 'propagationStopped')) then
-          break
-        end
-      end
-    end
-    return ev
-  end
-
-  local function make_event(kind)
-    local ev = V.new_object(rt, rt.Object_proto, 'Event')
-    V.set(rt, ev, 'type', kind or '')
-    V.set(rt, ev, 'bubbles', false)
-    V.set(rt, ev, 'cancelable', false)
-    V.set(rt, ev, 'detail', 0)
-    V.set(rt, ev, 'view', V.NULL)
-    V.set(rt, ev, 'eventPhase', 0)
-    V.set(rt, ev, 'defaultPrevented', false)
-    event_ensure_methods(ev)
-    V.set(
-      rt,
-      ev,
-      'initEvent',
-      native('initEvent', function(_, this, args)
-        V.set(rt, this, 'type', V.to_string(rt, args[1] or ''))
-        V.set(rt, this, 'bubbles', V.truthy(args[2]))
-        V.set(rt, this, 'cancelable', V.truthy(args[3]))
-        return V.UNDEF
-      end, 3)
-    )
-    V.set(
-      rt,
-      ev,
-      'initUIEvent',
-      native('initUIEvent', function(_, this, args)
-        V.set(rt, this, 'type', V.to_string(rt, args[1] or ''))
-        V.set(rt, this, 'bubbles', V.truthy(args[2]))
-        V.set(rt, this, 'cancelable', V.truthy(args[3]))
-        V.set(rt, this, 'view', args[4] or V.NULL)
-        V.set(rt, this, 'detail', args[5] or 0)
-        return V.UNDEF
-      end, 6)
-    )
-    V.set(rt, ev, 'initMouseEvent', ev.props.initUIEvent)
-    return ev
-  end
+  local dispatch = Events.dispatch
+  local make_event = Events.make_event
 
   local function set_attr(node, name, value)
     local key = name:lower()
@@ -1016,6 +836,51 @@ function DOM.install(rt, doc, install_opts)
     mark_dirty()
   end
 
+  local function clone_node_tree(node, deep, state, depth)
+    state = state or { count = 0 }
+    depth = depth or 0
+    if state.count >= MAX_NODES or depth > MAX_DEPTH then
+      return nil
+    end
+    state.count = state.count + 1
+    local c
+    if node.type == 'text' or node.type == 'comment' then
+      c = new_node(node.type)
+      c.data = node.data
+    elseif node.type == 'doctype' then
+      c = new_node('doctype')
+      c.name = node.name
+      c.publicId = node.publicId
+      c.systemId = node.systemId
+    elseif node.type == 'fragment' then
+      c = new_node('fragment')
+    elseif node.type == 'document' then
+      c = new_node('document')
+      c.base = node.base
+    elseif node.type == 'attr' then
+      c = new_node('attr')
+      c.name = node.name
+      c.value = node.value
+    else
+      c = new_element(node.tag, node.attrs)
+      c.qname, c.prefix, c.localname, c.ns = node.qname, node.prefix, node.localname, node.ns
+      c.value_state = node.value_state
+      c.custom_validity = node.custom_validity
+      c.indeterminate = node.indeterminate
+    end
+    c.owner_doc = node.owner_doc or (node.type == 'document' and node or doc)
+    if deep and node.children then
+      for _, ch in ipairs(node.children) do
+        local cc = clone_node_tree(ch, true, state, depth + 1)
+        if cc then
+          append_child(c, cc)
+        end
+      end
+    end
+    return c
+  end
+
+  local on_node_removed
   local function remove_node(node)
     local parent = node.parent
     if not parent then
@@ -1024,6 +889,9 @@ function DOM.install(rt, doc, install_opts)
     for i, c in ipairs(parent.children) do
       if c == node then
         table.remove(parent.children, i)
+        if on_node_removed then
+          pcall(on_node_removed, node, parent, i - 1)
+        end
         break
       end
     end
@@ -1031,96 +899,357 @@ function DOM.install(rt, doc, install_opts)
     mark_dirty()
   end
 
-  local function append(node, child)
-    local check = node
-    while check do
-      if check == child then
+  local function child_index_in(parent, child)
+    for i, c in ipairs(parent.children or {}) do
+      if c == child then
+        return i
+      end
+    end
+    return nil
+  end
+
+  local function check_hierarchy(parent, child)
+    local cur, guard = parent, 0
+    while cur and guard <= MAX_DEPTH do
+      if cur == child then
         fail_dom('HIERARCHY_REQUEST_ERR', 3, 'cannot insert an ancestor into itself')
       end
-      check = check.parent
+      cur = cur.parent
+      guard = guard + 1
+    end
+    if child.type == 'document' then
+      fail_dom('HIERARCHY_REQUEST_ERR', 3, 'cannot insert a document')
+    end
+    if parent.type == 'document' and child.type == 'element' then
+      for _, c in ipairs(parent.children or {}) do
+        if c.type == 'element' and c ~= child then
+          fail_dom('HIERARCHY_REQUEST_ERR', 3, 'document already has an element child')
+        end
+      end
+    end
+  end
+
+  local function insert_raw_at(parent, child, at, skip_fragment)
+    check_hierarchy(parent, child)
+    if child.type == 'fragment' and not skip_fragment then
+      local move = {}
+      for i, c in ipairs(child.children) do
+        move[i] = c
+      end
+      child.children = {}
+      local pos = at
+      for _, c in ipairs(move) do
+        c.parent = nil
+        insert_raw_at(parent, c, pos, false)
+        if pos then
+          pos = pos + 1
+        end
+      end
+      mark_dirty()
+      return
+    end
+    local old_idx = child.parent == parent and child_index_in(parent, child) or nil
+    if old_idx and at and old_idx < at then
+      at = at - 1
     end
     if child.parent then
       remove_node(child)
     end
-    append_child(node, child)
+    if not child.owner_doc then
+      child.owner_doc = parent.owner_doc or (parent.type == 'document' and parent or doc)
+    end
+    child.parent = parent
+    if at == nil or at > #parent.children + 1 then
+      at = #parent.children + 1
+    elseif at < 1 then
+      at = 1
+    end
+    table.insert(parent.children, at, child)
     mark_dirty()
+  end
+
+  local function append(node, child)
+    insert_raw_at(node, child, nil)
     return child
   end
 
+  local function insert_arguments(parent, args, start_at)
+    local at = start_at
+    for i = 1, #args do
+      local arg = args[i]
+      if arg ~= nil and arg ~= V.UNDEF and arg ~= V.NULL then
+        local node = node_of(arg)
+        if not node then
+          node = new_node('text')
+          node.data = V.to_string(rt, arg)
+          node.owner_doc = parent.owner_doc or (parent.type == 'document' and parent or doc)
+        end
+        local count = node.type == 'fragment' and #node.children or 1
+        insert_raw_at(parent, node, at)
+        if at then
+          at = at + count
+        end
+      end
+    end
+    return at
+  end
+
+  local Forms = FormsLib.install({
+    rt = rt,
+    V = V,
+    wrap = wrap,
+    native = native,
+    fail_dom = fail_dom,
+    mark_dirty = mark_dirty,
+    node_of = node_of,
+    text_of = text_of,
+    find_id = find_id,
+    doc = doc,
+    events = Events,
+    URL = URL,
+  })
+  local Tables = TablesLib.install({
+    rt = rt,
+    V = V,
+    fail_dom = fail_dom,
+    mark_dirty = mark_dirty,
+    new_element = new_element,
+    remove_node = remove_node,
+    doc = doc,
+  })
+  local Traversal = TraversalLib.install({
+    rt = rt,
+    V = V,
+    wrap = wrap,
+    native = native,
+    fail_dom = fail_dom,
+    mark_dirty = mark_dirty,
+    node_of = node_of,
+    text_of = text_of,
+    clone_node = clone_node_tree,
+    new_node = new_node,
+    append_child = append_child,
+    parse_fragment = parse_fragment,
+    doc = doc,
+  })
+  on_node_removed = Traversal.on_node_removed
+  form_controls = Forms.form_controls
+  option_list = Forms.option_list
+
   methods.appendChild = native('appendChild', function(_, this, args)
-    local data = this.host.data
-    return wrap(append(data.node, args[1].host.data.node))
+    local node = this.host.data.node
+    local child = node_of(args[1])
+    if not child then
+      V.throw(rt, V.type_error(rt, 'argument is not a node'))
+    end
+    append(node, child)
+    return args[1]
   end, 1)
   methods.removeChild = native('removeChild', function(_, this, args)
     local data = this.host.data
-    local child = args[1].host and args[1].host.data.node
+    local child = node_of(args[1])
     if child and child.parent == data.node then
       remove_node(child)
       return args[1]
     end
-    V.throw(rt, V.type_error(rt, 'node is not a child'))
+    fail_dom('NOT_FOUND_ERR', 8, 'node is not a child')
   end, 1)
   methods.insertBefore = native('insertBefore', function(_, this, args)
     local node = this.host.data.node
-    local child = args[1].host.data.node
-    local ref = args[2] ~= nil and args[2] ~= V.NULL and args[2].host and args[2].host.data.node or nil
-    if child.parent then
-      remove_node(child)
+    local child = node_of(args[1])
+    if not child then
+      V.throw(rt, V.type_error(rt, 'argument is not a node'))
     end
-    if ref then
-      for i, c in ipairs(node.children) do
-        if c == ref then
-          table.insert(node.children, i, child)
-          child.parent = node
-          if not child.owner_doc then
-            child.owner_doc = node.owner_doc or (node.type == 'document' and node or doc)
-          end
-          mark_dirty()
-          return args[1]
-        end
+    local ref = nil
+    if args[2] ~= nil and args[2] ~= V.NULL and args[2] ~= V.UNDEF then
+      ref = node_of(args[2])
+      if not ref or ref.parent ~= node then
+        fail_dom('NOT_FOUND_ERR', 8, 'reference node is not a child')
       end
     end
-    return wrap(append(node, child))
+    if ref then
+      local idx = child_index_in(node, ref)
+      local old_idx = child.parent == node and child_index_in(node, child) or nil
+      if old_idx and old_idx < idx then
+        idx = idx - 1
+      end
+      insert_raw_at(node, child, idx)
+    else
+      insert_raw_at(node, child, nil)
+    end
+    return args[1]
   end, 2)
   methods.replaceChild = native('replaceChild', function(_, this, args)
-    methods.insertBefore.native(rt, this, { args[1], args[2] })
-    methods.removeChild.native(rt, this, { args[2] })
+    local node = this.host.data.node
+    local child = node_of(args[1])
+    local old = node_of(args[2])
+    if not child then
+      V.throw(rt, V.type_error(rt, 'argument is not a node'))
+    end
+    if not old or old.parent ~= node then
+      fail_dom('NOT_FOUND_ERR', 8, 'node is not a child')
+    end
+    local idx = child_index_in(node, old)
+    local old_idx = child.parent == node and child_index_in(node, child) or nil
+    if old_idx and old_idx < idx then
+      idx = idx - 1
+    end
+    insert_raw_at(node, child, idx)
+    remove_node(old)
     return args[2]
   end, 2)
+  methods.append = native('append', function(_, this, args)
+    insert_arguments(this.host.data.node, args, nil)
+    return V.UNDEF
+  end, 0)
+  methods.prepend = native('prepend', function(_, this, args)
+    insert_arguments(this.host.data.node, args, 1)
+    return V.UNDEF
+  end, 0)
+  methods.before = native('before', function(_, this, args)
+    local node = this.host.data.node
+    local parent = node.parent
+    if not parent then
+      return V.UNDEF
+    end
+    local idx = child_index_in(parent, node)
+    if idx then
+      insert_arguments(parent, args, idx)
+    end
+    return V.UNDEF
+  end, 0)
+  methods.after = native('after', function(_, this, args)
+    local node = this.host.data.node
+    local parent = node.parent
+    if not parent then
+      return V.UNDEF
+    end
+    local idx = child_index_in(parent, node)
+    if idx then
+      insert_arguments(parent, args, idx + 1)
+    end
+    return V.UNDEF
+  end, 0)
+  methods.replaceWith = native('replaceWith', function(_, this, args)
+    local node = this.host.data.node
+    local parent = node.parent
+    if not parent then
+      return V.UNDEF
+    end
+    local idx = child_index_in(parent, node)
+    if idx then
+      insert_arguments(parent, args, idx)
+      remove_node(node)
+    end
+    return V.UNDEF
+  end, 0)
+  methods.replaceChildren = native('replaceChildren', function(_, this, args)
+    local node = this.host.data.node
+    local old = node.children
+    node.children = {}
+    for _, c in ipairs(old) do
+      c.parent = nil
+    end
+    insert_arguments(node, args, nil)
+    mark_dirty()
+    return V.UNDEF
+  end, 0)
   methods.remove = native('remove', function(_, this)
     remove_node(this.host.data.node)
     return V.UNDEF
   end, 0)
   methods.cloneNode = native('cloneNode', function(_, this, args)
     local deep = V.truthy(args[1])
-    local function clone(n)
-      local c
-      if n.type == 'text' then
-        c = new_node('text')
-        c.data = n.data
-      else
-        c = new_element(n.tag, n.attrs)
-        if deep then
-          for _, ch in ipairs(n.children) do
-            append_child(c, clone(ch))
-          end
-        end
-      end
-      return c
-    end
-    return wrap(clone(this.host.data.node))
+    return wrap(clone_node_tree(this.host.data.node, deep))
   end, 1)
   methods.contains = native('contains', function(_, this, args)
     local node = this.host.data.node
-    local other = args[1] and args[1].host and args[1].host.data.node
-    while other do
+    local other = node_of(args[1])
+    local guard = 0
+    while other and guard <= MAX_DEPTH do
       if other == node then
         return true
       end
       other = other.parent
+      guard = guard + 1
     end
     return false
   end, 1)
+  methods.compareDocumentPosition = native('compareDocumentPosition', function(_, this, args)
+    local node = this.host.data.node
+    local other = node_of(args[1])
+    if not other then
+      V.throw(rt, V.type_error(rt, 'argument is not a node'))
+    end
+    if node == other then
+      return 0
+    end
+    local function path_of(n)
+      local out = {}
+      local cur, guard = n, 0
+      while cur and guard <= MAX_DEPTH do
+        out[#out + 1] = cur
+        cur = cur.parent
+        guard = guard + 1
+      end
+      return out
+    end
+    local p1, p2 = path_of(node), path_of(other)
+    local n1, n2 = #p1, #p2
+    local i = 1
+    while i <= n1 and i <= n2 and p1[n1 - i + 1] == p2[n2 - i + 1] do
+      i = i + 1
+    end
+    local common = i - 1
+    if common == 0 then
+      return 1 + 32 + 4
+    end
+    if common == n1 then
+      return 4 + 16
+    elseif common == n2 then
+      return 2 + 8
+    end
+    local child1 = p1[n1 - common]
+    local child2 = p2[n2 - common]
+    local parent = p1[n1 - common + 1]
+    local i1, i2 = child_index_in(parent, child1), child_index_in(parent, child2)
+    if i1 and i2 and i1 < i2 then
+      return 4
+    end
+    return 2
+  end, 1)
+  methods.splitText = native('splitText', function(_, this, args)
+    local node = this.host.data.node
+    if node.type ~= 'text' then
+      V.throw(rt, V.type_error(rt, 'not a text node'))
+    end
+    local s = node.data or ''
+    local offset = math.floor(V.to_number(rt, args[1] or 0))
+    if offset < 0 or offset > #s then
+      fail_dom('INDEX_SIZE_ERR', 1, 'offset is out of range')
+    end
+    local right = new_node('text')
+    right.data = s:sub(offset + 1)
+    right.owner_doc = node.owner_doc
+    node.data = s:sub(1, offset)
+    local parent = node.parent
+    if parent then
+      local idx = child_index_in(parent, node)
+      insert_raw_at(parent, right, idx and idx + 1 or nil)
+    else
+      mark_dirty()
+    end
+    return wrap(right)
+  end, 1)
+  methods.getRootNode = native('getRootNode', function(_, this)
+    local node = this.host.data.node
+    local guard = 0
+    while node.parent and guard <= MAX_DEPTH do
+      node = node.parent
+      guard = guard + 1
+    end
+    return wrap(node)
+  end, 0)
   methods.getAttribute = native('getAttribute', function(_, this, args)
     local v = this.host.data.node.attrs[V.to_string(rt, args[1]):lower()]
     return v == nil and V.NULL or v
@@ -1130,7 +1259,13 @@ function DOM.install(rt, doc, install_opts)
     return V.UNDEF
   end, 2)
   methods.removeAttribute = native('removeAttribute', function(_, this, args)
-    this.host.data.node.attrs[V.to_string(rt, args[1]):lower()] = nil
+    local node = this.host.data.node
+    local key = V.to_string(rt, args[1]):lower()
+    node.attrs[key] = nil
+    if key == 'style' then
+      node._style_map = nil
+      style_objects[node] = nil
+    end
     mark_dirty()
     return V.UNDEF
   end, 1)
@@ -1138,21 +1273,45 @@ function DOM.install(rt, doc, install_opts)
     return this.host.data.node.attrs[V.to_string(rt, args[1]):lower()] ~= nil
   end, 1)
   methods.getElementsByTagName = native('getElementsByTagName', function(_, this, args)
+    local root = this.host.data.node
     local tag = V.to_string(rt, args[1]):lower()
-    return collection(collect(this.host.data.node, function(n)
-      return tag == '*' or n.tag == tag
-    end, {}))
+    return make_live_collection(function()
+      return collect(root, function(n)
+        return tag == '*' or n.tag == tag
+      end, {})
+    end, false, 'HTMLCollection')
   end, 1)
   methods.getElementsByClassName = native('getElementsByClassName', function(_, this, args)
+    local root = this.host.data.node
     local want = V.to_string(rt, args[1])
-    return collection(collect(this.host.data.node, function(n)
-      for c in tostring(n.attrs.class or ''):gmatch('%S+') do
-        if c == want then
-          return true
-        end
+    local classes = {}
+    for token in want:gmatch('%S+') do
+      classes[#classes + 1] = token
+      if #classes >= 16 then
+        break
       end
-      return false
-    end, {}))
+    end
+    local function getter()
+      if #classes == 0 then
+        return {}
+      end
+      return collect(root, function(n)
+        for _, cls in ipairs(classes) do
+          local found = false
+          for c in tostring(n.attrs.class or ''):gmatch('%S+') do
+            if c == cls then
+              found = true
+              break
+            end
+          end
+          if not found then
+            return false
+          end
+        end
+        return true
+      end, {})
+    end
+    return make_live_collection(getter, false, 'HTMLCollection')
   end, 1)
   methods.querySelector = native('querySelector', function(_, this, args)
     local list = query_all(this.host.data.node, V.to_string(rt, args[1]))
@@ -1164,26 +1323,35 @@ function DOM.install(rt, doc, install_opts)
   methods.matches = native('matches', function(_, this, args)
     return matches_selector(this.host.data.node, V.to_string(rt, args[1]))
   end, 1)
-  methods.addEventListener = native('addEventListener', function(_, this, args)
+  methods.webkitMatchesSelector = methods.matches
+  methods.closest = native('closest', function(_, this, args)
     local node = this.host.data.node
-    local type = V.to_string(rt, args[1])
-    node.listeners[type] = node.listeners[type] or {}
-    table.insert(node.listeners[type], { fn = args[2], capture = V.truthy(args[3]) })
+    local parsed = compile_selector(V.to_string(rt, args[1]))
+    local guard = 0
+    while node and node.type == 'element' and guard <= MAX_DEPTH do
+      if Selectors.matches(node, parsed) then
+        return wrap(node)
+      end
+      node = node.parent
+      guard = guard + 1
+    end
+    return V.NULL
+  end, 1)
+  methods.getElementsByName = native('getElementsByName', function(_, this, args)
+    local want = V.to_string(rt, args[1])
+    local root = this.host.data.node
+    return make_live_collection(function()
+      return collect(root, function(n)
+        return n.attrs and n.attrs.name == want
+      end, {})
+    end, false, 'NodeList')
+  end, 1)
+  methods.addEventListener = native('addEventListener', function(_, this, args)
+    Events.add_listener(this.host.data.node, V.to_string(rt, args[1]), args[2], args[3])
     return V.UNDEF
   end, 3)
   methods.removeEventListener = native('removeEventListener', function(_, this, args)
-    local node = this.host.data.node
-    local type = V.to_string(rt, args[1])
-    local list = node.listeners[type]
-    if list then
-      local cap = V.truthy(args[3])
-      for i, rec in ipairs(list) do
-        if rec.fn == args[2] and rec.capture == cap then
-          table.remove(list, i)
-          break
-        end
-      end
-    end
+    Events.remove_listener(this.host.data.node, V.to_string(rt, args[1]), args[2], args[3])
     return V.UNDEF
   end, 3)
   methods.dispatchEvent = native('dispatchEvent', function(_, this, args)
@@ -1192,32 +1360,43 @@ function DOM.install(rt, doc, install_opts)
     if not V.is_object(ev) then
       ev = make_event('')
     end
-    local type = V.to_string(rt, V.get(rt, ev, 'type'))
-    dispatch(node, ev, type)
+    local kind = V.to_string(rt, V.get(rt, ev, 'type'))
+    dispatch(node, ev, kind)
     return not V.truthy(V.get(rt, ev, 'defaultPrevented'))
   end, 1)
   methods.createEvent = native('createEvent', function(_, _, args)
-    return make_event(V.to_string(rt, args[1] or ''))
+    return Events.create_interface(V.to_string(rt, args[1] or ''))
   end, 1)
   methods.click = native('click', function(_, this)
     local node = this.host.data.node
+    if node.attrs.disabled ~= nil then
+      return V.UNDEF
+    end
     local ev = make_event('click')
     V.set(rt, ev, 'bubbles', true)
     V.set(rt, ev, 'cancelable', true)
     dispatch(node, ev, 'click')
-    local typ = (node.attrs.type or (node.tag == 'button' and 'submit' or 'text')):lower()
-    if not V.truthy(V.get(rt, ev, 'defaultPrevented')) then
-      if (node.tag == 'input' or node.tag == 'button') and typ == 'submit' then
-        local form = form_owner(node)
-        if form then
-          local sev = make_event('submit')
-          V.set(rt, sev, 'bubbles', true)
-          V.set(rt, sev, 'cancelable', true)
-          dispatch(form, sev, 'submit')
-        end
-      elseif node.tag == 'input' and (typ == 'checkbox' or typ == 'radio') then
-        local cur = V.truthy(DOM.host_get(this.host.data, 'checked', methods))
-        DOM.host_set(this.host.data, 'checked', not cur, wrap)
+    if V.truthy(V.get(rt, ev, 'defaultPrevented')) then
+      return V.UNDEF
+    end
+    local typ = (node.tag == 'input' or node.tag == 'button') and Forms.input_type(node)
+      or (node.tag == 'input' and 'text' or '')
+    if node.tag == 'input' and (typ == 'checkbox' or typ == 'radio') then
+      Forms.set_checked(node, not Forms.checked(node))
+      for _, kind in ipairs({ 'input', 'change' }) do
+        local change = make_event(kind)
+        V.set(rt, change, 'bubbles', true)
+        dispatch(node, change, kind)
+      end
+    elseif (node.tag == 'input' or node.tag == 'button') and (typ == 'submit' or typ == 'image') then
+      local form = Forms.form_owner_of(node)
+      if form then
+        Forms.request_submit(form, node)
+      end
+    elseif (node.tag == 'input' or node.tag == 'button') and typ == 'reset' then
+      local form = Forms.form_owner_of(node)
+      if form then
+        Forms.reset_form(form)
       end
     end
     return V.UNDEF
@@ -1225,90 +1404,146 @@ function DOM.install(rt, doc, install_opts)
   methods.hasChildNodes = native('hasChildNodes', function(_, this)
     return #(this.host.data.node.children or {}) > 0
   end, 0)
-  local function remove_child_node(node, child)
-    if child and child.parent == node then
-      remove_node(child)
-      return true
-    end
-    return false
-  end
-  methods.createCaption = native('createCaption', function(_, this)
+  methods.checkValidity = native('checkValidity', function(_, this)
+    return Forms.check_validity(this.host.data.node)
+  end, 0)
+  methods.reportValidity = native('reportValidity', function(_, this)
+    return Forms.check_validity(this.host.data.node)
+  end, 0)
+  methods.setCustomValidity = native('setCustomValidity', function(_, this, args)
     local node = this.host.data.node
-    local cap = direct_child(node, 'caption')
-    if cap then
-      return wrap(cap)
-    end
-    cap = new_element('caption')
-    cap.owner_doc = owner_of_node(node)
-    cap.parent = node
-    table.insert(node.children, 1, cap)
+    node.custom_validity = V.to_string(rt, args[1] ~= nil and args[1] or '')
     mark_dirty()
-    return wrap(cap)
+    return V.UNDEF
+  end, 1)
+  methods.submit = native('submit', function(_, this)
+    local node = this.host.data.node
+    if node.tag ~= 'form' then
+      return V.UNDEF
+    end
+    node.submitted_state = true
+    mark_dirty()
+    return V.UNDEF
+  end, 0)
+  methods.requestSubmit = native('requestSubmit', function(_, this, args)
+    local node = this.host.data.node
+    if node.tag ~= 'form' then
+      V.throw(rt, V.type_error(rt, 'not a form'))
+    end
+    local submitter = node_of(args[1])
+    Forms.request_submit(node, submitter)
+    return V.UNDEF
+  end, 0)
+  methods.reset = native('reset', function(_, this)
+    local node = this.host.data.node
+    if node.tag ~= 'form' then
+      return V.UNDEF
+    end
+    return Forms.reset_form(node)
+  end, 0)
+  methods.createCaption = native('createCaption', function(_, this)
+    return wrap(Tables.create_caption(this.host.data.node))
   end, 0)
   methods.createTHead = native('createTHead', function(_, this)
-    local node = this.host.data.node
-    local head = direct_child(node, 'thead')
-    if head then
-      return wrap(head)
-    end
-    head = new_element('thead')
-    head.owner_doc = owner_of_node(node)
-    head.parent = node
-    local at = 1
-    if node.children[1] and node.children[1].tag == 'caption' then
-      at = 2
-    end
-    table.insert(node.children, at, head)
-    mark_dirty()
-    return wrap(head)
+    return wrap(Tables.create_thead(this.host.data.node))
   end, 0)
   methods.createTFoot = native('createTFoot', function(_, this)
-    local node = this.host.data.node
-    local foot = direct_child(node, 'tfoot')
-    if foot then
-      return wrap(foot)
-    end
-    foot = new_element('tfoot')
-    foot.owner_doc = owner_of_node(node)
-    append_child(node, foot)
-    mark_dirty()
-    return wrap(foot)
+    return wrap(Tables.create_tfoot(this.host.data.node))
   end, 0)
-  for _, name in ipairs({ 'deleteCaption', 'deleteTHead', 'deleteTFoot' }) do
-    local tag = name == 'deleteCaption' and 'caption' or (name == 'deleteTHead' and 'thead' or 'tfoot')
-    methods[name] = native(name, function(_, this)
-      local node = this.host.data.node
-      remove_child_node(node, direct_child(node, tag))
+  for _, item in ipairs({
+    { 'deleteCaption', 'caption' },
+    { 'deleteTHead', 'thead' },
+    { 'deleteTFoot', 'tfoot' },
+  }) do
+    methods[item[1]] = native(item[1], function(_, this)
+      Tables.delete_section(this.host.data.node, item[2])
       return V.UNDEF
     end, 0)
   end
   methods.insertRow = native('insertRow', function(_, this, args)
-    local node = this.host.data.node
-    local index = args[1] == nil and -1 or math.floor(V.to_number(rt, args[1]))
-    local row
-    if node.tag == 'table' then
-      local sec, local_index = table_section_for_row(node, index)
-      row = insert_row_in_section(sec, local_index)
-    else
-      row = insert_row_in_section(node, index)
-    end
-    return wrap(row)
+    local index = args[1] == nil and -1 or V.to_number(rt, args[1])
+    return wrap(Tables.insert_row(this.host.data.node, index))
   end, 1)
   methods.deleteRow = native('deleteRow', function(_, this, args)
-    local node = this.host.data.node
-    local index = math.floor(V.to_number(rt, args[1]))
-    local rows = node.tag == 'table' and table_rows(node) or section_rows(node)
-    local row = rows[index + 1]
-    if row then
-      remove_node(row)
-    end
+    local index = args[1] == nil and -1 or V.to_number(rt, args[1])
+    Tables.delete_row(this.host.data.node, index)
     return V.UNDEF
   end, 1)
-  for _, noop in ipairs({ 'focus', 'blur', 'scrollIntoView' }) do
-    methods[noop] = native(noop, function()
-      return V.UNDEF
-    end, 0)
+  methods.insertCell = native('insertCell', function(_, this, args)
+    local index = args[1] == nil and -1 or V.to_number(rt, args[1])
+    return wrap(Tables.insert_cell(this.host.data.node, index))
+  end, 1)
+  methods.deleteCell = native('deleteCell', function(_, this, args)
+    local index = args[1] == nil and -1 or V.to_number(rt, args[1])
+    Tables.delete_cell(this.host.data.node, index)
+    return V.UNDEF
+  end, 1)
+  methods.createNodeIterator = native('createNodeIterator', function(_, this, args)
+    local root = node_of(args[1]) or this.host.data.node
+    return Traversal.create_node_iterator(root, args[2], args[3])
+  end, 3)
+  methods.createTreeWalker = native('createTreeWalker', function(_, this, args)
+    local root = node_of(args[1]) or this.host.data.node
+    return Traversal.create_tree_walker(root, args[2], args[3])
+  end, 3)
+  methods.createRange = native('createRange', function(_, this)
+    local node = this.host.data.node
+    return Traversal.create_range(node.type == 'document' and node or owner_of(node))
+  end, 0)
+  methods.getSVGDocument = native('getSVGDocument', function(_, this)
+    local node = this.host.data.node
+    if node._iframe_doc then
+      return wrap(node._iframe_doc)
+    end
+    return V.NULL
+  end, 0)
+  methods.createSVGRect = native('createSVGRect', function()
+    local rect = V.new_object(rt, rt.Object_proto, 'SVGRect')
+    V.set(rt, rect, 'x', 0)
+    V.set(rt, rect, 'y', 0)
+    V.set(rt, rect, 'width', 0)
+    V.set(rt, rect, 'height', 0)
+    return rect
+  end, 0)
+  local function fire_focus(node, kind, bubbles)
+    local ev = make_event(kind)
+    V.set(rt, ev, 'bubbles', bubbles)
+    dispatch(node, ev, kind)
   end
+  methods.focus = native('focus', function(_, this)
+    local node = this.host.data.node
+    if node.type ~= 'element' or node.attrs.disabled ~= nil then
+      return V.UNDEF
+    end
+    local owner = owner_of(node)
+    if owner and owner.active_element == node then
+      return V.UNDEF
+    end
+    if owner and owner.active_element and owner.active_element ~= node then
+      local old = owner.active_element
+      fire_focus(old, 'blur', false)
+      fire_focus(old, 'focusout', true)
+    end
+    if owner then
+      owner.active_element = node
+    end
+    fire_focus(node, 'focus', false)
+    fire_focus(node, 'focusin', true)
+    return V.UNDEF
+  end, 0)
+  methods.blur = native('blur', function(_, this)
+    local node = this.host.data.node
+    local owner = owner_of(node)
+    if owner and owner.active_element == node then
+      owner.active_element = nil
+    end
+    fire_focus(node, 'blur', false)
+    fire_focus(node, 'focusout', true)
+    return V.UNDEF
+  end, 0)
+  methods.scrollIntoView = native('scrollIntoView', function()
+    return V.UNDEF
+  end, 0)
   methods.getElementById = native('getElementById', function(_, this, args)
     local id = V.to_string(rt, args[1])
     local hit = find_id(this.host.data.node, id)
@@ -1740,7 +1975,77 @@ function DOM.install(rt, doc, install_opts)
     DOCUMENT_TYPE_NODE = 10,
     DOCUMENT_FRAGMENT_NODE = 11,
     NOTATION_NODE = 12,
+    DOCUMENT_POSITION_DISCONNECTED = 1,
+    DOCUMENT_POSITION_PRECEDING = 2,
+    DOCUMENT_POSITION_FOLLOWING = 4,
+    DOCUMENT_POSITION_CONTAINS = 8,
+    DOCUMENT_POSITION_CONTAINED_BY = 16,
+    DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC = 32,
   }
+  local BOOL_ATTR = {
+    disabled = 'disabled',
+    readOnly = 'readonly',
+    required = 'required',
+    multiple = 'multiple',
+    noValidate = 'novalidate',
+    formNoValidate = 'formnovalidate',
+    autofocus = 'autofocus',
+    hidden = 'hidden',
+    open = 'open',
+    reversed = 'reversed',
+    defer = 'defer',
+    async = 'async',
+    controls = 'controls',
+    loop = 'loop',
+    muted = 'muted',
+    default = 'default',
+    ismap = 'ismap',
+    novalidate = 'novalidate',
+    readonly = 'readonly',
+    formnovalidate = 'formnovalidate',
+  }
+  local PROP_ATTR = {
+    minLength = 'minlength',
+    maxLength = 'maxlength',
+    formAction = 'formaction',
+    formMethod = 'formmethod',
+    formTarget = 'formtarget',
+    formNoValidate = 'formnovalidate',
+    noValidate = 'novalidate',
+    colSpan = 'colspan',
+    rowSpan = 'rowspan',
+    tabIndex = 'tabindex',
+    htmlFor = 'for',
+    httpEquiv = 'http-equiv',
+    acceptCharset = 'accept-charset',
+    cellPadding = 'cellpadding',
+    cellSpacing = 'cellspacing',
+    defaultValue = 'value',
+  }
+
+  local function sibling_element(node, direction)
+    local p = node.parent
+    if not p then
+      return V.NULL
+    end
+    local prev
+    for _, c in ipairs(p.children or {}) do
+      if c == node then
+        if direction < 0 then
+          return prev and wrap(prev) or V.NULL
+        end
+        prev = true
+      elseif prev and c.type == 'element' then
+        if direction > 0 then
+          return wrap(c)
+        end
+        prev = c
+      elseif c.type == 'element' and direction < 0 then
+        prev = c
+      end
+    end
+    return V.NULL
+  end
 
   function DOM.host_get(data, key, _)
     local node, rtd = data.node, data.rt
@@ -1752,6 +2057,41 @@ function DOM.install(rt, doc, install_opts)
     end
     if node.jsprops and rawget(node.jsprops, key) ~= nil then
       return node.jsprops[key]
+    end
+    if key == 'classList' and node.type == 'element' then
+      return Attrs.class_list(node)
+    elseif key == 'dataset' and node.type == 'element' then
+      return Attrs.dataset(node)
+    elseif key == 'childNodes' then
+      return make_live_collection(function()
+        return node.children or {}
+      end, false, 'NodeList')
+    elseif key == 'children' then
+      return make_live_collection(function()
+        return element_children(node)
+      end, false, 'HTMLCollection')
+    elseif key == 'firstElementChild' then
+      local list = element_children(node)
+      return list[1] and wrap(list[1]) or V.NULL
+    elseif key == 'lastElementChild' then
+      local list = element_children(node)
+      return list[#list] and wrap(list[#list]) or V.NULL
+    elseif key == 'childElementCount' then
+      return #element_children(node)
+    elseif key == 'previousElementSibling' then
+      return sibling_element(node, -1)
+    elseif key == 'nextElementSibling' then
+      return sibling_element(node, 1)
+    elseif key == 'isConnected' then
+      local cur, guard = node, 0
+      while cur and guard <= MAX_DEPTH do
+        if cur.type == 'document' then
+          return true
+        end
+        cur = cur.parent
+        guard = guard + 1
+      end
+      return false
     end
     if node.type == 'doctype' then
       if key == 'nodeType' then
@@ -1771,11 +2111,11 @@ function DOM.install(rt, doc, install_opts)
       end
       return V.NOTFOUND
     end
-    if node.type == 'text' then
+    if node.type == 'text' or node.type == 'comment' then
       if key == 'nodeType' then
-        return 3
+        return node.type == 'comment' and 8 or 3
       elseif key == 'nodeName' then
-        return '#text'
+        return node.type == 'comment' and '#comment' or '#text'
       elseif key == 'nodeValue' or key == 'data' then
         return node.data or ''
       elseif key == 'parentNode' then
@@ -1786,6 +2126,8 @@ function DOM.install(rt, doc, install_opts)
         return wrap(owner_of(node))
       elseif key == 'textContent' then
         return node.data or ''
+      elseif key == 'firstChild' or key == 'lastChild' then
+        return V.NULL
       elseif key == 'previousSibling' or key == 'nextSibling' then
         local p = node.parent
         if not p then
@@ -1824,10 +2166,6 @@ function DOM.install(rt, doc, install_opts)
       return wrap(node.parent)
     elseif key == 'parentElement' then
       return node.parent and node.parent.type == 'element' and wrap(node.parent) or V.NULL
-    elseif key == 'childNodes' then
-      return collection(node.children)
-    elseif key == 'children' then
-      return collection(element_children(node))
     elseif key == 'firstChild' then
       return node.children[1] and wrap(node.children[1]) or V.NULL
     elseif key == 'lastChild' then
@@ -1849,6 +2187,8 @@ function DOM.install(rt, doc, install_opts)
       return sib and wrap(sib) or V.NULL
     elseif key == 'textContent' then
       return text_of(node)
+    elseif key == 'innerHTML' then
+      return DOM.serialize({ type = 'fragment', children = node.children or {} })
     elseif key == 'nodeValue' then
       return V.NULL
     elseif key == 'nodeName' or key == 'tagName' then
@@ -1888,37 +2228,79 @@ function DOM.install(rt, doc, install_opts)
       return node.attrs['for'] or ''
     elseif key == 'httpEquiv' then
       return node.attrs['http-equiv'] or ''
+    elseif key == 'activeElement' and node.type == 'document' then
+      local active = node.active_element
+      if not active then
+        local _, _, body = ensure_structure(node)
+        active = body
+      end
+      return active and wrap(active) or V.NULL
+    elseif key == 'compatMode' then
+      return 'CSS1Compat'
+    elseif key == 'characterSet' or key == 'charset' then
+      return 'UTF-8'
+    elseif key == 'contentType' then
+      return 'text/html'
     elseif key == 'checked' then
-      return node.attrs.checked ~= nil
-    elseif key == 'disabled' then
-      return node.attrs.disabled ~= nil
+      return Forms.checked(node)
+    elseif key == 'indeterminate' then
+      return node.indeterminate == true
+    elseif key == 'defaultChecked' then
+      return Forms.default_checked(node)
+    elseif BOOL_ATTR[key] then
+      return node.attrs[BOOL_ATTR[key]] ~= nil
     elseif key == 'value' then
-      if node.value_state ~= nil then
-        return node.value_state
-      end
-      if node.attrs.value ~= nil then
-        return node.attrs.value
-      end
-      if node.tag == 'option' then
+      return Forms.get_value(node)
+    elseif key == 'defaultValue' then
+      if node.tag == 'textarea' then
         return text_of(node)
       end
-      return ''
+      return node.attrs.value or ''
     elseif key == 'type' then
+      if node.tag == 'input' or node.tag == 'button' or node.tag == 'select' or node.tag == 'textarea' then
+        return Forms.input_type(node)
+      end
       local t = node.attrs.type
       if t == nil or t == '' then
-        if node.tag == 'input' then
-          return 'text'
-        elseif node.tag == 'button' then
-          return 'submit'
-        end
         return ''
       end
       return tostring(t):lower()
-    elseif key == 'defaultSelected' or key == 'selected' then
+    elseif key == 'selected' then
       if node.tag == 'option' then
-        return node.attrs.selected ~= nil
+        return Forms.option_selected(node)
       end
       return false
+    elseif key == 'defaultSelected' then
+      if node.tag == 'option' then
+        return Forms.option_default_selected(node)
+      end
+      return false
+    elseif key == 'validity' then
+      if node.tag == 'input' or node.tag == 'select' or node.tag == 'textarea' or node.tag == 'button' then
+        return Forms.validity_object(node)
+      end
+      return V.NULL
+    elseif key == 'validationMessage' then
+      return Forms.validation_message(node)
+    elseif key == 'willValidate' then
+      return Forms.will_validate(node)
+    elseif key == 'formAction' then
+      return Forms.form_action(node)
+    elseif key == 'formMethod' then
+      return Forms.form_method(node, '')
+    elseif key == 'formTarget' then
+      return node.attrs.formtarget or ''
+    elseif key == 'method' and node.tag == 'form' then
+      return Forms.form_method(node, 'get')
+    elseif key == 'minLength' or key == 'maxLength' then
+      local name = key == 'minLength' and 'minlength' or 'maxlength'
+      local n = tonumber(node.attrs[name] or '')
+      if n and n >= 0 then
+        return math.floor(n)
+      end
+      return -1
+    elseif (key == 'colSpan' or key == 'rowSpan') and (node.tag == 'td' or node.tag == 'th') then
+      return Tables.get_span(node, key == 'colSpan' and 'colspan' or 'rowspan')
     elseif key == 'title' and node.type == 'document' then
       local t = find_first(node, 'title')
       return t and text_of(t) or ''
@@ -1936,47 +2318,53 @@ function DOM.install(rt, doc, install_opts)
     elseif key == 'readyState' then
       return 'complete'
     elseif key == 'forms' then
-      return collection(collect(node, function(n)
-        return n.tag == 'form'
-      end, {}))
+      return make_live_collection(function()
+        return collect(node, function(n)
+          return n.tag == 'form'
+        end, {})
+      end, false, 'HTMLCollection')
     elseif key == 'images' then
-      return collection(collect(node, function(n)
-        return n.tag == 'img'
-      end, {}))
+      return make_live_collection(function()
+        return collect(node, function(n)
+          return n.tag == 'img'
+        end, {})
+      end, false, 'HTMLCollection')
     elseif key == 'links' then
-      return collection(collect(node, function(n)
-        return n.tag == 'a' and n.attrs.href
-      end, {}))
+      return make_live_collection(function()
+        return collect(node, function(n)
+          return n.tag == 'a' and n.attrs.href
+        end, {})
+      end, false, 'HTMLCollection')
     elseif key == 'elements' and node.tag == 'form' then
       return form_controls_collection(node)
     elseif key == 'length' and node.tag == 'form' then
       return #form_controls(node)
     elseif key == 'form' then
-      local f = form_owner(node)
+      local f = Forms.form_owner_of(node)
       return f and wrap(f) or V.NULL
     elseif key == 'options' and node.tag == 'select' then
       return make_live_collection(function()
         return option_list(node)
-      end, false)
+      end, false, 'HTMLCollection')
     elseif key == 'selectedIndex' and node.tag == 'select' then
-      local opts = option_list(node)
-      for i, o in ipairs(opts) do
-        if o.attrs.selected ~= nil then
-          return i - 1
-        end
-      end
-      return #opts > 0 and 0 or -1
+      return Forms.select_index(node)
+    elseif key == 'selectedOptions' and node.tag == 'select' then
+      return make_live_collection(function()
+        return Forms.selected_options(node)
+      end, false, 'HTMLCollection')
     elseif key == 'add' and node.tag == 'select' then
       return native('add', function(_, _, args)
-        local opt = args[1] and args[1].host and args[1].host.data.node
+        local opt = node_of(args[1])
         if not opt then
           return V.UNDEF
         end
-        local ref = args[2] ~= nil and args[2] ~= V.NULL and args[2].host and args[2].host.data.node or nil
+        local ref = args[2] ~= nil and args[2] ~= V.NULL and args[2] ~= V.UNDEF and node_of(args[2]) or nil
         if ref and ref.parent == node then
-          return methods.insertBefore.native(rt, wrap(node), { args[1], args[2] })
+          insert_raw_at(node, opt, child_index_in(node, ref))
+        else
+          append(node, opt)
         end
-        return wrap(append(node, opt))
+        return V.UNDEF
       end, 2)
     elseif node.tag == 'table' and (key == 'caption' or key == 'tHead' or key == 'tFoot') then
       local tagname = key == 'caption' and 'caption' or (key == 'tHead' and 'thead' or 'tfoot')
@@ -1985,25 +2373,25 @@ function DOM.install(rt, doc, install_opts)
     elseif node.tag == 'table' and key == 'tBodies' then
       return make_live_collection(function()
         return direct_children(node, 'tbody')
-      end, false)
+      end, false, 'HTMLCollection')
     elseif node.tag == 'table' and key == 'rows' then
       return make_live_collection(function()
-        return table_rows(node)
-      end, false)
+        return Tables.table_rows(node)
+      end, false, 'HTMLCollection')
     elseif (node.tag == 'thead' or node.tag == 'tbody' or node.tag == 'tfoot') and key == 'rows' then
       return make_live_collection(function()
-        return section_rows(node)
-      end, false)
+        return Tables.section_rows(node)
+      end, false, 'HTMLCollection')
     elseif node.tag == 'tr' and key == 'cells' then
       return make_live_collection(function()
-        return row_cells(node)
-      end, false)
+        return Tables.row_cells(node)
+      end, false, 'HTMLCollection')
     elseif node.tag == 'tr' and key == 'rowIndex' then
-      local table_node = nearest_table(node)
+      local table_node = Tables.nearest_table(node)
       if not table_node then
         return -1
       end
-      for i, r in ipairs(table_rows(table_node)) do
+      for i, r in ipairs(Tables.table_rows(table_node)) do
         if r == node then
           return i - 1
         end
@@ -2014,7 +2402,7 @@ function DOM.install(rt, doc, install_opts)
       if not p then
         return -1
       end
-      for i, r in ipairs(section_rows(p)) do
+      for i, r in ipairs(Tables.section_rows(p)) do
         if r == node then
           return i - 1
         end
@@ -2025,7 +2413,7 @@ function DOM.install(rt, doc, install_opts)
       if not p then
         return -1
       end
-      for i, c in ipairs(row_cells(p)) do
+      for i, c in ipairs(Tables.row_cells(p)) do
         if c == node then
           return i - 1
         end
@@ -2042,6 +2430,18 @@ function DOM.install(rt, doc, install_opts)
         return wrap(node._iframe_doc)
       end
       return V.NULL
+    elseif PROP_ATTR[key] then
+      local v = node.attrs[PROP_ATTR[key]]
+      if v ~= nil then
+        return v
+      end
+      if key == 'tabIndex' then
+        return -1
+      end
+      if key == 'defaultValue' then
+        return ''
+      end
+      return ''
     end
     local attr = node.attrs[key]
     if attr ~= nil then
@@ -2055,7 +2455,7 @@ function DOM.install(rt, doc, install_opts)
     local function str(v)
       return V.to_string(data.rt, v)
     end
-    if node.type == 'text' then
+    if node.type == 'text' or node.type == 'comment' then
       if key == 'data' or key == 'nodeValue' or key == 'textContent' then
         node.data = str(val)
         mark_dirty()
@@ -2064,6 +2464,9 @@ function DOM.install(rt, doc, install_opts)
       return false
     end
     if key == 'textContent' then
+      for _, c in ipairs(node.children or {}) do
+        c.parent = nil
+      end
       node.children = {}
       if val ~= V.NULL and val ~= V.UNDEF then
         local txt = new_node('text')
@@ -2073,6 +2476,9 @@ function DOM.install(rt, doc, install_opts)
       mark_dirty()
       return true
     elseif key == 'innerHTML' then
+      for _, c in ipairs(node.children or {}) do
+        c.parent = nil
+      end
       node.children = {}
       parse_fragment(str(val), node)
       mark_dirty()
@@ -2094,66 +2500,47 @@ function DOM.install(rt, doc, install_opts)
       mark_dirty()
       return true
     elseif key == 'value' then
-      node.value_state = str(val)
+      Forms.set_value(node, val)
+      return true
+    elseif key == 'defaultValue' then
+      if node.tag == 'textarea' then
+        for _, c in ipairs(node.children or {}) do
+          c.parent = nil
+        end
+        node.children = {}
+        local txt = new_node('text')
+        txt.data = str(val)
+        append_child(node, txt)
+      else
+        node.attrs.value = str(val)
+      end
       mark_dirty()
       return true
     elseif key == 'checked' then
-      local on = V.truthy(val)
-      if on and node.tag == 'input' and tostring(node.attrs.type or ''):lower() == 'radio' then
-        local form = form_owner(node)
-        local root = form or root_doc(node)
-        local name = node.attrs.name
-        if name then
-          for _, other in
-            ipairs(collect(root, function(n)
-              return n.tag == 'input' and (n.attrs.type or ''):lower() == 'radio' and n.attrs.name == name
-            end, {}))
-          do
-            if other ~= node then
-              other.attrs.checked = nil
-            end
-          end
-        end
-      end
-      if on then
-        node.attrs.checked = ''
-      else
-        node.attrs.checked = nil
-      end
+      Forms.set_checked(node, val)
+      return true
+    elseif key == 'defaultChecked' then
+      Forms.set_default_checked(node, val)
+      return true
+    elseif key == 'indeterminate' then
+      node.indeterminate = V.truthy(val)
       mark_dirty()
       return true
-    elseif key == 'defaultSelected' or key == 'selected' then
+    elseif key == 'selected' then
       if node.tag == 'option' then
-        if V.truthy(val) then
-          local sel = form_owner(node)
-          if not sel then
-            local p = node.parent
-            sel = p
-          end
-          if key == 'selected' and sel and sel.tag == 'select' then
-            for _, o in ipairs(option_list(sel)) do
-              if o ~= node then
-                o.attrs.selected = nil
-              end
-            end
-          end
-          node.attrs.selected = ''
-        else
-          node.attrs.selected = nil
-        end
+        Forms.set_option_selected(node, val)
+      end
+      return true
+    elseif key == 'defaultSelected' then
+      if node.tag == 'option' then
+        Forms.set_default_selected(node, val)
+      else
+        node.attrs.selected = V.truthy(val) and '' or nil
         mark_dirty()
       end
       return true
     elseif key == 'selectedIndex' and node.tag == 'select' then
-      local idx = math.floor(V.to_number(rt, val))
-      for i, o in ipairs(option_list(node)) do
-        if i - 1 == idx then
-          o.attrs.selected = ''
-        else
-          o.attrs.selected = nil
-        end
-      end
-      mark_dirty()
+      Forms.set_select_index(node, val)
       return true
     elseif key == 'title' and node.type == 'document' then
       local t = find_first(node, 'title')
@@ -2162,41 +2549,50 @@ function DOM.install(rt, doc, install_opts)
         t = new_element('title')
         append_child(head, t)
       end
+      for _, c in ipairs(t.children or {}) do
+        c.parent = nil
+      end
       t.children = {}
       local txt = new_node('text')
       txt.data = str(val)
       append_child(t, txt)
       mark_dirty()
       return true
-    elseif key == 'disabled' or key == 'multiple' or key == 'readOnly' then
+    elseif BOOL_ATTR[key] then
+      local attr = BOOL_ATTR[key]
       if V.truthy(val) then
-        node.attrs[key:lower()] = ''
+        node.attrs[attr] = ''
       else
-        node.attrs[key:lower()] = nil
+        node.attrs[attr] = nil
       end
       mark_dirty()
       return true
-    elseif
-      key == 'href'
-      or key == 'src'
-      or key == 'action'
-      or key == 'name'
-      or key == 'type'
-      or key == 'placeholder'
-      or key == 'alt'
-      or key == 'width'
-      or key == 'height'
-      or key == 'title'
-      or key == 'rel'
-      or key == 'target'
-      or key == 'data'
-    then
-      node.attrs[key] = str(val)
+    elseif key == 'colSpan' or key == 'rowSpan' then
+      Tables.set_span(node, key == 'colSpan' and 'colspan' or 'rowspan', val)
+      return true
+    elseif key == 'formAction' then
+      node.attrs.formaction = str(val)
       mark_dirty()
-      if (node.tag == 'iframe' and key == 'src') or (node.tag == 'object' and key == 'data') then
-        local ev = make_event('load')
-        dispatch(node, ev, 'load')
-      end
+      return true
+    elseif key == 'formMethod' then
+      node.attrs.formmethod = str(val):lower()
+      mark_dirty()
+      return true
+    elseif key == 'formTarget' then
+      node.attrs.formtarget = str(val)
+      mark_dirty()
+      return true
+    elseif key == 'method' and node.tag == 'form' then
+      node.attrs.method = str(val):lower()
+      mark_dirty()
+      return true
+    elseif key == 'minLength' or key == 'maxLength' then
+      node.attrs[key == 'minLength' and 'minlength' or 'maxlength'] = str(val)
+      mark_dirty()
+      return true
+    elseif key == 'type' then
+      node.attrs.type = str(val):lower()
+      mark_dirty()
       return true
     elseif key == 'style' then
       node.attrs.style = str(val)
@@ -2204,10 +2600,60 @@ function DOM.install(rt, doc, install_opts)
       style_objects[node] = nil
       mark_dirty()
       return true
+    elseif type(key) == 'string' and key:sub(1, 2) == 'on' then
+      node.jsprops = node.jsprops or {}
+      rawset(node.jsprops, key, val)
+      return true
     elseif (key == 'caption' or key == 'tHead' or key == 'tFoot') and node.tag == 'table' then
       return true
     elseif key == 'cookie' or key == 'location' then
       return false
+    end
+    local content = {
+      href = true,
+      src = true,
+      action = true,
+      name = true,
+      placeholder = true,
+      alt = true,
+      width = true,
+      height = true,
+      title = true,
+      rel = true,
+      target = true,
+      data = true,
+      pattern = true,
+      min = true,
+      max = true,
+      step = true,
+      size = true,
+      rows = true,
+      cols = true,
+      accept = true,
+      autocomplete = true,
+      wrap = true,
+      dir = true,
+      lang = true,
+      contenteditable = true,
+      role = true,
+      enctype = true,
+      encoding = true,
+      summary = true,
+      align = true,
+    }
+    if content[key] then
+      node.attrs[key] = str(val)
+      mark_dirty()
+      if (node.tag == 'iframe' and key == 'src') or (node.tag == 'object' and key == 'data') then
+        local ev = make_event('load')
+        dispatch(node, ev, 'load')
+      end
+      return true
+    end
+    if PROP_ATTR[key] then
+      node.attrs[PROP_ATTR[key]] = str(val)
+      mark_dirty()
+      return true
     end
     local _ = wrapfn
     return false
