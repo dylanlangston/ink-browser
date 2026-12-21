@@ -8,7 +8,7 @@ ORDER = [
     'i18n_data/en',
     'data', 'i18n', 'theme', 'fonts',
     'url', 'css_color', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
-    'cookies/parse', 'cookies/store', 'cookies', 'web_storage',
+    'cookies/parse', 'cookies/store', 'cookies',
     'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css_media', 'css', 'external_css', 'layout', 'html/parser',
     'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/loading', 'ui/placeholder', 'ui/icons', 'view', 'ui/canvas', 'main',
 ]
@@ -17,12 +17,24 @@ LAZY_WEB = [
     'css_inline', 'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout',
 ]
 LAZY_JS = [
-    'js/values', 'js/regex', 'js/url_builtins', 'js/builtins_extra', 'js/builtins',
-    'web_client', 'web_xhr', 'web_fetch', 'web_window', 'web_js',
-    'js/dom_selectors', 'js/dom_attrs', 'js/dom_events', 'js/dom_forms',
-    'js/dom_tables', 'js/dom_traversal', 'js/dom',
+    'js/values', 'js/regex', 'js/builtins',
+    'js/dom',
     'js/opcodes', 'js/lexer', 'js/compiler', 'js/vm',
 ]
+LAZY_JS_EXTRA = ['js/url_builtins', 'js/builtins_extra']
+LAZY_DOC = ['dom_doc']
+LAZY_WEBJS = [
+    'web_storage', 'web_client',
+    'web_xhr', 'web_fetch', 'web_window', 'web_js',
+]
+LAZY_DOM_OPTIONAL = {
+    'lazy_dom_attrs': 'js/dom_attrs',
+    'lazy_dom_events': 'js/dom_events',
+    'lazy_dom_forms': 'js/dom_forms',
+    'lazy_dom_selectors': 'js/dom_selectors',
+    'lazy_dom_tables': 'js/dom_tables',
+    'lazy_dom_traversal': 'js/dom_traversal',
+}
 LAZY_CODEC = [
     'image/source', 'image/checksum',
     'image/jpeg/meta', 'image/jpeg/bits', 'image/jpeg/scan', 'image/jpeg',
@@ -79,19 +91,50 @@ LAZY_SPECS = {
         ],
         'return': 'return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG }',
     },
+    'lazy_doc': {
+        'modules': LAZY_DOC,
+        'external': [
+            ('html/tokenizer', 'Tokenizer', 'TOKENIZER'),
+            ('html/entities', 'Entities', 'ENTITIES'),
+        ],
+        'publish': {'DOM_DOC': 'DOM_DOC'},
+        'return': 'return DOM_DOC',
+    },
     'lazy_js': {
         'modules': LAZY_JS,
         'external': [
-            ('html/tokenizer', 'Tokenizer', 'TOKENIZER'),
+            ('dom_doc', 'Doc', 'DOM_DOC'),
+            ('lazy', 'Lazy', 'LAZY'),
             ('url', 'URL', 'URL'),
-            ('html/entities', 'Entities', 'ENTITIES'),
-            ('net', 'NET', 'NET'),
-            ('web_storage', 'Storage', 'STORAGE'),
             ('cookies', 'Cookies', 'COOKIES'),
         ],
+        'publish': {'VALUES': 'JS_VALUES'},
         'return': 'return { values = JS_VALUES, dom = JS_DOM, vm = JS_VM }',
     },
+    'lazy_js_extra': {
+        'modules': LAZY_JS_EXTRA,
+        'external': [('js/values', 'V', 'VALUES')],
+        'return': 'return JS_BUILTINS_EXTRA',
+    },
+    'lazy_webjs': {
+        'modules': LAZY_WEBJS,
+        'external': [
+            ('js/values', 'V', 'VALUES'),
+            ('url', 'URL', 'URL'),
+            ('cookies', 'Cookies', 'COOKIES'),
+            ('net', 'NET', 'NET'),
+            ('web_files', 'Files', 'WEB_FILES'),
+            ('web_codec', 'Codec', 'WEB_CODEC'),
+        ],
+        'return': 'return WEB_JS',
+    },
 }
+for _lazy_name, _lazy_mod in LAZY_DOM_OPTIONAL.items():
+    LAZY_SPECS[_lazy_name] = {
+        'modules': [_lazy_mod],
+        'external': [],
+        'return': 'return ' + _lazy_mod.upper().replace('/', '_'),
+    }
 IMPORT = re.compile(r"^local (\w+) = dofile\('src/([\w/]+)\.lua'\)\n?", re.M)
 IMPORT_EXPR = re.compile(r"dofile\('src/([\w/]+)\.lua'\)")
 
@@ -126,9 +169,9 @@ def bundle_entry():
         body = rewrite(read(name))
         parts.append(f'local {module_name(name)} = (function()\n{body}\nend)()')
     parts.append(
-        'rawset(_G, \'_INK_SHARED\', { TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR,'
+        'rawset(_G, \'_INK_SHARED\', { LAZY = LAZY, TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR,'
         ' CSS_COLOR = CSS_COLOR, URL = URL, ASYNC = ASYNC, TOKENIZER = HTML_TOKENIZER, ENTITIES = HTML_ENTITIES,'
-        ' NET = NET, STORAGE = WEB_STORAGE, COOKIES = COOKIES, FONTS = FONTS,'
+        ' NET = NET, WEB_FILES = WEB_FILES, WEB_CODEC = WEB_CODEC, COOKIES = COOKIES, FONTS = FONTS,'
         ' IMAGE = IMAGE, IMAGE_CHARS = IMAGE_CHARS, STATE = STATE, BROWSER = BROWSER,'
         ' UI_WIDGETS = UI_WIDGETS, UI_ICONS = UI_ICONS, I18N = I18N, THEME = THEME,'
         ' LOG = LOG, SETTINGS = SETTINGS, HISTORY = HISTORY, BOOKMARKS = BOOKMARKS })'
@@ -147,6 +190,8 @@ def bundle_lazy(name, spec):
     for mod in modules:
         body = rewrite(read(mod), shared)
         parts.append(f'local {module_name(mod)} = (function()\n{body}\nend)()')
+    for key, local_name in spec.get('publish', {}).items():
+        parts.append(f"rawset(DEPS, '{key}', {local_name})")
     parts.append(spec['return'])
     return '\n\n'.join(parts) + '\n'
 

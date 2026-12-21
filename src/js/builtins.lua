@@ -5,7 +5,6 @@ end
 -- Built-in JavaScript objects and methods for the Lua VM.
 local V = dofile('src/js/values.lua')
 local Regex = dofile('src/js/regex.lua')
-local Extra = dofile('src/js/builtins_extra.lua')
 local UNDEF, NULL = V.UNDEF, V.NULL
 
 local Builtins = {}
@@ -1739,7 +1738,6 @@ function Builtins.install(rt)
     end, 1)
   )
   put(rt.global, 'clearInterval', rt.global.props.clearTimeout)
-  Extra.install(rt)
 end
 
 if package and package.loaded then

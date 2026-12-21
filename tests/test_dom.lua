@@ -2,6 +2,35 @@ local VM = dofile('src/js/vm.lua')
 local DOM = dofile('src/js/dom.lua')
 local V = VM.V
 
+local function fresh_install(html)
+  local ctx = {
+    files = {
+      size = function()
+        return #html
+      end,
+      read = function(_, _, offset, len)
+        return html:sub(offset + 1, offset + len)
+      end,
+      remove = function() end,
+    },
+  }
+  local doc = DOM.build(ctx, 'page.html', 'https://example.org/base/', {})
+  local rt = VM.new()
+  DOM.install(rt, doc)
+  return rt, doc
+end
+local weak_doc
+do
+  local rt, doc = fresh_install('<html><body><main><p id="x">release</p></main></body></html>')
+  weak_doc = setmetatable({ doc }, { __mode = 'v' })
+  rt, doc = nil, nil
+end
+collectgarbage('collect')
+collectgarbage('collect')
+check(weak_doc[1] == nil, 'DOM.install does not pin the tree globally')
+check(DOM.host_get == nil and DOM.host_set == nil, 'DOM.install keeps host bridges off the module table')
+check(make_style == nil, 'DOM.install does not leak style helpers globally')
+
 local function make_dom(html)
   local ctx = {
     files = {

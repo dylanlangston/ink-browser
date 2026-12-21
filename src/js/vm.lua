@@ -7,10 +7,57 @@ local Compiler = dofile('src/js/compiler.lua')
 local Op = dofile('src/js/opcodes.lua')
 local V = dofile('src/js/values.lua')
 local Builtins = dofile('src/js/builtins.lua')
+local Lazy = dofile('src/lazy.lua')
 
 local VM = {}
 VM.V = V
 local raise = error
+local EXTRA_GLOBALS = {
+  Map = true,
+  Set = true,
+  WeakMap = true,
+  Symbol = true,
+  Promise = true,
+  URL = true,
+  URLSearchParams = true,
+}
+local EXTRA_TOKENS = {
+  'Promise',
+  'Map',
+  'Set',
+  'WeakMap',
+  'Symbol',
+  'URL',
+  'URLSearchParams',
+  'async',
+  'await',
+  'fetch',
+}
+
+local function needs_extra(source)
+  if type(source) ~= 'string' or source == '' then
+    return false
+  end
+  for _, word in ipairs(EXTRA_TOKENS) do
+    if source:find('%f[%w_]' .. word .. '%f[^%w_]') then
+      return true
+    end
+  end
+  return false
+end
+
+function VM.ensure_extra(rt)
+  if rt.extra_installed then
+    return true
+  end
+  local extra = Lazy.js_extra()
+  if not extra or type(extra.install) ~= 'function' then
+    return false
+  end
+  rt.extra_installed = true
+  extra.install(rt)
+  return true
+end
 
 local function throw_error(rt, err)
   if type(err) == 'table' and err.__js_error then
@@ -207,6 +254,12 @@ local function lookup_var(rt, env, name, quiet)
       return v
     end
     e = e.parent
+  end
+  if rt.lazy_global then
+    local v = rt.lazy_global(name)
+    if v ~= nil then
+      return v
+    end
   end
   if not quiet then
     V.throw(rt, V.reference_error(rt, name .. ' is not defined'))
@@ -1342,6 +1395,9 @@ end
 
 function VM.start(rt, chunk, opts)
   opts = opts or {}
+  if type(chunk) == 'table' and chunk.needs_extra then
+    VM.ensure_extra(rt)
+  end
   local fn = opts.fn or chunk
   local state = {
     rt = rt,
@@ -1380,6 +1436,9 @@ function VM.compile(source, opts)
     if count > opts.max_instructions then
       return nil, 'Script too large (' .. count .. ' instructions)'
     end
+  end
+  if type(chunk) == 'table' then
+    chunk.needs_extra = needs_extra(source)
   end
   return chunk
 end
@@ -1443,6 +1502,17 @@ function VM.new(opts)
   }
   rt.schedule = opts.schedule or rt.hooks.schedule
   Builtins.install(rt)
+  rt.extra_installed = false
+  rt.ensure_extra = function()
+    return VM.ensure_extra(rt)
+  end
+  rt.lazy_global = function(key)
+    if EXTRA_GLOBALS[key] then
+      VM.ensure_extra(rt)
+      return rawget(rt.global.props, key)
+    end
+    return nil
+  end
   rt.global_env = { vars = rt.global.props, is_global = true }
   rt.call = function(fn, this, args, construct)
     return invoke(rt, fn, this, args, construct)

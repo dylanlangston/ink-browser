@@ -1,598 +1,34 @@
 -- Bounded DOM builder, serializer and JavaScript DOM bridge.
-local Tokenizer = dofile('src/html/tokenizer.lua')
+local Doc = dofile('src/dom_doc.lua')
+local Lazy = dofile('src/lazy.lua')
 local URL = dofile('src/url.lua')
-local Entities = dofile('src/html/entities.lua')
 local V = dofile('src/js/values.lua')
-local WebJS = dofile('src/web_js.lua')
-local Selectors = dofile('src/js/dom_selectors.lua')
-local AttrsLib = dofile('src/js/dom_attrs.lua')
-local EventsLib = dofile('src/js/dom_events.lua')
-local FormsLib = dofile('src/js/dom_forms.lua')
-local TablesLib = dofile('src/js/dom_tables.lua')
-local TraversalLib = dofile('src/js/dom_traversal.lua')
-local HTML_VOID = {
-  area = true,
-  base = true,
-  br = true,
-  col = true,
-  embed = true,
-  hr = true,
-  img = true,
-  input = true,
-  link = true,
-  meta = true,
-  param = true,
-  source = true,
-  track = true,
-  wbr = true,
-}
+local Cookies = dofile('src/cookies.lua')
 
-local DOM = {}
-
-local VOID = Tokenizer.VOID
-local MAX_NODES = 3500
-local MAX_TEXT = 131072
-local MAX_SCRIPT_TEXT = 230400
-local MAX_DEPTH = 64
-local MAX_SERIALIZE = 1048576
-
-local function new_node(kind, tag)
-  return {
-    type = kind,
-    tag = tag or '',
-    attrs = {},
-    children = {},
-    listeners = {},
-  }
-end
-
-local function append_child(parent, child)
-  child.parent = parent
-  if not child.owner_doc then
-    child.owner_doc = parent.owner_doc or (parent.type == 'document' and parent or nil)
-  end
-  parent.children[#parent.children + 1] = child
-end
-
-local function new_element(tag, attrs)
-  local node = new_node('element', tag)
-  if attrs then
-    for k, v in pairs(attrs) do
-      node.attrs[k] = v
-    end
-  end
-  return node
-end
-
-local function element_children(node)
-  local out = {}
-  for _, c in ipairs(node.children or {}) do
-    if c.type == 'element' then
-      out[#out + 1] = c
-    end
-  end
-  return out
-end
-
-local function text_of(node)
-  local parts = {}
-  local seen = {}
-  local function walk(n)
-    if seen[n] then
-      return
-    end
-    seen[n] = true
-    if n.type == 'text' then
-      parts[#parts + 1] = n.data or ''
-    elseif n.type == 'element' or n.type == 'document' or n.type == 'fragment' then
-      for _, c in ipairs(n.children) do
-        walk(c)
-      end
-    end
-  end
-  walk(node)
-  return table.concat(parts)
-end
-
-local function find_first(node, tag)
-  for _, c in ipairs(node.children or {}) do
-    if c.type == 'element' then
-      if c.tag == tag then
-        return c
-      end
-      local hit = find_first(c, tag)
-      if hit then
-        return hit
-      end
-    end
-  end
-  return nil
-end
-
-local function find_id(node, id)
-  if node.type == 'element' and node.attrs.id == id then
-    return node
-  end
-  for _, c in ipairs(node.children or {}) do
-    if c.type == 'element' then
-      local hit = find_id(c, id)
-      if hit then
-        return hit
-      end
-    end
-  end
-  return nil
-end
-
-local function collect(node, predicate, out, seen)
-  seen = seen or {}
-  if seen[node] then
-    return out
-  end
-  seen[node] = true
-  for _, c in ipairs(node.children or {}) do
-    if c.type == 'element' then
-      if predicate(c) then
-        out[#out + 1] = c
-      end
-      collect(c, predicate, out, seen)
-    end
-  end
-  return out
-end
-
-local function ensure_structure(root)
-  local html = nil
-  for _, c in ipairs(root.children) do
-    if c.type == 'element' and c.tag == 'html' then
-      html = c
-      break
-    end
-  end
-  if not html then
-    html = new_element('html')
-    local old = root.children
-    root.children = { html }
-    html.parent = root
-    for _, c in ipairs(old) do
-      append_child(html, c)
-    end
-  end
-  local head, body
-  for _, c in ipairs(html.children) do
-    if c.type == 'element' and c.tag == 'head' then
-      head = c
-    elseif c.type == 'element' and c.tag == 'body' then
-      body = c
-    end
-  end
-  if not head then
-    head = new_element('head')
-    head.parent = html
-    table.insert(html.children, 1, head)
-  end
-  if not body then
-    body = new_element('body')
-    local keep = {}
-    for _, c in ipairs(html.children) do
-      if c == head or (c.type == 'text' and (c.data or ''):match('^%s*$')) then
-        keep[#keep + 1] = c
-      else
-        append_child(body, c)
-      end
-    end
-    keep[#keep + 1] = body
-    html.children = keep
-  end
-  return html, head, body
-end
-
-local function parse_fragment(html, parent)
-  local pos, len = 1, #html
-  local stack = { parent }
-  local function top()
-    return stack[#stack]
-  end
-  while pos <= len do
-    local lt = html:find('<', pos, true)
-    if not lt then
-      local text = Entities.decode(html:sub(pos))
-      if text ~= '' then
-        local t = new_node('text')
-        t.data = text
-        append_child(top(), t)
-      end
-      break
-    end
-    if lt > pos then
-      local text = Entities.decode(html:sub(pos, lt - 1))
-      if text ~= '' then
-        local t = new_node('text')
-        t.data = text
-        append_child(top(), t)
-      end
-    end
-    if html:sub(lt, lt + 3) == '<!--' then
-      local close = html:find('-->', lt + 4, true)
-      pos = close and (close + 3) or (len + 1)
-    else
-      local gt, qi, qc = nil, lt + 1, nil
-      while qi <= len do
-        local ch = html:sub(qi, qi)
-        if qc then
-          if ch == qc then
-            qc = nil
-          end
-        elseif ch == '"' or ch == "'" then
-          qc = ch
-        elseif ch == '>' then
-          gt = qi
-          break
-        end
-        qi = qi + 1
-      end
-      if not gt then
-        break
-      end
-      local inner = html:sub(lt + 1, gt - 1)
-      if inner:sub(1, 1) == '/' then
-        local name = inner:match('^/%s*([%w:_%-]+)') or ''
-        name = name:lower()
-        for i = #stack, 2, -1 do
-          if stack[i].tag == name then
-            for _ = #stack, i, -1 do
-              table.remove(stack)
-            end
-            break
-          end
-        end
-      elseif inner:sub(1, 1) ~= '!' and inner:sub(1, 1) ~= '?' then
-        local tag = (inner:match('^([%w:_%-]+)') or ''):lower()
-        if tag ~= '' then
-          local attrs = {}
-          local rest = inner:sub(#tag + 1)
-          local ai, an = 1, #rest
-          while ai <= an do
-            while ai <= an and rest:sub(ai, ai):match('[%s/]') do
-              ai = ai + 1
-            end
-            if ai > an then
-              break
-            end
-            local ns, ne = rest:find('^[^%s=/>]+', ai)
-            if not ns then
-              break
-            end
-            local name = rest:sub(ns, ne):lower()
-            ai = ne + 1
-            while ai <= an and rest:sub(ai, ai):match('%s') do
-              ai = ai + 1
-            end
-            local value = ''
-            if rest:sub(ai, ai) == '=' then
-              ai = ai + 1
-              while ai <= an and rest:sub(ai, ai):match('%s') do
-                ai = ai + 1
-              end
-              local q = rest:sub(ai, ai)
-              if q == '"' or q == "'" then
-                local e = rest:find(q, ai + 1, true)
-                if e then
-                  value = rest:sub(ai + 1, e - 1)
-                  ai = e + 1
-                else
-                  ai = an + 1
-                end
-              else
-                local vs, ve = rest:find('^[^%s>]+', ai)
-                if vs then
-                  value = rest:sub(vs, ve)
-                  ai = ve + 1
-                end
-              end
-            end
-            attrs[name] = Entities.decode(value)
-          end
-          local selfclose = rest:match('/%s*$') ~= nil
-          if tag == 'tr' and top().tag == 'table' then
-            local tb = new_element('tbody')
-            append_child(top(), tb)
-            stack[#stack + 1] = tb
-          end
-          local el = new_element(tag, attrs)
-          append_child(top(), el)
-          if not selfclose and not HTML_VOID[tag] then
-            stack[#stack + 1] = el
-          end
-        end
-      end
-      pos = gt + 1
-    end
-  end
-  return parent
-end
-
-function DOM.build(ctx, filename, base, opts)
-  opts = opts or {}
-  local max_nodes = opts.max_nodes or MAX_NODES
-  local root = new_node('document')
-  root.base = base
-  root.ctx = ctx
-  root.parent = nil
-  local stack = { root }
-  local nodes, text_bytes, script_bytes = 1, 0, 0
-  local keep_nbsp = opts.keep_nbsp == true
-  local function current()
-    return stack[#stack]
-  end
-  local function capped()
-    return nodes >= max_nodes or #stack >= MAX_DEPTH
-  end
-  Tokenizer.run(ctx, filename, {
-    doctype = function(raw)
-      local lower = raw:lower()
-      local name = lower:match('^<!doctype%s+([%w:_%-]+)') or 'html'
-      local node = new_node('doctype')
-      node.name = name
-      nodes = nodes + 1
-      append_child(root, node)
-    end,
-    open = function(tag, attrs, selfclose)
-      if
-        stack[#stack]
-        and not stack[#stack].capped
-        and stack[#stack].tag == 'p'
-        and (
-          tag == 'p'
-          or tag == 'table'
-          or tag == 'div'
-          or tag == 'blockquote'
-          or tag == 'address'
-          or tag == 'article'
-          or tag == 'aside'
-          or tag == 'dd'
-          or tag == 'dl'
-          or tag == 'dt'
-          or tag == 'fieldset'
-          or tag == 'figure'
-          or tag == 'footer'
-          or tag == 'form'
-          or tag == 'h1'
-          or tag == 'h2'
-          or tag == 'h3'
-          or tag == 'h4'
-          or tag == 'h5'
-          or tag == 'h6'
-          or tag == 'header'
-          or tag == 'hr'
-          or tag == 'li'
-          or tag == 'main'
-          or tag == 'nav'
-          or tag == 'ol'
-          or tag == 'pre'
-          or tag == 'section'
-          or tag == 'ul'
-        )
-      then
-        table.remove(stack)
-      end
-      local parent = current()
-      if capped() or (parent and parent.capped) then
-        if not VOID[tag] and not selfclose then
-          stack[#stack + 1] = { tag = tag, capped = true }
-        end
-        return
-      end
-      if tag == 'tr' and parent and parent.tag == 'table' then
-        local tb = new_element('tbody')
-        nodes = nodes + 1
-        append_child(parent, tb)
-        stack[#stack + 1] = tb
-        parent = tb
-      end
-      local el = new_element(tag, attrs)
-      nodes = nodes + 1
-      append_child(parent, el)
-      if not VOID[tag] and not selfclose then
-        if tag == 'svg' then
-          stack[#stack + 1] = { tag = 'svg', capped = true }
-        else
-          stack[#stack + 1] = el
-        end
-      end
-    end,
-    close = function(tag)
-      local idx
-      for i = #stack, 1, -1 do
-        if stack[i].tag == tag then
-          idx = i
-          break
-        end
-      end
-      if idx then
-        while #stack >= idx do
-          table.remove(stack)
-        end
-      end
-    end,
-    keep_nbsp = keep_nbsp,
-    text = function(text)
-      if text == '' then
-        return
-      end
-      local top = current()
-      if not top or top.capped then
-        return
-      end
-      if top.tag == 'script' or top.tag == 'style' then
-        if script_bytes >= MAX_SCRIPT_TEXT then
-          return
-        end
-        text = text:sub(1, MAX_SCRIPT_TEXT - script_bytes)
-        script_bytes = script_bytes + #text
-      else
-        if text_bytes >= MAX_TEXT then
-          return
-        end
-        text = text:sub(1, MAX_TEXT - text_bytes)
-        text_bytes = text_bytes + #text
-      end
-      local node = new_node('text')
-      node.data = text
-      nodes = nodes + 1
-      append_child(top, node)
-    end,
-  })
-  ensure_structure(root)
-  root.title = ''
-  local t = find_first(root, 'title')
-  if t then
-    root.title = (text_of(t):gsub('%s+', ' '):gsub('^%s+', ''):gsub('%s+$', ''))
-  end
-  return root
-end
-
-local function escape_text(s)
-  return (tostring(s or ''):gsub('&', '&amp;'):gsub('<', '&lt;'):gsub('>', '&gt;'))
-end
-
-local function escape_attr(s)
-  return (tostring(s or ''):gsub('&', '&amp;'):gsub('"', '&quot;'):gsub('<', '&lt;'))
-end
-
-function DOM.serialize(doc, sink)
-  local out, size = {}, 0
-  local chunks, chunk_size, failed = {}, 0, false
-  local seen = {}
-  local function flush()
-    if chunk_size == 0 then
-      return
-    end
-    local chunk = table.concat(chunks)
-    chunks, chunk_size = {}, 0
-    if sink(chunk) == false then
-      failed = true
-    end
-  end
-  local function add(s)
-    if failed or size >= MAX_SERIALIZE then
-      return
-    end
-    s = s:sub(1, MAX_SERIALIZE - size)
-    if s == '' then
-      return
-    end
-    size = size + #s
-    if sink then
-      chunks[#chunks + 1] = s
-      chunk_size = chunk_size + #s
-      if chunk_size >= 16384 then
-        flush()
-      end
-    else
-      out[#out + 1] = s
-    end
-  end
-  local function walk(node)
-    if seen[node] then
-      return
-    end
-    seen[node] = true
-    if node.type == 'document' or node.type == 'fragment' then
-      for _, c in ipairs(node.children) do
-        walk(c)
-      end
-    elseif node.type == 'text' then
-      add(escape_text(node.data))
-    elseif node.type == 'comment' then
-      add('<!--' .. tostring(node.data or ''):gsub('%-%-', '- -') .. '-->')
-    elseif node.type == 'doctype' then
-      add('<!DOCTYPE ' .. tostring(node.name or 'html') .. '>')
-    elseif node.type == 'element' then
-      if node.tag == 'script' then
-        return
-      end
-      add('<' .. node.tag)
-      local keys = {}
-      for k in pairs(node.attrs) do
-        keys[#keys + 1] = k
-      end
-      table.sort(keys)
-      for _, k in ipairs(keys) do
-        add(' ' .. k .. '="' .. escape_attr(node.attrs[k]) .. '"')
-      end
-      add('>')
-      if not VOID[node.tag] then
-        for _, c in ipairs(node.children) do
-          walk(c)
-        end
-        add('</' .. node.tag .. '>')
-      end
-    end
-  end
-  walk(doc)
-  if sink then
-    flush()
-    if failed then
-      return nil, 'write_failed'
-    end
-    return size
-  end
-  return table.concat(out)
-end
-
-function DOM.script_nodes(doc)
-  return collect(doc, function(n)
-    return n.tag == 'script'
-  end, {})
-end
-
-function DOM.release_script_text(doc)
-  for _, node in ipairs(DOM.script_nodes(doc)) do
-    node.children = {}
-  end
-end
-
-local function camel_to_css(name)
-  return (name:gsub('(%u)', function(c)
-    return '-' .. c:lower()
-  end))
-end
-
-local function css_to_camel(name)
-  return (name:gsub('%-(%l)', function(c)
-    return c:upper()
-  end))
-end
-
-local function parse_style(text)
-  local map = {}
-  for part in tostring(text or ''):gmatch('[^;]+') do
-    local k, v = part:match('^%s*([%w%-]+)%s*:%s*(.-)%s*$')
-    if k then
-      map[k:lower()] = v
-    end
-  end
-  return map
-end
-
-local function style_text(map)
-  local keys = {}
-  for k in pairs(map) do
-    keys[#keys + 1] = k
-  end
-  table.sort(keys)
-  local parts = {}
-  for _, k in ipairs(keys) do
-    parts[#parts + 1] = k .. ': ' .. tostring(map[k])
-  end
-  return table.concat(parts, '; ')
-end
+local DOM = Doc
+local VOID = Doc.VOID
+local MAX_NODES = Doc.MAX_NODES
+local MAX_DEPTH = Doc.MAX_DEPTH
+local new_node = Doc.new_node
+local new_element = Doc.new_element
+local append_child = Doc.append_child
+local element_children = Doc.element_children
+local text_of = Doc.text_of
+local find_first = Doc.find_first
+local find_id = Doc.find_id
+local collect = Doc.collect
+local ensure_structure = Doc.ensure_structure
+local parse_fragment = Doc.parse_fragment
+local camel_to_css = Doc.camel_to_css
+local css_to_camel = Doc.css_to_camel
+local parse_style = Doc.parse_style
+local style_text = Doc.style_text
 
 function DOM.install(rt, doc, install_opts)
   local methods = {}
   local wrappers = setmetatable({}, { __mode = 'k' })
   local style_objects = setmetatable({}, { __mode = 'k' })
+  local host_get, host_set, make_style
 
   local function owner_of(node)
     return node.owner_doc or (node.type == 'document' and node or doc)
@@ -615,10 +51,10 @@ function DOM.install(rt, doc, install_opts)
       wrap = wrap,
     }, nil, nil)
     obj.host.get = function(data, key)
-      return DOM.host_get(data, key, methods)
+      return host_get(data, key, methods)
     end
     obj.host.set = function(data, key, val)
-      return DOM.host_set(data, key, val, wrap)
+      return host_set(data, key, val, wrap)
     end
     wrappers[node] = obj
     return obj
@@ -652,14 +88,51 @@ function DOM.install(rt, doc, install_opts)
     return nil
   end
 
-  local Attrs = AttrsLib.install({ rt = rt, V = V, native = native, mark_dirty = mark_dirty })
-  local Events = EventsLib.install({
+  local function lazy_library(method, env, ready)
+    local api
+    return setmetatable({}, {
+      __index = function(_, key)
+        if not api then
+          local loader = Lazy[method]
+          local mod = type(loader) == 'function' and loader() or nil
+          if not mod or type(mod.install) ~= 'function' then
+            error('DOM module unavailable: ' .. tostring(method))
+          end
+          api = mod.install(env)
+          if ready then
+            ready(api)
+          end
+        end
+        return api[key]
+      end,
+    })
+  end
+
+  local function lazy_module(method)
+    local api
+    return setmetatable({}, {
+      __index = function(_, key)
+        if not api then
+          local loader = Lazy[method]
+          api = type(loader) == 'function' and loader() or nil
+          if type(api) ~= 'table' then
+            error('DOM module unavailable: ' .. tostring(method))
+          end
+        end
+        return api[key]
+      end,
+    })
+  end
+
+  local Attrs = lazy_library('dom_attrs', { rt = rt, V = V, native = native, mark_dirty = mark_dirty })
+  local Events = lazy_library('dom_events', {
     rt = rt,
     V = V,
     wrap = wrap,
     native = native,
     fail_dom = fail_dom,
   })
+  local Selectors = lazy_module('dom_selectors')
   local selector_cache = {}
   local selector_cache_count = 0
 
@@ -861,8 +334,13 @@ function DOM.install(rt, doc, install_opts)
     end, {})
   end
 
-  local dispatch = Events.dispatch
-  local make_event = Events.make_event
+  local function dispatch(target, ev, kind)
+    return Events.dispatch(target, ev, kind)
+  end
+
+  local function make_event(kind)
+    return Events.make_event(kind)
+  end
 
   local function set_attr(node, name, value)
     local key = name:lower()
@@ -1032,7 +510,7 @@ function DOM.install(rt, doc, install_opts)
     return at
   end
 
-  local Forms = FormsLib.install({
+  local Forms = lazy_library('dom_forms', {
     rt = rt,
     V = V,
     wrap = wrap,
@@ -1046,7 +524,7 @@ function DOM.install(rt, doc, install_opts)
     events = Events,
     URL = URL,
   })
-  local Tables = TablesLib.install({
+  local Tables = lazy_library('dom_tables', {
     rt = rt,
     V = V,
     fail_dom = fail_dom,
@@ -1055,7 +533,7 @@ function DOM.install(rt, doc, install_opts)
     remove_node = remove_node,
     doc = doc,
   })
-  local Traversal = TraversalLib.install({
+  local Traversal = lazy_library('dom_traversal', {
     rt = rt,
     V = V,
     wrap = wrap,
@@ -1069,10 +547,9 @@ function DOM.install(rt, doc, install_opts)
     append_child = append_child,
     parse_fragment = parse_fragment,
     doc = doc,
-  })
-  on_node_removed = Traversal.on_node_removed
-  form_controls = Forms.form_controls
-  option_list = Forms.option_list
+  }, function(api)
+    on_node_removed = api.on_node_removed
+  end)
 
   methods.appendChild = native('appendChild', function(_, this, args)
     local node = this.host.data.node
@@ -1737,7 +1214,7 @@ function DOM.install(rt, doc, install_opts)
     return make_style({}, nil)
   end, 2)
 
-  function make_style(map, node)
+  make_style = function(map, node)
     local key = node or map
     if node and style_objects[node] then
       return style_objects[node]
@@ -2126,13 +1603,16 @@ function DOM.install(rt, doc, install_opts)
     return V.NULL
   end
 
-  function DOM.host_get(data, key, _)
+  host_get = function(data, key, _)
     local node, rtd = data.node, data.rt
     if NODE_CONST[key] then
       return NODE_CONST[key]
     end
     if methods[key] then
       return methods[key]
+    end
+    if node.type == 'document' and key == 'cookie' then
+      return Cookies.get_document(doc.ctx, doc.base or doc.url or '')
     end
     if node.type == 'element' and node.tag == 'canvas' then
       if key == 'width' or key == 'height' then
@@ -2578,10 +2058,14 @@ function DOM.install(rt, doc, install_opts)
     return V.NOTFOUND
   end
 
-  function DOM.host_set(data, key, val, wrapfn)
+  host_set = function(data, key, val, wrapfn)
     local node = data.node
     local function str(v)
       return V.to_string(data.rt, v)
+    end
+    if node.type == 'document' and key == 'cookie' then
+      Cookies.set_document(doc.ctx, doc.base or doc.url or '', str(val))
+      return true
     end
     if node.type == 'text' or node.type == 'comment' then
       if key == 'data' or key == 'nodeValue' or key == 'textContent' then
@@ -2750,7 +2234,7 @@ function DOM.install(rt, doc, install_opts)
       return true
     elseif (key == 'caption' or key == 'tHead' or key == 'tFoot') and node.tag == 'table' then
       return true
-    elseif key == 'cookie' or key == 'location' then
+    elseif key == 'location' then
       return false
     end
     local content = {
@@ -2811,7 +2295,43 @@ function DOM.install(rt, doc, install_opts)
   doc.js_root = docjs
   doc.wrap = wrap
   doc.mark_dirty = mark_dirty
-  WebJS.install(rt, doc, doc.ctx or (install_opts and install_opts.ctx), install_opts)
+  local web_installed = false
+  local WEB_GLOBALS = {
+    addEventListener = true,
+    removeEventListener = true,
+    dispatchEvent = true,
+    fetch = true,
+    XMLHttpRequest = true,
+    localStorage = true,
+    sessionStorage = true,
+    Storage = true,
+    StorageEvent = true,
+  }
+  local prev_lazy = rt.lazy_global
+  rt.lazy_global = function(key)
+    if prev_lazy then
+      local value = prev_lazy(key)
+      if value ~= nil then
+        return value
+      end
+    end
+    if key == 'Event' or key == 'CustomEvent' then
+      local _ = Events.make_event
+      return rawget(rt.global.props, key)
+    end
+    if WEB_GLOBALS[key] then
+      if not web_installed then
+        web_installed = true
+        local loader = Lazy.web_js
+        local mod = type(loader) == 'function' and loader() or nil
+        if mod and type(mod.install) == 'function' then
+          mod.install(rt, doc, doc.ctx or (install_opts and install_opts.ctx), install_opts)
+        end
+      end
+      return rawget(rt.global.props, key)
+    end
+    return nil
+  end
   return docjs
 end
 

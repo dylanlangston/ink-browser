@@ -136,10 +136,13 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 948,448 B package (740,748 B streamed code in five
-  files: 245,591 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy codec
-  module + 297,356 B lazy JS/DOM module + 112,707 B lazy CSS/SVG module, plus
-  205,373 B DATA) launched and rendered the suite on the same firmware.
+  sleeps. The current 952,000 B package (744,303 B streamed code in 14 files:
+  244,021 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG + 55,796 B
+  lazy codec + 28,762 B lazy UI/QR + 23,823 B lazy JS extras + 22,719 B lazy
+  DOM traversal + 19,831 B lazy DOM forms + 19,757 B lazy web APIs + 10,579 B
+  lazy DOM selectors + 8,866 B lazy DOM events + 8,364 B lazy DOM document
+  builder + 3,860 B lazy DOM tables + 3,387 B lazy DOM attrs, plus 205,373 B
+  DATA) launched and rendered the suite on the same firmware.
   The failures from real-device logs were reproduced locally: a single-file
   precursor hit `not enough memory` on the captured 122 KB Wikipedia portal
   after its scripts ran, and a 391 KB desktop Wikipedia capture hit it while
@@ -187,10 +190,10 @@ On the Licorice 26121904 emulator with the network agent:
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
   With linked CSS enabled and idle scripted DOM released before streaming
-  layout, the refreshed 948,448 B package laid out the live 121-line front page
-  and 291-line comments thread (`news.css`, 7,456 bytes) without OOM; canonical
-  host faces and single-run line compression kept the scripted thread within
-  heap. DuckDuckGo Lite fetched its external stylesheet and rendered 106-line
+  layout, the refreshed 952,000 B package ran the live HN script, laid out the
+  front page and the 1,555-line comments thread (`news.css`, 7,456 bytes)
+  without OOM, with lazy module deferral, local DOM bridges and GC around
+  script compile/run keeping the scripted thread within heap. DuckDuckGo Lite fetched its external stylesheet and rendered 106-line
   results and a 148-line Next Page submit flow with selected filter labels. Mobile
   captures also verify the Hacker News orange header band via HTML `bgcolor`
   halftone shading with paper backdrop plates behind its text and DuckDuckGo

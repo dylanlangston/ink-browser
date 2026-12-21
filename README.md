@@ -52,7 +52,9 @@ fixtures remain for deterministic unit/UI edge-case tests).
   plates behind text on halftone so glyphs stay legible, and submit inputs or
   `<button>` controls render as rounded buttons beside fields instead of
   underlined links. Pages with inline scripts use a bounded DOM bridge and
-  serialize back to the same layout path.
+  serialize back to the same layout path; script and rich-layout failures
+  release their page buffers and fall back to streaming layout instead of
+  failing the page.
 - **A JavaScript subset and DOM**: a fast Lua bytecode compiler and resumable
   VM supports closures, prototypes, arrays, objects, strings, JSON, classes and
   inheritance, arrow functions, `let`/`const`, template literals, spread/rest,
@@ -67,7 +69,9 @@ fixtures remain for deterministic unit/UI edge-case tests).
   `<script src>` files are downloaded and run in order, with timers, event
   listeners, `fetch`/`XMLHttpRequest` and `document.write`; DOM changes
   re-render the page. Script size, instruction, timer and 256 re-render caps
-  keep runaway scripts inside the heap and watchdog budget.
+  keep runaway scripts inside the heap and watchdog budget; heavy JS/DOM/web
+  APIs live in on-demand lazy modules so non-scripted pages and constrained
+  hardware do not load them.
 - **CSS1/CSS2 layout for Acid1 and Acid2**: pages up to 512 KB whose
   `<style>` block (or `float`/`position` inline style) uses CSS box layout
   switch to a rich renderer: selectors (tag/class/id/attribute presence and

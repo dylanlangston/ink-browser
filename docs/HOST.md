@@ -8,17 +8,20 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 948,448 B package (740,748 B streamed code in five
-  files: 245,591 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy
-  image-codec module + 297,356 B lazy JS/DOM module + 112,707 B lazy CSS/SVG
-  module, plus 205,373 B DATA) launched and ran in QEMU on XTOS Licorice
-  26121904; the bundle still has to fit the Lua heap and per-file streamed
-  limit. Keeping the rich CSS pipeline, SVG painter and JS/DOM runtime in lazy
-  modules keeps the entry chunk small enough for live scripted and large
-  desktop pages; a previous single 692 KB entry bundle hit `not enough memory`
-  on the captured Wikipedia portal, and a 391 KB desktop Wikipedia capture hit
-  it while progressively laying out 1409 lines. Both pages now load on QEMU
-  without errors.
+  package and the current 952,000 B package (744,303 B streamed code in 14
+  files: 244,021 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG +
+  55,796 B lazy codec + 28,762 B lazy UI/QR + 23,823 B lazy JS extras +
+  22,719/19,831/10,579/8,866/3,860/3,387 B on-demand DOM
+  traversal/forms/selectors/events/tables/attrs + 19,757 B lazy web APIs +
+  8,364 B lazy DOM document builder; plus 205,373 B DATA) launched and ran in
+  QEMU on XTOS Licorice 26121904; the bundle still has to fit the Lua heap and
+  per-file streamed limit. Keeping CSS/SVG, JS/DOM, codec and UI code lazy, and
+  deferring Web APIs, extra JS builtins and optional DOM libraries until used,
+  keeps the entry chunk and scripted peak small enough for live pages; a
+  previous single 692 KB entry bundle hit `not enough memory` on the captured
+  Wikipedia portal, and a 391 KB desktop Wikipedia capture hit it while
+  progressively laying out 1409 lines. Both pages now load on QEMU without
+  errors.
 - **No `io`, `os`, `package`, `load`, `loadstring` or `collectgarbage`.** The
   host runs Lua 5.5 with `ctx.gc:collect()` if GC is ever needed.
 - **`ctx.files` is rooted at `/AppFiles/<app_id>`** (`/AppFiles/inkbrowser`).

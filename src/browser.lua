@@ -165,10 +165,24 @@ local function write_file(name, text)
   return true
 end
 
+local function collect_gc()
+  pcall(function()
+    if S.ctx and S.ctx.gc then
+      S.ctx.gc:collect()
+    end
+  end)
+end
+
 local function write_dom(name, dom)
   local writer = Stream.writer(S.ctx, name, { chunk = Stream.CHUNK })
+  local since_gc = 0
   local bytes, err = DOM.serialize(dom, function(chunk)
     local ok = writer:write(chunk)
+    since_gc = since_gc + #chunk
+    if since_gc >= 32768 then
+      since_gc = 0
+      collect_gc()
+    end
     return ok ~= nil
   end)
   if bytes == nil then
@@ -455,20 +469,15 @@ local function load_js()
   if DOM and JSVM and JSV then
     return true
   end
+  if not Lazy.doc() then
+    return false
+  end
   local js = Lazy.js()
   if not (js and js.dom and js.vm and js.vm.V) then
     return false
   end
   DOM, JSVM, JSV = js.dom, js.vm, js.vm.V
   return true
-end
-
-local function collect_gc()
-  pcall(function()
-    if S.ctx and S.ctx.gc then
-      S.ctx.gc:collect()
-    end
-  end)
 end
 
 local function page_busy(page)
@@ -936,6 +945,7 @@ local function run_page_scripts(page)
     collect_gc()
     local chunk, cerr =
       JSVM.compile(source, { module = true, max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
+    collect_gc()
     if not chunk then
       mod.loading[url] = nil
       LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
@@ -991,6 +1001,7 @@ local function run_page_scripts(page)
     local prev_base, prev_exports = mod.current_base, mod.current_exports
     mod.current_base, mod.current_exports = entry.base or url, entry.exports
     run_chunk(page, entry.chunk, entry.label)
+    collect_gc()
     mod.current_base, mod.current_exports = prev_base, prev_exports
     evaluating[url] = nil
     entry.state = 'done'
@@ -1033,10 +1044,12 @@ local function run_page_scripts(page)
             ran = true
             collect_gc()
             local chunk, cerr = JSVM.compile(source, { max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
+            collect_gc()
             if not chunk then
               LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
             else
               run_chunk(page, chunk, label)
+              collect_gc()
             end
           end
         end
@@ -1286,85 +1299,139 @@ function Browser.load(url, opts)
         return cleanup()
       end
     end
-    local scripts = not S.js_off and size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp) and load_js()
-    if scripts then
-      local dom = DOM.build(S.ctx, temp, base, {
-        max_nodes = 3500,
-        max_text = 131072,
-        charset = charset,
-      })
-      if Async.cancelled() or mygen ~= gen then
-        return cleanup()
-      end
-      collect_gc()
-      page = prepare_js(dom, base, mygen)
-      page.stylesheets = stylesheets
-      S.js_page = page
-      collect_gc()
-      ran = run_page_scripts(page)
-      if Async.cancelled() or mygen ~= gen then
-        cleanup()
-        return
-      end
-      if ran then
-        DOM.release_script_text(dom)
-        collect_gc()
-        local serialized = 'd' .. tostring(counter % 1000) .. '.tmp'
-        remove(serialized)
-        local written = write_dom(serialized, dom)
-        if written then
-          remove(temp)
-          temp = serialized
-          page.dom.dirty = false
-          charset = nil
-        else
-          remove(serialized)
-          LOG.debug('page', 'dom rewrite write failed')
-        end
-        collect_gc()
-        if page and not page_busy(page) and not (page.dom and page.dom.dirty) then
-          page.cancelled = true
-          page.dom = nil
-          page.rt = nil
-          page.web = nil
-          page.timers = {}
-          S.js_page = nil
-          page = nil
-        end
-        dom = nil
-        collect_gc()
-      else
+    local function release_page()
+      if page then
         page.cancelled = true
+        page.timers = {}
+        if page.cancel_web then
+          pcall(page.cancel_web)
+        end
         page.dom = nil
         page.rt = nil
-        S.js_page = nil
+        page.web = nil
         page = nil
-        dom = nil
-        collect_gc()
       end
-    elseif size <= Browser.MAX_RICH_BYTES and needs_rich_layout(temp) then
-      local web = Lazy.web()
-      local CSSLayout = web and web.css_layout
-      if CSSLayout and load_js() then
-        local dom = DOM.build(S.ctx, temp, base, {
+      S.js_page = nil
+      S.js_gate = nil
+      S.js_debug = nil
+    end
+    local scripts = not S.js_off and size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp)
+    if scripts then
+      local function run_scripts()
+        local Doc = Lazy.doc()
+        if not Doc then
+          return false
+        end
+        local dom = Doc.build(S.ctx, temp, base, {
+          max_nodes = 3500,
+          max_text = 131072,
+          charset = charset,
+        })
+        if Async.cancelled() or mygen ~= gen then
+          return true
+        end
+        collect_gc()
+        if #Doc.script_nodes(dom) == 0 then
+          dom = nil
+          collect_gc()
+          return true
+        end
+        if not load_js() then
+          dom = nil
+          collect_gc()
+          return false
+        end
+        page = prepare_js(dom, base, mygen)
+        page.stylesheets = stylesheets
+        S.js_page = page
+        collect_gc()
+        ran = run_page_scripts(page)
+        if Async.cancelled() or mygen ~= gen then
+          return true
+        end
+        if ran then
+          DOM.release_script_text(dom)
+          collect_gc()
+          if page and page.dom and page.dom.dirty then
+            local serialized = 'd' .. tostring(counter % 1000) .. '.tmp'
+            remove(serialized)
+            local written = write_dom(serialized, dom)
+            if written then
+              remove(temp)
+              temp = serialized
+              page.dom.dirty = false
+              charset = nil
+            else
+              remove(serialized)
+              LOG.debug('page', 'dom rewrite write failed')
+            end
+            collect_gc()
+          end
+          if page and not page_busy(page) and not (page.dom and page.dom.dirty) then
+            release_page()
+          end
+          dom = nil
+          collect_gc()
+        else
+          release_page()
+          dom = nil
+          collect_gc()
+        end
+        return true
+      end
+      local ok, script_result = pcall(run_scripts)
+      if not ok then
+        release_page()
+        ran = false
+        scripts = false
+        collect_gc()
+        LOG.warn('js', 'script path failed: ' .. tostring(script_result))
+      elseif Async.cancelled() or mygen ~= gen then
+        cleanup()
+        return
+      elseif script_result == false then
+        scripts = false
+        collect_gc()
+        LOG.debug('js', 'script module unavailable')
+      end
+    end
+    if not scripts and size <= Browser.MAX_RICH_BYTES and needs_rich_layout(temp) then
+      local rich, rich_err = nil, nil
+      local ok, failure = pcall(function()
+        local Doc = Lazy.doc()
+        local web = Lazy.web()
+        local CSSLayout = web and web.css_layout
+        if not (Doc and CSSLayout) then
+          return
+        end
+        local dom = Doc.build(S.ctx, temp, base, {
           max_nodes = 3500,
           max_text = 131072,
           keep_nbsp = true,
           charset = charset,
         })
         if Async.cancelled() or mygen ~= gen then
-          return cleanup()
+          return
         end
         local desktop = desktop_mode(base)
         local viewport_w = layout_width(base)
-        local rich = CSSLayout.build(dom, page_fonts or S.fonts, viewport_w, S.height or 800, {
+        rich = CSSLayout.build(dom, page_fonts or S.fonts, viewport_w, S.height or 800, {
           allow_overflow = desktop,
           max_width = Browser.DESKTOP_MAX_WIDTH,
           stylesheets = stylesheets,
         })
-        if Async.cancelled() or mygen ~= gen then
-          return cleanup()
-        end
+      end)
+      if not ok then
+        rich = nil
+        rich_err = failure
+        collect_gc()
+        LOG.warn('css', 'rich layout failed: ' .. tostring(failure))
+      end
+      if Async.cancelled() or mygen ~= gen then
+        cleanup()
+        return
+      end
+      if rich then
         cleanup()
         S.doc = rich
         S.base = base
@@ -1383,6 +1450,9 @@ function Browser.load(url, opts)
         LOG.flush()
         invalidate()
         return
+      end
+      if rich_err then
+        LOG.debug('css', 'falling back to streaming layout')
       end
     end
     local viewport_w = layout_width(base)

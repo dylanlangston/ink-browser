@@ -359,6 +359,7 @@ function V.get(rt, obj, key, receiver)
   if obj == NULL or obj == UNDEF then
     V.throw(rt, V.type_error(rt, 'Cannot read properties of ' .. V.to_string(rt, obj)))
   end
+  local root_global = obj == rt.global
   local t = type(obj)
   if t == 'string' then
     key = V.to_key(rt, key)
@@ -412,6 +413,12 @@ function V.get(rt, obj, key, receiver)
     end
     cur = cur.proto
     seen = seen + 1
+  end
+  if root_global and rt.lazy_global then
+    local value = rt.lazy_global(key)
+    if value ~= nil then
+      return value
+    end
   end
   return UNDEF
 end

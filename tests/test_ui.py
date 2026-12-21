@@ -126,12 +126,20 @@ def article_routes(extra=None):
     return routes
 
 
-def boot(net, dark=False, locale='en', settings=None, font_selector=None):
+def boot(net, dark=False, locale='en', settings=None, font_selector=None, fail_requires=None):
     work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-browser-'))
     if settings is not None:
         (work / 'app').mkdir(parents=True, exist_ok=True)
         (work / 'app' / 'settings.cfg').write_text(settings)
-    host = Host(ROOT, work, net=net, dark=dark, locale=locale, font_selector=font_selector)
+    host = Host(
+        ROOT,
+        work,
+        net=net,
+        dark=dark,
+        locale=locale,
+        font_selector=font_selector,
+        fail_requires=fail_requires,
+    )
     pump(host)
     return host
 
@@ -1715,6 +1723,101 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         tap_link(host, 'Link')
         pump(host)
         self.assertIn('Next page', host.texts())
+
+    def test_external_script_crossing_chunk_boundary_runs(self):
+        prefix = b'<html><head><title>Boundary</title></head><body><main><p id="out">wait</p></main><!--'
+        pad = b'x' * (32759 - len(prefix) - 3)
+        page = (
+            prefix + pad + b'--><script src="/late.js"></script></body></html>'
+        )
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/late.js': (
+                200,
+                b'document.getElementById("out").textContent = "late script ran";',
+                {'content-type': 'application/javascript'},
+            ),
+        }
+        host = boot(router(routes))
+        pump(host)
+        self.assertIn('late script ran', host.texts())
+
+    def test_script_beyond_dom_node_cap_skips_js_runtime(self):
+        page = (
+            b'<html><head><title>Dense</title></head><body><main>'
+            + b'<div></div>' * 3600
+            + b'<p>dense page text</p><script>document.title = "late";</script>'
+            b'</main></body></html>'
+        )
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        self.assertIn('dense page text', host.texts())
+        self.assertIn('lazy_doc', host.requires)
+        self.assertNotIn('lazy_js', host.requires)
+
+    def test_missing_js_module_falls_back_to_static_page(self):
+        page = (
+            b'<html><head><title>Fallback</title></head><body><main>'
+            b'<p id="out">static fallback</p></main>'
+            b'<script>document.getElementById("out").textContent = "js changed";</script>'
+            b'</body></html>'
+        )
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            settings=settings_cfg(log='debug'),
+            fail_requires={'lazy_js'},
+        )
+        texts = host.texts()
+        self.assertIn('static fallback', texts)
+        self.assertNotIn('js changed', texts)
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('script module unavailable', log)
+
+    def test_failed_rich_css_falls_back_to_streaming(self):
+        page = (
+            b'<html><head><style>html,body{margin:0;padding:0}'
+            b'#box{width:120px;height:40px;background:#36c;color:#fff;position:relative}</style>'
+            b'</head><body><div id="box">Stream fallback</div></body></html>'
+        )
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            settings=settings_cfg(log='debug'),
+            fail_requires={'lazy_web'},
+        )
+        self.assertIn('Stream fallback', host.texts())
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('page: ready', log)
+
+    def test_script_only_loads_needed_lazy_modules(self):
+        page = (
+            b'<html><head><title>Minimal JS</title></head><body><main>'
+            b'<p id="out">wait</p></main><script>'
+            b'var el = document.getElementById("out");'
+            b'el.textContent = "ok " + document.getElementsByTagName("p").length;'
+            b'document.addEventListener("click", function () {});'
+            b'</script></body></html>'
+        )
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        pump(host)
+        self.assertIn('ok 1', host.texts())
+        self.assertIn('lazy_doc', host.requires)
+        self.assertIn('lazy_js', host.requires)
+        self.assertIn('lazy_dom_events', host.requires)
+        self.assertNotIn('lazy_dom_forms', host.requires)
+        self.assertNotIn('lazy_dom_traversal', host.requires)
+        self.assertNotIn('lazy_webjs', host.requires)
+        self.assertNotIn('lazy_js_extra', host.requires)
+
+    def test_rich_css_does_not_require_js_runtime(self):
+        page = (
+            b'<html><head><style>html,body{margin:0;padding:0}'
+            b'#box{width:120px;height:40px;background:#36c;color:#fff;position:relative}</style>'
+            b'</head><body><div id="box">Rich box</div></body></html>'
+        )
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        pump(host)
+        self.assertIn('Rich box', host.texts())
+        self.assertIn('lazy_doc', host.requires)
+        self.assertNotIn('lazy_js', host.requires)
 
     def test_external_script_and_timer_update_dom(self):
         requests = []

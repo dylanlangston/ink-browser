@@ -456,3 +456,31 @@ local progress_doc = parse('<main><p>' .. huge_text .. '</p></main>', nil, {
 check(#progress_counts >= 2, 'long single text node reports progress more than once')
 check(progress_counts[1] < #progress_doc.lines, 'progress snapshots precede the final line count')
 check(progress_counts[#progress_counts] <= #progress_doc.lines, 'progress line counts are monotonic')
+
+local Tokenizer = dofile('src/html/tokenizer.lua')
+local cross_prefix = '<html><body><p>text</p><!--'
+local cross_html = cross_prefix
+  .. string.rep('x', 32759 - #cross_prefix - 3)
+  .. '--><script src="late.js"></script></body></html>'
+local cross_ctx = {
+  files = {
+    size = function()
+      return #cross_html
+    end,
+    read = function(_, name, offset, len)
+      return cross_html:sub(offset + 1, offset + len)
+    end,
+  },
+}
+local cross_scripts = {}
+Tokenizer.run(cross_ctx, 'page.html', {
+  open = function(tag, attrs)
+    if tag == 'script' then
+      cross_scripts[#cross_scripts + 1] = attrs.src
+    end
+  end,
+  close = function() end,
+  text = function() end,
+})
+eq(#cross_scripts, 1, 'tag spanning the 32 KB chunk boundary opens once')
+eq(cross_scripts[1], 'late.js', 'boundary-crossing script keeps its attributes')

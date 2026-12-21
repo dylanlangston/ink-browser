@@ -178,7 +178,8 @@ end
 
 local function find_tag_end(s, start)
   local i = start + 1
-  local limit = math.min(#s, start + Tokenizer.MAX_TAG)
+  local max_end = start + Tokenizer.MAX_TAG
+  local limit = math.min(#s, max_end)
   while i <= limit do
     local q = s:find('["\']', i)
     local gt = s:find('>', i, true)
@@ -201,7 +202,7 @@ local function find_tag_end(s, start)
     end
     i = close + 1
   end
-  if i > limit and #s >= limit then
+  if i > limit and #s >= max_end then
     return nil, 'too_long'
   end
   return nil, 'more'

@@ -137,8 +137,10 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   types and validates/sanitizes filenames in pure Lua.
 - **`src/html/tokenizer.lua`** streams a saved HTML file and reports tag/text
   callbacks. It handles comments, raw-text elements (`script`, `style`,
-  `title`, `svg`, `textarea`), quoted attributes and chunk boundaries. Only
-  layout-relevant attributes are kept.
+  `title`, `svg`, `textarea`), quoted attributes and chunk boundaries. Tags
+  that straddle the 32 KB buffer boundary are completed after the next read
+  before the 64 KB tag-length cap can discard them. Only layout-relevant
+  attributes are kept.
 - **`src/css.lua`** parses the relevant CSS subset for the streaming text
   path, using `src/css_selector.lua` for full selector matching and caching
   per-element/ancestor/attribute signatures. `@media`/`@supports` blocks are
@@ -227,27 +229,32 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a compact entry chunk (`build/index.lua`, ~239 KB minified)
-plus four lazy modules: `build/lazy_web.lua` containing the rich CSS pipeline
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~244 KB minified)
+plus on-demand modules: `build/lazy_web.lua` containing the rich CSS pipeline
 (`css_media`, `css_values`, `css_color`, `css_style`, `css_inline`, `css_flex`,
 `css_grid`, `css_box`, `css_paint`, `css_layout`) and SVG/PNG CSS image decoders,
-`build/lazy_js.lua` containing the JS compiler/VM/DOM and web fetch/XHR bridge,
-`build/lazy_codec.lua` containing the JPEG/PNG/GIF/WebP/BMP streaming decoders
-and PNG encoder, and `build/lazy_ui.lua` containing Settings/Diagnostics/History/
-Bookmarks/Engines panels, Share/Link-menu alerts and QR encoding. The entry
-exposes shared Text, URL, Async, tokenizer/entities, net, storage, cookies,
-CSS selector, image sniffing/characters, state, browser settings/history/
-bookmarks and UI widget/icon modules via `_INK_SHARED`; `src/lazy.lua` calls the
-host `require` loader once per module and caches the result. `lazy_web` loads
-only for rich CSS pages or SVG images, `lazy_js` only for scripted pages or
-rich CSS DOM building, `lazy_codec` only when a GIF/WebP image needs the Lua
-decoder (JPEG/PNG/BMP use native decoding), and `lazy_ui` only when an overlay
-panel, share dialog or QR code is opened. Large streaming article/desktop
-pages therefore compile only the compact entry, avoiding the heap exhaustion
-that the previous single 692 KB bundle hit on scripted Wikipedia and large
-desktop pages. The package carries all five Lua files in its streamed code
-section; the host harness provides a sandboxed `require` bridge for the lazy
-modules during tests.
+`build/lazy_doc.lua` for the DOM tree builder/serializer, `build/lazy_js.lua`
+for the JS compiler/VM, builtins and DOM bridge, `build/lazy_js_extra.lua` for
+Map/Set/WeakMap/Symbol/Promise/URL builtins, `build/lazy_webjs.lua` for
+storage/cookies/XHR/fetch/window, the small `build/lazy_dom_{attrs,events,forms,
+selectors,tables,traversal}.lua` pieces, `build/lazy_codec.lua` for the
+JPEG/PNG/GIF/WebP/BMP streaming decoders and PNG encoder, and
+`build/lazy_ui.lua` containing Settings/Diagnostics/History/Bookmarks/Engines
+panels, Share/Link-menu alerts and QR encoding. The entry exposes shared Text,
+URL, Async, tokenizer/entities, net, files/codec, cookies, CSS selector, image
+sniffing/characters, state, browser settings/history/bookmarks and UI
+widget/icon modules via `_INK_SHARED`; `src/lazy.lua` calls the host `require`
+loader once per module and caches the result. Rich CSS layout loads `lazy_doc`
+and `lazy_web` without the JS runtime; scripted pages add `lazy_js`, then load
+`lazy_dom_*` libs, `lazy_webjs` or `lazy_js_extra` only when a script accesses
+those APIs. If the DOM build finds no script nodes (for example a script after
+the 3500-node cap), the JS runtime is not installed. Script and rich-layout
+paths are `pcall`-guarded: allocation failures or module errors release the
+page/DOM and fall back to the compact streaming parser. DOM host get/set
+bridges and style helpers stay local to each install, so a released page tree
+and JS runtime are collectable rather than pinned by module globals. The
+package carries 14 Lua files in its streamed code section; the host harness
+provides a sandboxed `require` bridge for the lazy modules during tests.
 
 ## Document model
 

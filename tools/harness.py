@@ -303,8 +303,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Host:
-    def __init__(self, app_dir, workdir, net=None, locale='en', width=WIDTH, height=HEIGHT, dark=False, occlusion=None, pattern=True, data_dir=None, font_selector=None):
+    def __init__(self, app_dir, workdir, net=None, locale='en', width=WIDTH, height=HEIGHT, dark=False, occlusion=None, pattern=True, data_dir=None, font_selector=None, fail_requires=None):
         self.app = Path(app_dir)
+        self.fail_requires = set(fail_requires or ())
         self.data_dir = Path(data_dir) if data_dir is not None else self.app / 'data'
         self.workdir = Path(workdir)
         self.net = net
@@ -325,6 +326,7 @@ class Host:
         self.confirm_answer = True
         self.millis = 100000
         self.timers = []
+        self.requires = []
         self._fonts = {}
         self.L = lua54.LuaRuntime(unpack_returned_tuples=True, encoding=None)
         self.g = self.L.globals()
@@ -384,6 +386,9 @@ class Host:
     def require_source(self, name):
         name = text(name)
         if not re.fullmatch(r'[a-zA-Z0-9_]+', name):
+            return None
+        self.requires.append(name)
+        if name in self.fail_requires:
             return None
         base = (self.app / ENTRY).parent
         suffix = '.min.lua' if ENTRY.endswith('.min.lua') else '.lua'
