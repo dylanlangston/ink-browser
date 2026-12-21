@@ -152,6 +152,69 @@ function Path.parse(d, max_points, max_subs)
     return true
   end
 
+  local function vec_angle(ax, ay, bx, by)
+    local dot = ax * bx + ay * by
+    local len = math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by))
+    local a = math.acos(math.max(-1, math.min(1, len > 0 and dot / len or 1)))
+    if ax * by - ay * bx < 0 then
+      return -a
+    end
+    return a
+  end
+
+  local function arc_to(rx, ry, rotation, large, sweep, x2, y2)
+    rx, ry = math.abs(rx), math.abs(ry)
+    if x == x2 and y == y2 then
+      return true
+    end
+    if rx == 0 or ry == 0 then
+      return line_to(x2, y2)
+    end
+    local phi = math.rad(rotation)
+    local cosphi, sinphi = math.cos(phi), math.sin(phi)
+    local dx, dy = (x - x2) / 2, (y - y2) / 2
+    local x1p = cosphi * dx + sinphi * dy
+    local y1p = -sinphi * dx + cosphi * dy
+    local lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry)
+    if lam > 1 then
+      local s = math.sqrt(lam)
+      rx, ry = rx * s, ry * s
+    end
+    local rx2, ry2 = rx * rx, ry * ry
+    local den = rx2 * y1p * y1p + ry2 * x1p * x1p
+    local num = rx2 * ry2 - den
+    local coef = 0
+    if den > 0 then
+      coef = math.sqrt(math.max(0, num / den))
+      if large == sweep then
+        coef = -coef
+      end
+    end
+    local cxp = coef * (rx * y1p / ry)
+    local cyp = coef * (-ry * x1p / rx)
+    local cx = cosphi * cxp - sinphi * cyp + (x + x2) / 2
+    local cy = sinphi * cxp + cosphi * cyp + (y + y2) / 2
+    local ux, uy = (x1p - cxp) / rx, (y1p - cyp) / ry
+    local vx, vy = (-x1p - cxp) / rx, (-y1p - cyp) / ry
+    local theta1 = vec_angle(1, 0, ux, uy)
+    local dtheta = vec_angle(ux, uy, vx, vy)
+    if not sweep and dtheta > 0 then
+      dtheta = dtheta - 2 * math.pi
+    elseif sweep and dtheta < 0 then
+      dtheta = dtheta + 2 * math.pi
+    end
+    local steps = math.max(2, math.min(32, math.ceil(math.abs(dtheta) / (math.pi / 8))))
+    for s = 1, steps - 1 do
+      local t = theta1 + dtheta * s / steps
+      local ex = cosphi * rx * math.cos(t) - sinphi * ry * math.sin(t) + cx
+      local ey = sinphi * rx * math.cos(t) + cosphi * ry * math.sin(t) + cy
+      if not point_to(ex, ey) then
+        return false
+      end
+    end
+    return line_to(x2, y2)
+  end
+
   local tok_kind, tok_val = next_token(d, state)
   while tok_kind and not stopped do
     local cmd
@@ -337,7 +400,9 @@ function Path.parse(d, max_points, max_subs)
         if cmd == 'a' then
           nx, ny = x + nx, y + ny
         end
-        line_to(nx, ny)
+        if not arc_to(values[1], values[2], values[3], values[4] ~= 0, values[5] ~= 0, nx, ny) then
+          break
+        end
         reset_controls()
       end
     else

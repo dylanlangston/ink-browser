@@ -93,6 +93,22 @@ check(data and alpha(data, 5, 5) == 255, 'css data uri svg painted')
 eq(Svg.decode('not svg'), nil, 'non-svg rejected')
 eq(Svg.decode(string.rep('x', 262145)), nil, 'oversized svg rejected')
 
+local arc = Svg.decode(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M2 10 A8 8 0 0 1 18 10 Z" fill="black"/></svg>',
+  { max_w = 20, max_h = 20 }
+)
+check(arc ~= nil, 'svg elliptical arc path decoded')
+eq(alpha(arc, 10, 5), 255, 'arc upper half painted')
+eq(alpha(arc, 10, 15), 0, 'arc lower half stays clear')
+eq(alpha(arc, 1, 10), 0, 'arc outside endpoint clear')
+local arc_relative = Svg.decode(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M2 10 a8 8 0 0 0 16 0 Z" fill="black"/></svg>',
+  { max_w = 20, max_h = 20 }
+)
+check(arc_relative ~= nil, 'relative elliptical arc decoded')
+eq(alpha(arc_relative, 10, 15), 255, 'relative arc sweep paints lower half')
+eq(alpha(arc_relative, 10, 5), 0, 'relative arc sweep leaves upper half clear')
+
 local tiny = Svg.decode(
   [[
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4" width="4" height="4">
@@ -199,6 +215,13 @@ local encoded = long_prolog:gsub('([^%w])', function(c)
 end)
 local css_prolog = CssImage.decode_data_uri('data:image/svg+xml,' .. encoded)
 check(css_prolog ~= nil and alpha(css_prolog, 5, 5) == 255, 'css data uri prolog svg decoded')
+local huge_prolog = '<?xml version="1.0"?><!--'
+  .. string.rep('p', 20000)
+  .. '--><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+  .. '<rect x="2" y="2" width="6" height="6" fill="black"/></svg>'
+eq(Image.format(huge_prolog), 'svg', 'svg detected after a prolog larger than 16 KB')
+local huge_prolog_img = Svg.decode(huge_prolog, { max_w = 10, max_h = 10 })
+check(huge_prolog_img ~= nil and alpha(huge_prolog_img, 5, 5) == 255, 'large-prolog svg decoded')
 
 local bad = {
   'not svg',

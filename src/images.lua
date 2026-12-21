@@ -80,6 +80,11 @@ local function target_size(rec)
   return math.min(480, math.ceil(w)), math.min(480, math.ceil(h))
 end
 
+local function svg_reserve(w, h, size)
+  local pixels = math.max(0, tonumber(w) or 0) * math.max(0, tonumber(h) or 0)
+  return (tonumber(size) or 0) + math.min(262144, 131072 + pixels * 4)
+end
+
 local function svg_bmp(source, w, h)
   local web = Lazy.web()
   local Svg = web and web.svg
@@ -260,14 +265,16 @@ function Images.start()
       local img = nil
       local tw, th = target_size(rec)
       local cache_key = RasterCache.key(rec.url, tw, th)
+      local cache_reserve = math.min(131072, 65536 + tw * th)
       local function cached_raster()
-        if not cache_key or not Heap.allows(S.ctx, 131072) then
+        if not cache_key or not Heap.allows(S.ctx, cache_reserve) then
           return nil
         end
         local got_ok, cached = pcall(RasterCache.get, S.ctx, cache_key)
         if got_ok and cached then
           local decoded = decode_native(cached, tw, th)
           if decoded then
+            LOG.debug('images', 'cache hit ' .. rec.url)
             return decoded
           end
           pcall(RasterCache.remove, S.ctx, cache_key)
@@ -281,12 +288,16 @@ function Images.start()
           if bytes then
             local fmt = Image.format(bytes)
             if fmt == 'svg' then
-              local bmp = svg_bmp(bytes, tw, th)
-              if bmp then
-                if cache_key then
-                  pcall(RasterCache.put, S.ctx, cache_key, bmp)
+              if Heap.allows(S.ctx, svg_reserve(tw, th, #bytes)) then
+                local bmp = svg_bmp(bytes, tw, th)
+                if bmp then
+                  if cache_key then
+                    pcall(RasterCache.put, S.ctx, cache_key, bmp)
+                  end
+                  img = decode_native(bmp, tw, th)
                 end
-                img = decode_native(bmp, tw, th)
+              else
+                LOG.debug('images', 'skip heap svg ' .. #bytes .. ' ' .. rec.url)
               end
             else
               img = decode_native(bytes, tw, th)
@@ -319,7 +330,7 @@ function Images.start()
                 LOG.debug('images', 'skip heap ' .. fmt .. ' ' .. size .. ' ' .. rec.url)
               end
             elseif fmt == 'svg' and size <= 262144 then
-              if Heap.allows(S.ctx, size + 262144) then
+              if Heap.allows(S.ctx, svg_reserve(tw, th, size)) then
                 local bmp = svg_bmp(read_file(temp, size), tw, th)
                 if bmp then
                   if cache_key then

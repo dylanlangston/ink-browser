@@ -4,7 +4,7 @@
 
 local Image = {}
 
-Image.SNIFF_BYTES = 16384
+Image.SNIFF_BYTES = 65536
 
 local function skip_decl(data, at, limit)
   local quote, depth = nil, 0
