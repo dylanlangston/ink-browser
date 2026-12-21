@@ -113,6 +113,7 @@ settings.adblock_url	URL listy blokowania
 settings.adblock_url_invalid	Nieprawidłowy URL listy blokowania
 settings.adblock_url_none	Nie ustawiono
 settings.adblock_whitelist	Biała lista URL
+settings.add_engine	Dodaj własną wyszukiwarkę
 settings.add_source	Dodaj źródło
 settings.cache	Pamięć podręczna okładek
 settings.catalog	Katalog
@@ -121,6 +122,13 @@ settings.delete_confirm	Usunąć {name}?
 settings.diagnostics	Diagnostyka
 settings.done	Gotowe
 settings.edit	Edytuj
+settings.engine_clear	Wyczyść własne wyszukiwarki
+settings.engine_duplicate	Własna wyszukiwarka o tej nazwie już istnieje
+settings.engine_limit	Osiągnięto limit własnych wyszukiwarek
+settings.engine_name	Nazwa wyszukiwarki
+settings.engine_name_invalid	Podaj nazwę wyszukiwarki
+settings.engine_url	URL wyszukiwania ({query} lub %s)
+settings.engine_url_invalid	Podaj adres URL http(s) zawierający {query} lub %s
 settings.folder	Zapisz w
 settings.home	Strona główna
 settings.home_hint	Dotknij, aby zmienić; pozostaw puste, aby zresetować.

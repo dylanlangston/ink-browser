@@ -113,6 +113,7 @@ settings.adblock_url	拦截列表 URL
 settings.adblock_url_invalid	无效的拦截列表 URL
 settings.adblock_url_none	未设置
 settings.adblock_whitelist	URL 白名单
+settings.add_engine	添加自定义搜索引擎
 settings.add_source	添加来源
 settings.cache	封面缓存
 settings.catalog	目录
@@ -121,6 +122,13 @@ settings.delete_confirm	删除 {name}？
 settings.diagnostics	诊断
 settings.done	完成
 settings.edit	编辑
+settings.engine_clear	清除自定义搜索引擎
+settings.engine_duplicate	已存在同名的自定义搜索引擎
+settings.engine_limit	已达到自定义搜索引擎上限
+settings.engine_name	搜索引擎名称
+settings.engine_name_invalid	请输入搜索引擎名称
+settings.engine_url	搜索 URL（{query} 或 %s）
+settings.engine_url_invalid	请输入包含 {query} 或 %s 的 http(s) URL
 settings.folder	保存到
 settings.home	主页
 settings.home_hint	点击更改；留空则重置。

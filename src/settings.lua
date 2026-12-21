@@ -28,6 +28,9 @@ Settings.ENGINES = {
 Settings.MAX_FILE_BYTES = 49152
 Settings.MAX_ADBLOCK_ENTRIES = 32
 Settings.MAX_ADBLOCK_URL = 512
+Settings.MAX_CUSTOM_ENGINES = 8
+Settings.MAX_ENGINE_NAME = 64
+Settings.MAX_ENGINE_URL = 1024
 
 local MAX_SITES = 32
 local MAX_FILE_BYTES = Settings.MAX_FILE_BYTES
@@ -49,13 +52,113 @@ local function valid_log(value)
   return type(value) == 'string' and LOG.RANK[value] ~= nil
 end
 
-function Settings.engine_by_id(id)
+function Settings.custom_engines(cfg)
+  local list = cfg and cfg.custom_engines
+  if type(list) == 'table' then
+    return list
+  end
+  return {}
+end
+
+function Settings.engine_by_id(id, cfg)
   for _, engine in ipairs(Settings.ENGINES) do
     if engine.id == id then
       return engine
     end
   end
+  for _, engine in ipairs(Settings.custom_engines(cfg)) do
+    if engine.id == id then
+      return engine
+    end
+  end
   return nil
+end
+
+local function valid_engine_label(name)
+  name = URL.trim(name)
+  if #name < 1 or #name > Settings.MAX_ENGINE_NAME then
+    return false
+  end
+  if name:find('[%c\t\r\n]') then
+    return false
+  end
+  return true
+end
+
+local function valid_engine_template(raw)
+  local template = URL.trim(raw)
+  if #template < 1 or #template > Settings.MAX_ENGINE_URL then
+    return nil
+  end
+  if template:find('[%s%c]') then
+    return nil
+  end
+  if template:sub(1, 7) ~= 'http://' and template:sub(1, 8) ~= 'https://' then
+    return nil
+  end
+  local marker = template:find('{query}', 1, true)
+  local sample
+  if marker then
+    sample = template:sub(1, marker - 1) .. 'test' .. template:sub(marker + 7)
+  else
+    marker = template:find('%s', 1, true)
+    if not marker then
+      return nil
+    end
+    sample = template:sub(1, marker - 1) .. 'test' .. template:sub(marker + 2)
+  end
+  local normalized = URL.normalize_url(sample)
+  if not normalized then
+    return nil
+  end
+  return template
+end
+
+function Settings.valid_engine_url(value)
+  return valid_engine_template(value) ~= nil
+end
+
+function Settings.add_custom_engine(cfg, name, raw_url)
+  if not cfg then
+    return false, 'invalid'
+  end
+  name = URL.trim(name)
+  if not valid_engine_label(name) then
+    return false, 'name'
+  end
+  local template = valid_engine_template(raw_url)
+  if not template then
+    return false, 'url'
+  end
+  cfg.custom_engines = cfg.custom_engines or {}
+  if #cfg.custom_engines >= Settings.MAX_CUSTOM_ENGINES then
+    return false, 'limit'
+  end
+  local lowered = name:lower()
+  for _, engine in ipairs(cfg.custom_engines) do
+    if engine.label:lower() == lowered then
+      return false, 'duplicate'
+    end
+  end
+  local n = 1
+  while Settings.engine_by_id('custom_' .. n, cfg) do
+    n = n + 1
+  end
+  local id = 'custom_' .. n
+  cfg.custom_engines[#cfg.custom_engines + 1] = { id = id, label = name, template = template }
+  cfg.engine = id
+  return true, id
+end
+
+function Settings.clear_custom_engines(cfg)
+  if not cfg then
+    return false
+  end
+  cfg.custom_engines = {}
+  if not Settings.engine_by_id(cfg.engine) then
+    cfg.engine = Settings.DEFAULT_ENGINE
+  end
+  return true
 end
 
 function Settings.zoom_valid(level)
@@ -154,6 +257,7 @@ function Settings.default()
     theme = Settings.DEFAULT_THEME,
     log = Settings.DEFAULT_LOG,
     sites = {},
+    custom_engines = {},
   }
 end
 
@@ -297,14 +401,41 @@ function Settings.load(ctx)
     if type(text) ~= 'string' then
       return
     end
+    local engine_value = nil
     for key, value in text:gmatch('([%w_]+)=([^\r\n]*)') do
       if key == 'home' then
         local url = URL.normalize_url(value)
         if url then
           cfg.home = url
         end
-      elseif key == 'engine' and Settings.engine_by_id(value) then
-        cfg.engine = value
+      elseif key == 'engine' then
+        engine_value = value
+      elseif key == 'custom_engine' then
+        local id, label, template = value:match('^([^\t]+)\t([^\t]*)\t([^\t]+)$')
+        local count = #cfg.custom_engines
+        if
+          id
+          and count < Settings.MAX_CUSTOM_ENGINES
+          and id:match('^custom_%d+$')
+          and #id <= 32
+          and valid_engine_label(label)
+          and valid_engine_template(template)
+        then
+          local duplicate = false
+          for _, entry in ipairs(cfg.custom_engines) do
+            if entry.id == id or entry.label:lower() == URL.trim(label):lower() then
+              duplicate = true
+              break
+            end
+          end
+          if not duplicate then
+            cfg.custom_engines[#cfg.custom_engines + 1] = {
+              id = id,
+              label = URL.trim(label),
+              template = valid_engine_template(template),
+            }
+          end
+        end
       elseif key == 'adblock' then
         if value == 'on' or value == 'true' or value == '1' then
           cfg.adblock = true
@@ -334,6 +465,9 @@ function Settings.load(ctx)
         parse_site(cfg, value)
       end
     end
+    if engine_value and Settings.engine_by_id(engine_value, cfg) then
+      cfg.engine = engine_value
+    end
   end)
   return cfg
 end
@@ -343,7 +477,7 @@ function Settings.save(ctx, cfg)
     return false
   end
   local home = URL.normalize_url(cfg.home) or Settings.DEFAULT_HOME
-  local engine = Settings.engine_by_id(cfg.engine) and cfg.engine or Settings.DEFAULT_ENGINE
+  local engine = Settings.engine_by_id(cfg.engine, cfg) and cfg.engine or Settings.DEFAULT_ENGINE
   local adblock = Settings.adblock_enabled(cfg)
   local lang = valid_language(cfg.lang) and cfg.lang or Settings.DEFAULT_LANG
   local theme = valid_theme(cfg.theme) and cfg.theme or Settings.DEFAULT_THEME
@@ -386,6 +520,21 @@ function Settings.save(ctx, cfg)
   end
   append_entries('adblock_blacklist', 'adblock_blacklist=')
   append_entries('adblock_whitelist', 'adblock_whitelist=')
+  local saved_engines = 0
+  for _, entry in ipairs(Settings.custom_engines(cfg)) do
+    if saved_engines >= Settings.MAX_CUSTOM_ENGINES then
+      break
+    end
+    local template = valid_engine_template(entry.template)
+    if entry.id and entry.id:match('^custom_%d+$') and valid_engine_label(entry.label) and template then
+      local line = 'custom_engine=' .. entry.id .. '\t' .. URL.trim(entry.label) .. '\t' .. template
+      if size + #line + 1 <= MAX_FILE_BYTES then
+        lines[#lines + 1] = line
+        size = size + #line + 1
+        saved_engines = saved_engines + 1
+      end
+    end
+  end
   local hosts = {}
   for host in pairs(cfg.sites or {}) do
     if valid_host(host) then
@@ -428,8 +577,21 @@ end
 
 function Settings.search_url(cfg, query)
   local id = cfg and cfg.engine or Settings.DEFAULT_ENGINE
-  local engine = Settings.engine_by_id(id) or Settings.engine_by_id(Settings.DEFAULT_ENGINE)
-  return engine.prefix .. URL.urlencode(query)
+  local engine = Settings.engine_by_id(id, cfg) or Settings.engine_by_id(Settings.DEFAULT_ENGINE)
+  local encoded = URL.urlencode(query)
+  if engine.prefix then
+    return engine.prefix .. encoded
+  end
+  local template = engine.template
+  local at = template:find('{query}', 1, true)
+  if at then
+    return template:sub(1, at - 1) .. encoded .. template:sub(at + 7)
+  end
+  at = template:find('%s', 1, true)
+  if at then
+    return template:sub(1, at - 1) .. encoded .. template:sub(at + 2)
+  end
+  return template .. encoded
 end
 
 return Settings

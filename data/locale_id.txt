@@ -113,6 +113,7 @@ settings.adblock_url	URL daftar blokir
 settings.adblock_url_invalid	URL daftar blokir tidak valid
 settings.adblock_url_none	Belum diatur
 settings.adblock_whitelist	Daftar putih URL
+settings.add_engine	Tambah mesin pencari kustom
 settings.add_source	Tambah sumber
 settings.cache	Cache sampul
 settings.catalog	Katalog
@@ -121,6 +122,13 @@ settings.delete_confirm	Hapus {name}?
 settings.diagnostics	Diagnostik
 settings.done	Selesai
 settings.edit	Ubah
+settings.engine_clear	Hapus mesin pencari kustom
+settings.engine_duplicate	Mesin pencari kustom dengan nama itu sudah ada
+settings.engine_limit	Batas mesin pencari kustom tercapai
+settings.engine_name	Nama mesin pencari
+settings.engine_name_invalid	Masukkan nama mesin pencari
+settings.engine_url	URL pencarian ({query} atau %s)
+settings.engine_url_invalid	Masukkan URL http(s) yang berisi {query} atau %s
 settings.folder	Simpan ke
 settings.home	Halaman beranda
 settings.home_hint	Ketuk untuk mengubah; kosongkan untuk mengatur ulang.

@@ -113,6 +113,7 @@ settings.adblock_url	Engelleme listesi URL'si
 settings.adblock_url_invalid	Geçersiz engelleme listesi URL'si
 settings.adblock_url_none	Ayarlanmadı
 settings.adblock_whitelist	URL beyaz listesi
+settings.add_engine	Özel arama motoru ekle
 settings.add_source	Kaynak ekle
 settings.cache	Kapak önbelleği
 settings.catalog	Katalog
@@ -121,6 +122,13 @@ settings.delete_confirm	{name} silinsin mi?
 settings.diagnostics	Tanılama
 settings.done	Tamam
 settings.edit	Düzenle
+settings.engine_clear	Özel arama motorlarını temizle
+settings.engine_duplicate	Bu ada sahip özel bir arama motoru zaten var
+settings.engine_limit	Özel arama motoru sınırına ulaşıldı
+settings.engine_name	Arama motoru adı
+settings.engine_name_invalid	Bir arama motoru adı girin
+settings.engine_url	Arama URL'si ({query} veya %s)
+settings.engine_url_invalid	{query} veya %s içeren bir http(s) URL'si girin
 settings.folder	Kayıt klasörü
 settings.home	Ana sayfa
 settings.home_hint	Değiştirmek için dokunun; sıfırlamak için boş bırakın.

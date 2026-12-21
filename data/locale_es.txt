@@ -113,6 +113,7 @@ settings.adblock_url	URL de lista de bloqueo
 settings.adblock_url_invalid	URL de lista de bloqueo no válida
 settings.adblock_url_none	No definido
 settings.adblock_whitelist	Lista blanca de URL
+settings.add_engine	Añadir motor de búsqueda personalizado
 settings.add_source	Añadir fuente
 settings.cache	Caché de portadas
 settings.catalog	Catálogo
@@ -121,6 +122,13 @@ settings.delete_confirm	¿Eliminar {name}?
 settings.diagnostics	Diagnóstico
 settings.done	Hecho
 settings.edit	Editar
+settings.engine_clear	Borrar motores de búsqueda personalizados
+settings.engine_duplicate	Ya existe un motor personalizado con ese nombre
+settings.engine_limit	Se alcanzó el límite de motores personalizados
+settings.engine_name	Nombre del motor
+settings.engine_name_invalid	Introduce un nombre de motor
+settings.engine_url	URL de búsqueda ({query} o %s)
+settings.engine_url_invalid	Introduce una URL http(s) que contenga {query} o %s
 settings.folder	Guardar en
 settings.home	Página de inicio
 settings.home_hint	Toca para cambiar; déjalo en blanco para restablecer.

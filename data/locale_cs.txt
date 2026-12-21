@@ -113,6 +113,7 @@ settings.adblock_url	URL seznamu blokování
 settings.adblock_url_invalid	Neplatná URL seznamu blokování
 settings.adblock_url_none	Nenastaveno
 settings.adblock_whitelist	Bílá listina URL
+settings.add_engine	Přidat vlastní vyhledávač
 settings.add_source	Přidat zdroj
 settings.cache	Mezipaměť obálek
 settings.catalog	Katalog
@@ -121,6 +122,13 @@ settings.delete_confirm	Smazat {name}?
 settings.diagnostics	Diagnostika
 settings.done	Hotovo
 settings.edit	Upravit
+settings.engine_clear	Vymazat vlastní vyhledávače
+settings.engine_duplicate	Vlastní vyhledávač s tímto názvem už existuje
+settings.engine_limit	Dosažen limit vlastních vyhledávačů
+settings.engine_name	Název vyhledávače
+settings.engine_name_invalid	Zadejte název vyhledávače
+settings.engine_url	URL vyhledávání ({query} nebo %s)
+settings.engine_url_invalid	Zadejte URL http(s) obsahující {query} nebo %s
 settings.folder	Uložit do
 settings.home	Domovská stránka
 settings.home_hint	Klepnutím změníte; prázdné pole obnoví výchozí.

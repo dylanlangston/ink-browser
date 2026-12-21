@@ -113,6 +113,7 @@ settings.adblock_url	Tiltólista URL-je
 settings.adblock_url_invalid	Érvénytelen tiltólista-URL
 settings.adblock_url_none	Nincs beállítva
 settings.adblock_whitelist	URL-engedélylista
+settings.add_engine	Egyéni keresőmotor hozzáadása
 settings.add_source	Forrás hozzáadása
 settings.cache	Borító-gyorsítótár
 settings.catalog	Katalógus
@@ -121,6 +122,13 @@ settings.delete_confirm	Törli: {name}?
 settings.diagnostics	Diagnosztika
 settings.done	Kész
 settings.edit	Szerkesztés
+settings.engine_clear	Egyéni keresőmotorok törlése
+settings.engine_duplicate	Már létezik ilyen nevű egyéni keresőmotor
+settings.engine_limit	Elérték az egyéni keresőmotorok korlátját
+settings.engine_name	Keresőmotor neve
+settings.engine_name_invalid	Adja meg a keresőmotor nevét
+settings.engine_url	Keresési URL ({query} vagy %s)
+settings.engine_url_invalid	Adjon meg egy {query} vagy %s helyőrzőt tartalmazó http(s) URL-t
 settings.folder	Mentés ide
 settings.home	Kezdőlap
 settings.home_hint	Koppintson a módosításhoz; hagyja üresen a visszaállításhoz.

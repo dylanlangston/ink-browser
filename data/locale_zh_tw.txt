@@ -113,6 +113,7 @@ settings.adblock_url	封鎖清單 URL
 settings.adblock_url_invalid	無效的封鎖清單 URL
 settings.adblock_url_none	未設定
 settings.adblock_whitelist	URL 白名單
+settings.add_engine	新增自訂搜尋引擎
 settings.add_source	新增來源
 settings.cache	封面快取
 settings.catalog	目錄
@@ -121,6 +122,13 @@ settings.delete_confirm	刪除 {name}？
 settings.diagnostics	診斷
 settings.done	完成
 settings.edit	編輯
+settings.engine_clear	清除自訂搜尋引擎
+settings.engine_duplicate	已有同名的自訂搜尋引擎
+settings.engine_limit	已達自訂搜尋引擎上限
+settings.engine_name	搜尋引擎名稱
+settings.engine_name_invalid	請輸入搜尋引擎名稱
+settings.engine_url	搜尋 URL（{query} 或 %s）
+settings.engine_url_invalid	請輸入包含 {query} 或 %s 的 http(s) URL
 settings.folder	儲存至
 settings.home	首頁
 settings.home_hint	點擊變更；留空則重設。

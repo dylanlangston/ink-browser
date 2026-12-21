@@ -113,6 +113,7 @@ settings.adblock_url	URL för blockeringslista
 settings.adblock_url_invalid	Ogiltig URL för blockeringslista
 settings.adblock_url_none	Inte inställd
 settings.adblock_whitelist	URL-vitlista
+settings.add_engine	Lägg till egen sökmotor
 settings.add_source	Lägg till källa
 settings.cache	Omslagscache
 settings.catalog	Katalog
@@ -121,6 +122,13 @@ settings.delete_confirm	Ta bort {name}?
 settings.diagnostics	Diagnostik
 settings.done	Klar
 settings.edit	Redigera
+settings.engine_clear	Rensa egna sökmotorer
+settings.engine_duplicate	En egen sökmotor med det namnet finns redan
+settings.engine_limit	Gränsen för egna sökmotorer är nådd
+settings.engine_name	Sökmotorns namn
+settings.engine_name_invalid	Ange ett namn för sökmotorn
+settings.engine_url	Sök-URL ({query} eller %s)
+settings.engine_url_invalid	Ange en http(s)-URL som innehåller {query} eller %s
 settings.folder	Spara i
 settings.home	Startsida
 settings.home_hint	Tryck för att ändra; lämna tomt för att återställa.

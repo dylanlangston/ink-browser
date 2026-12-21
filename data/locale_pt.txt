@@ -113,6 +113,7 @@ settings.adblock_url	URL da lista de bloqueio
 settings.adblock_url_invalid	URL de lista de bloqueio inválida
 settings.adblock_url_none	Não definido
 settings.adblock_whitelist	Lista branca de URL
+settings.add_engine	Adicionar mecanismo de busca personalizado
 settings.add_source	Adicionar fonte
 settings.cache	Cache de capas
 settings.catalog	Catálogo
@@ -121,6 +122,13 @@ settings.delete_confirm	Excluir {name}?
 settings.diagnostics	Diagnóstico
 settings.done	Concluído
 settings.edit	Editar
+settings.engine_clear	Limpar mecanismos de busca personalizados
+settings.engine_duplicate	Já existe um mecanismo personalizado com esse nome
+settings.engine_limit	Limite de mecanismos personalizados atingido
+settings.engine_name	Nome do mecanismo
+settings.engine_name_invalid	Digite um nome para o mecanismo
+settings.engine_url	URL de busca ({query} ou %s)
+settings.engine_url_invalid	Digite uma URL http(s) contendo {query} ou %s
 settings.folder	Salvar em
 settings.home	Página inicial
 settings.home_hint	Toque para alterar; deixe em branco para redefinir.

@@ -113,6 +113,7 @@ settings.adblock_url	URL списка блокировки
 settings.adblock_url_invalid	Недопустимый URL списка блокировки
 settings.adblock_url_none	Не задано
 settings.adblock_whitelist	Белый список URL
+settings.add_engine	Добавить свою поисковую систему
 settings.add_source	Добавить источник
 settings.cache	Кэш обложек
 settings.catalog	Каталог
@@ -121,6 +122,13 @@ settings.delete_confirm	Удалить {name}?
 settings.diagnostics	Диагностика
 settings.done	Готово
 settings.edit	Изменить
+settings.engine_clear	Очистить свои поисковые системы
+settings.engine_duplicate	Своя поисковая система с таким названием уже есть
+settings.engine_limit	Достигнут лимит своих поисковых систем
+settings.engine_name	Название поисковой системы
+settings.engine_name_invalid	Введите название поисковой системы
+settings.engine_url	URL поиска ({query} или %s)
+settings.engine_url_invalid	Введите URL http(s) с {query} или %s
 settings.folder	Сохранить в
 settings.home	Домашняя страница
 settings.home_hint	Нажмите, чтобы изменить; оставьте пустым для сброса.

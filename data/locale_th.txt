@@ -113,6 +113,7 @@ settings.adblock_url	URL รายการบล็อก
 settings.adblock_url_invalid	URL รายการบล็อกไม่ถูกต้อง
 settings.adblock_url_none	ยังไม่ได้ตั้งค่า
 settings.adblock_whitelist	บัญชีขาว URL
+settings.add_engine	เพิ่มเครื่องมือค้นหาที่กำหนดเอง
 settings.add_source	เพิ่มแหล่ง
 settings.cache	แคชปก
 settings.catalog	แคตตาล็อก
@@ -121,6 +122,13 @@ settings.delete_confirm	ลบ {name}?
 settings.diagnostics	การวินิจฉัย
 settings.done	เสร็จสิ้น
 settings.edit	แก้ไข
+settings.engine_clear	ล้างเครื่องมือค้นหาที่กำหนดเอง
+settings.engine_duplicate	มีเครื่องมือค้นหาที่กำหนดเองชื่อนี้อยู่แล้ว
+settings.engine_limit	ถึงขีดจำกัดเครื่องมือค้นหาที่กำหนดเองแล้ว
+settings.engine_name	ชื่อเครื่องมือค้นหา
+settings.engine_name_invalid	ป้อนชื่อเครื่องมือค้นหา
+settings.engine_url	URL การค้นหา ({query} หรือ %s)
+settings.engine_url_invalid	ป้อน URL http(s) ที่มี {query} หรือ %s
 settings.folder	บันทึกไปที่
 settings.home	หน้าแรก
 settings.home_hint	แตะเพื่อเปลี่ยน เว้นว่างไว้เพื่อรีเซ็ต

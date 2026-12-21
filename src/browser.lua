@@ -995,6 +995,8 @@ function Browser.load(url, opts)
   S.settings_scroll = 0
   S.adblock_scroll = 0
   S.adblock_scroll_max = 0
+  S.engines_scroll = 0
+  S.engines_scroll_max = 0
   S.download = nil
   S.share = nil
   S.link_menu = nil
@@ -1606,6 +1608,8 @@ function Browser.open_engines()
   S.engines_open = true
   S.diag_open = false
   S.adblock_open = false
+  S.engines_scroll = 0
+  S.engines_scroll_max = 0
   invalidate()
 end
 
@@ -1614,6 +1618,49 @@ function Browser.close_engines()
     S.engines_open = false
     invalidate()
   end
+end
+
+function Browser.scroll_engines(delta)
+  local limit = S.engines_scroll_max or 0
+  S.engines_scroll = math.max(0, math.min(limit, (S.engines_scroll or 0) + delta))
+  invalidate()
+end
+
+function Browser.add_custom_engine()
+  edit_text(T('settings.engine_name'), '', function(name)
+    name = URL.trim(name or '')
+    if name == '' then
+      toast(T('settings.engine_name_invalid'))
+      return
+    end
+    edit_text(T('settings.engine_url'), '', function(raw)
+      S.settings = S.settings or Settings.default()
+      local ok, err = Settings.add_custom_engine(S.settings, name, raw)
+      if not ok then
+        if err == 'name' then
+          toast(T('settings.engine_name_invalid'))
+        elseif err == 'limit' then
+          toast(T('settings.engine_limit'))
+        elseif err == 'duplicate' then
+          toast(T('settings.engine_duplicate'))
+        else
+          toast(T('settings.engine_url_invalid'))
+        end
+        return
+      end
+      Settings.save(S.ctx, S.settings)
+      S.engines_scroll = 0
+      invalidate()
+    end)
+  end)
+end
+
+function Browser.clear_custom_engines()
+  S.settings = S.settings or Settings.default()
+  Settings.clear_custom_engines(S.settings)
+  Settings.save(S.ctx, S.settings)
+  S.engines_scroll = 0
+  invalidate()
 end
 
 function Browser.open_adblock()
@@ -1869,10 +1916,10 @@ function Browser.toggle_adblock()
 end
 
 function Browser.set_engine(id)
-  if not Settings.engine_by_id(id) then
+  S.settings = S.settings or Settings.default()
+  if not Settings.engine_by_id(id, S.settings) then
     return
   end
-  S.settings = S.settings or Settings.default()
   S.settings.engine = id
   Settings.save(S.ctx, S.settings)
   invalidate()

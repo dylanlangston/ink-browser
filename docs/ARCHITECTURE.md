@@ -67,10 +67,13 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   stats). **`src/history.lua`** owns the bounded `history.txt` store in
   `ctx.files` (100 entries / 32 KB, newest first, deduplicated URLs, field
   escaping); **`src/ui/history.lua`** draws its scrollable History screen.
-- **`src/settings.lua`** loads/saves app settings (`home`, `engine`, `adblock`,
+- **`src/settings.lua`** loads/saves app settings (`home`, `engine`, bounded
+  custom search engines with `{query}`/`%s` URL templates, `adblock`,
   `adblock_url`, bounded `adblock_blacklist`/`adblock_whitelist` entries,
   `lang`, `theme`, `log`) plus bounded per-host zoom and desktop-site
-  preferences. **`src/zoom.lua`** builds bounded scaled font roles for
+  preferences. Custom engines are capped at 8, name-deduplicated, persisted
+  as `custom_engine=<id>\t<name>\t<url>` and searched with percent-encoded
+  queries; the Search engine screen scrolls when engine rows overflow. **`src/zoom.lua`** builds bounded scaled font roles for
   100/125/150% zoom, with a guarded fallback to built-in fonts.
   **`src/ui/settings.lua`** renders Settings and its Search engine, Ad
   blocking and Diagnostics submenus with a fixed footer and scrollable rows;

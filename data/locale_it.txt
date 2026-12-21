@@ -113,6 +113,7 @@ settings.adblock_url	URL lista di blocco
 settings.adblock_url_invalid	URL lista di blocco non valido
 settings.adblock_url_none	Non impostato
 settings.adblock_whitelist	Lista bianca URL
+settings.add_engine	Aggiungi motore di ricerca personalizzato
 settings.add_source	Aggiungi fonte
 settings.cache	Cache delle copertine
 settings.catalog	Catalogo
@@ -121,6 +122,13 @@ settings.delete_confirm	Eliminare {name}?
 settings.diagnostics	Diagnostica
 settings.done	Fatto
 settings.edit	Modifica
+settings.engine_clear	Cancella motori di ricerca personalizzati
+settings.engine_duplicate	Esiste già un motore personalizzato con questo nome
+settings.engine_limit	Limite dei motori personalizzati raggiunto
+settings.engine_name	Nome del motore
+settings.engine_name_invalid	Inserisci un nome per il motore
+settings.engine_url	URL di ricerca ({query} o %s)
+settings.engine_url_invalid	Inserisci un URL http(s) che contenga {query} o %s
 settings.folder	Salva in
 settings.home	Pagina iniziale
 settings.home_hint	Tocca per cambiare; lascia vuoto per ripristinare.

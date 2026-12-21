@@ -113,6 +113,7 @@ settings.adblock_url	Blocklist URL
 settings.adblock_url_invalid	Invalid blocklist URL
 settings.adblock_url_none	Not set
 settings.adblock_whitelist	URL whitelist
+settings.add_engine	Add custom engine
 settings.add_source	Add source
 settings.cache	Cover cache
 settings.catalog	Catalog
@@ -121,6 +122,13 @@ settings.delete_confirm	Delete {name}?
 settings.diagnostics	Diagnostics
 settings.done	Done
 settings.edit	Edit
+settings.engine_clear	Clear custom engines
+settings.engine_duplicate	A custom engine with that name already exists
+settings.engine_limit	Custom engine limit reached
+settings.engine_name	Engine name
+settings.engine_name_invalid	Enter an engine name
+settings.engine_url	Search URL ({query} or %s)
+settings.engine_url_invalid	Enter an http(s) URL containing {query} or %s
 settings.folder	Save to
 settings.home	Home page
 settings.home_hint	Tap to change; leave blank to reset.

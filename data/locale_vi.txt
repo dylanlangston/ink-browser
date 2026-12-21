@@ -113,6 +113,7 @@ settings.adblock_url	URL danh sách chặn
 settings.adblock_url_invalid	URL danh sách chặn không hợp lệ
 settings.adblock_url_none	Chưa đặt
 settings.adblock_whitelist	Danh sách trắng URL
+settings.add_engine	Thêm công cụ tìm kiếm tùy chỉnh
 settings.add_source	Thêm nguồn
 settings.cache	Bộ nhớ đệm bìa
 settings.catalog	Danh mục
@@ -121,6 +122,13 @@ settings.delete_confirm	Xóa {name}?
 settings.diagnostics	Chẩn đoán
 settings.done	Xong
 settings.edit	Sửa
+settings.engine_clear	Xóa công cụ tìm kiếm tùy chỉnh
+settings.engine_duplicate	Đã có công cụ tìm kiếm tùy chỉnh cùng tên
+settings.engine_limit	Đã đạt giới hạn công cụ tìm kiếm tùy chỉnh
+settings.engine_name	Tên công cụ tìm kiếm
+settings.engine_name_invalid	Nhập tên công cụ tìm kiếm
+settings.engine_url	URL tìm kiếm ({query} hoặc %s)
+settings.engine_url_invalid	Nhập URL http(s) chứa {query} hoặc %s
 settings.folder	Lưu vào
 settings.home	Trang chủ
 settings.home_hint	Chạm để thay đổi; để trống để đặt lại.

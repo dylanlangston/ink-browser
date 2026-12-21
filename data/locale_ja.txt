@@ -113,6 +113,7 @@ settings.adblock_url	ブロックリストの URL
 settings.adblock_url_invalid	無効なブロックリストの URL
 settings.adblock_url_none	未設定
 settings.adblock_whitelist	URL ホワイトリスト
+settings.add_engine	カスタム検索エンジンを追加
 settings.add_source	ソースを追加
 settings.cache	表紙キャッシュ
 settings.catalog	カタログ
@@ -121,6 +122,13 @@ settings.delete_confirm	{name} を削除しますか？
 settings.diagnostics	診断
 settings.done	完了
 settings.edit	編集
+settings.engine_clear	カスタム検索エンジンを消去
+settings.engine_duplicate	その名前のカスタム検索エンジンは既にあります
+settings.engine_limit	カスタム検索エンジンの上限に達しました
+settings.engine_name	検索エンジン名
+settings.engine_name_invalid	検索エンジン名を入力してください
+settings.engine_url	検索 URL ({query} または %s)
+settings.engine_url_invalid	{query} または %s を含む http(s) URL を入力してください
 settings.folder	保存先
 settings.home	ホームページ
 settings.home_hint	タップして変更。空欄でリセット。

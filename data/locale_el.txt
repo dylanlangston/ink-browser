@@ -113,6 +113,7 @@ settings.adblock_url	URL λίστας αποκλεισμού
 settings.adblock_url_invalid	Μη έγκυρο URL λίστας αποκλεισμού
 settings.adblock_url_none	Δεν έχει οριστεί
 settings.adblock_whitelist	Λευκή λίστα URL
+settings.add_engine	Προσθήκη προσαρμοσμένης μηχανής αναζήτησης
 settings.add_source	Προσθήκη πηγής
 settings.cache	Προσωρινή μνήμη εξωφύλλων
 settings.catalog	Κατάλογος
@@ -121,6 +122,13 @@ settings.delete_confirm	Διαγραφή {name};
 settings.diagnostics	Διάγνωση
 settings.done	Τέλος
 settings.edit	Επεξεργασία
+settings.engine_clear	Διαγραφή προσαρμοσμένων μηχανών αναζήτησης
+settings.engine_duplicate	Υπάρχει ήδη προσαρμοσμένη μηχανή με αυτό το όνομα
+settings.engine_limit	Το όριο προσαρμοσμένων μηχανών αναζήτησης συμπληρώθηκε
+settings.engine_name	Όνομα μηχανής αναζήτησης
+settings.engine_name_invalid	Εισαγάγετε όνομα μηχανής αναζήτησης
+settings.engine_url	URL αναζήτησης ({query} ή %s)
+settings.engine_url_invalid	Εισαγάγετε URL http(s) που περιέχει {query} ή %s
 settings.folder	Αποθήκευση σε
 settings.home	Αρχική σελίδα
 settings.home_hint	Πατήστε για αλλαγή· αφήστε κενό για επαναφορά.

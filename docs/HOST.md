@@ -8,8 +8,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 875 KB package (592 KB entry + 106 KB lazy CSS/SVG
-  module = 698 KB code, plus 175 KB DATA) launched and ran in QEMU on XTOS
+  package and the current 894 KB package (597 KB entry + 106 KB lazy CSS/SVG
+  module = 703 KB code, plus 188 KB DATA) launched and ran in QEMU on XTOS
   Licorice 26121904; the bundle still has to fit the Lua heap and per-file
   streamed limit. Keeping the rich CSS pipeline and SVG painter in the lazy
   module keeps the entry chunk small enough for live scripted pages; a
@@ -107,8 +107,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   `lang=auto|<locale>`, `theme=auto|light|dark`,
   `log=off|error|warn|info|debug|verbose`, optional `adblock_url=<http(s) URL>`,
   repeated `adblock_blacklist=<entry>` / `adblock_whitelist=<entry>` lines at
-  most 32 entries and 512 bytes each, and bounded per-host
-  `site=<host> zoom=<100|125|150> desktop=on` lines), loaded on start so
+  most 32 entries and 512 bytes each, up to 8
+  `custom_engine=<id>\t<name>\t<url-with-{query}-or-%s>` lines, and bounded
+  per-host `site=<host> zoom=<100|125|150> desktop=on` lines), loaded on start
+  so
   changes survive a relaunch or cold boot. The omnibar tries the input as an
   `http(s)` URL first and otherwise queries the configured engine (DuckDuckGo
   Lite, FrogFind or Wikipedia). The log level defaults to `info` to preserve

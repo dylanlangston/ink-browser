@@ -79,8 +79,8 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 875,568 B package (697,841 B streamed code in two files:
-  592 KB entry + 106 KB lazy CSS/SVG module, plus 175,378 B DATA) launched and
+  sleeps. The current 893,728 B package (703,018 B streamed code in two files:
+  597 KB entry + 106 KB lazy CSS/SVG module, plus 188,371 B DATA) launched and
   rendered the suite on the same firmware. The single-file precursor hit
   `not enough memory` on the captured 122 KB Wikipedia portal after scripts had
   run; splitting the rich CSS/SVG pipeline into `lazy_web.lua` fixed that page
@@ -142,7 +142,8 @@ On the Licorice 26121904 emulator with the network agent:
   network error in one run.
 
 The host's `ctx.input:text` keyboard has not been exercised through QEMU yet;
-address/form editing is covered by the host-stub UI suite. File downloads
+address/form editing and the custom search engine add flow are covered by the
+host-stub UI suite. File downloads
 (streamed copies, status banner, cancellation and Save page), per-site zoom
 (including the `ctx.fonts:size` path), per-site desktop User-Agent switching
 and the long-press link QR menu are covered by Lua and host-stub UI tests; the

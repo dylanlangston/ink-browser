@@ -161,7 +161,12 @@ fixtures remain for deterministic unit/UI edge-case tests).
   page, **Theme**, **Language**, **Search engine** submenu (DuckDuckGo Lite by
   default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
   Yahoo Japan), **Ad blocking** submenu and **Diagnostics** at the bottom of
-  the list on the 480x800 screen. The Ad blocking submenu holds the **Adblock**
+  the list on the 480x800 screen. The Search engine submenu also has an
+  **Add custom engine** flow (name, then an http(s) search URL containing
+  `{query}` or `%s`, e.g. `https://search.example/?q={query}`), shows custom
+  engines at the top, auto-selects the new engine, and offers **Clear custom
+  engines** (up to 8 custom engines, stored as `custom_engine=` lines in
+  `settings.cfg`). The Ad blocking submenu holds the **Adblock**
   toggle, **Blocklist URL**, **Filter list** status/update, **Clear filter
   list**, **URL blacklist** and **URL whitelist** fields; each Settings and
   Ad blocking row has a monochrome icon loaded from the package DATA file

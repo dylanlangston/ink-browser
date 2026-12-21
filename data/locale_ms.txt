@@ -113,6 +113,7 @@ settings.adblock_url	URL senarai sekatan
 settings.adblock_url_invalid	URL senarai sekatan tidak sah
 settings.adblock_url_none	Tidak ditetapkan
 settings.adblock_whitelist	Senarai putih URL
+settings.add_engine	Tambah enjin carian tersuai
 settings.add_source	Tambah sumber
 settings.cache	Cache kulit
 settings.catalog	Katalog
@@ -121,6 +122,13 @@ settings.delete_confirm	Padam {name}?
 settings.diagnostics	Diagnostik
 settings.done	Selesai
 settings.edit	Sunting
+settings.engine_clear	Padam enjin carian tersuai
+settings.engine_duplicate	Enjin carian tersuai dengan nama itu sudah wujud
+settings.engine_limit	Had enjin carian tersuai dicapai
+settings.engine_name	Nama enjin carian
+settings.engine_name_invalid	Masukkan nama enjin carian
+settings.engine_url	URL carian ({query} atau %s)
+settings.engine_url_invalid	Masukkan URL http(s) yang mengandungi {query} atau %s
 settings.folder	Simpan ke
 settings.home	Laman utama
 settings.home_hint	Ketik untuk menukar; kosongkan untuk menetapkan semula.

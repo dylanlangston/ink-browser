@@ -113,6 +113,7 @@ settings.adblock_url	Blokkeerlijst-URL
 settings.adblock_url_invalid	Ongeldige blokkeerlijst-URL
 settings.adblock_url_none	Niet ingesteld
 settings.adblock_whitelist	URL-witlijst
+settings.add_engine	Aangepaste zoekmachine toevoegen
 settings.add_source	Bron toevoegen
 settings.cache	Covercache
 settings.catalog	Catalogus
@@ -121,6 +122,13 @@ settings.delete_confirm	{name} verwijderen?
 settings.diagnostics	Diagnose
 settings.done	Klaar
 settings.edit	Bewerken
+settings.engine_clear	Aangepaste zoekmachines wissen
+settings.engine_duplicate	Er bestaat al een aangepaste zoekmachine met die naam
+settings.engine_limit	Limiet voor aangepaste zoekmachines bereikt
+settings.engine_name	Naam zoekmachine
+settings.engine_name_invalid	Voer een naam voor de zoekmachine in
+settings.engine_url	Zoek-URL ({query} of %s)
+settings.engine_url_invalid	Voer een http(s)-URL met {query} of %s in
 settings.folder	Opslaan in
 settings.home	Startpagina
 settings.home_hint	Tik om te wijzigen; laat leeg om te resetten.

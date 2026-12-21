@@ -113,6 +113,7 @@ settings.adblock_url	བཀག་ཐོའི་ URL
 settings.adblock_url_invalid	བཀག་ཐོའི་ URL མི་འགྲིག
 settings.adblock_url_none	མ་བཀོད།
 settings.adblock_whitelist	URL དཀར་ཐོ།
+settings.add_engine	མཚོན་འཚོལ་ཆས་སྒེར་བཟོ་ཞིག་སྤར་བ།
 settings.add_source	ཡོང་ཁུངས་སྣོན་པ།
 settings.cache	ཁ་བརྙན་ཉར་ཚགས།
 settings.catalog	དཀར་ཆག
@@ -121,6 +122,13 @@ settings.delete_confirm	{name} སེལ་བ་བྱེད་དམ།
 settings.diagnostics	ཞིབ་བཤེར།
 settings.done	གྲུབ་སོང་།
 settings.edit	བཟོ་བཅོས།
+settings.engine_clear	མཚོན་འཚོལ་ཆས་སྒེར་བཟོ་གཙང་སེལ།
+settings.engine_duplicate	མིང་དེ་བཟོས་ཟིན་པའི་མཚོན་འཚོལ་ཆས་ཡོད།
+settings.engine_limit	མཚོན་འཚོལ་ཆས་སྒེར་བཟོའི་མཐའ་ཚད་ལ་སླེབས་སོང་།
+settings.engine_name	མཚོན་འཚོལ་ཆས་ཀྱི་མིང་།
+settings.engine_name_invalid	མཚོན་འཚོལ་ཆས་ཀྱི་མིང་འབྲི་རོགས།
+settings.engine_url	འཚོལ་བའི་འབྲེལ་ཐག ({query} ཡང་ན་ %s)
+settings.engine_url_invalid	{query} ཡང་ན་ %s ཡོད་པའི་ http(s) འབྲེལ་ཐག་འབྲི་རོགས།
 settings.folder	ཉར་ས།
 settings.home	གཙོ་ངོས།
 settings.home_hint	བརྗེ་བར་རེག་ནས། སྟོང་པར་བཞག་ན་སླར་གསོ་བྱེད།

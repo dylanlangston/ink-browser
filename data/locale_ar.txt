@@ -113,6 +113,7 @@ settings.adblock_url	عنوان URL لقائمة الحظر
 settings.adblock_url_invalid	عنوان URL لقائمة الحظر غير صالح
 settings.adblock_url_none	غير مضبوط
 settings.adblock_whitelist	قائمة عناوين URL المسموحة
+settings.add_engine	إضافة محرك بحث مخصص
 settings.add_source	إضافة مصدر
 settings.cache	ذاكرة الأغلفة
 settings.catalog	الكتالوج
@@ -121,6 +122,13 @@ settings.delete_confirm	حذف {name}؟
 settings.diagnostics	التشخيص
 settings.done	تم
 settings.edit	تعديل
+settings.engine_clear	مسح محركات البحث المخصصة
+settings.engine_duplicate	يوجد محرك مخصص بهذا الاسم بالفعل
+settings.engine_limit	تم بلوغ الحد الأقصى لمحركات البحث المخصصة
+settings.engine_name	اسم المحرك
+settings.engine_name_invalid	أدخل اسم المحرك
+settings.engine_url	رابط البحث ({query} أو %s)
+settings.engine_url_invalid	أدخل رابط http(s) يحتوي على {query} أو %s
 settings.folder	الحفظ في
 settings.home	الصفحة الرئيسية
 settings.home_hint	اضغط للتغيير؛ اتركه فارغًا لإعادة التعيين.

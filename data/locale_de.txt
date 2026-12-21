@@ -113,6 +113,7 @@ settings.adblock_url	Blocklist-URL
 settings.adblock_url_invalid	Ungültige Blocklist-URL
 settings.adblock_url_none	Nicht festgelegt
 settings.adblock_whitelist	URL-Whitelist
+settings.add_engine	Eigene Suchmaschine hinzufügen
 settings.add_source	Quelle hinzufügen
 settings.cache	Cover-Cache
 settings.catalog	Katalog
@@ -121,6 +122,13 @@ settings.delete_confirm	{name} löschen?
 settings.diagnostics	Diagnose
 settings.done	Fertig
 settings.edit	Ändern
+settings.engine_clear	Eigene Suchmaschinen löschen
+settings.engine_duplicate	Eine eigene Suchmaschine mit diesem Namen existiert bereits
+settings.engine_limit	Limit für eigene Suchmaschinen erreicht
+settings.engine_name	Name der Suchmaschine
+settings.engine_name_invalid	Namen der Suchmaschine eingeben
+settings.engine_url	Such-URL ({query} oder %s)
+settings.engine_url_invalid	http(s)-URL mit {query} oder %s eingeben
 settings.folder	Speicherort
 settings.home	Startseite
 settings.home_hint	Zum Ändern tippen; leer lassen zum Zurücksetzen.

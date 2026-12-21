@@ -196,3 +196,78 @@ eq(loaded_mixed.adblock_url, '', 'invalid saved URL ignored')
 eq(#loaded_mixed.adblock_blacklist, 3, 'saved invalid and duplicate list entries ignored')
 eq(loaded_mixed.adblock_blacklist[1], 'good.example', 'valid saved entry kept')
 eq(#loaded_mixed.adblock_whitelist, 1, 'saved whitelist kept')
+
+files[Settings.FILE] = ''
+local custom = Settings.default()
+check(
+  not Settings.add_custom_engine(custom, '', 'https://search.example/?q={query}'),
+  'empty custom engine name rejected'
+)
+check(
+  not Settings.add_custom_engine(custom, 'Bad', 'https://search.example/?q=plain'),
+  'custom engine needs a query placeholder'
+)
+check(
+  not Settings.add_custom_engine(custom, 'Bad', 'ftp://search.example/?q={query}'),
+  'custom engine needs http or https'
+)
+local ok_custom, custom_id =
+  Settings.add_custom_engine(custom, ' My Search ', 'https://search.example/find?q={query}&lang=en')
+check(ok_custom, 'custom search engine added')
+eq(custom_id, 'custom_1', 'custom engine id assigned')
+eq(custom.engine, 'custom_1', 'new custom engine selected')
+eq(
+  Settings.search_url(custom, 'a&b'),
+  'https://search.example/find?q=a%26b&lang=en',
+  'custom {query} search url'
+)
+check(
+  not Settings.add_custom_engine(custom, 'my search', 'https://other.example/?q=%s'),
+  'duplicate custom engine name rejected'
+)
+local ok_percent, percent_id = Settings.add_custom_engine(custom, 'Percent', 'https://pct.example/?s=%s&x=1')
+check(ok_percent, 'second custom engine added')
+eq(percent_id, 'custom_2', 'second custom engine id assigned')
+eq(Settings.search_url(custom, 'cats'), 'https://pct.example/?s=cats&x=1', 'custom %s search url')
+check(Settings.save(ctx, custom), 'save custom engines')
+raw = files[Settings.FILE]
+check(
+  raw:find('engine=custom_2', 1, true) ~= nil
+    and raw:find(
+        'custom_engine=custom_1\tMy Search\thttps://search.example/find?q={query}&lang=en',
+        1,
+        true
+      )
+      ~= nil,
+  'custom engines written to settings'
+)
+local restored_custom = Settings.load(ctx)
+eq(restored_custom.engine, 'custom_2', 'selected custom engine restored')
+eq(#restored_custom.custom_engines, 2, 'custom engines restored')
+eq(
+  Settings.search_url(restored_custom, 'a&b'),
+  'https://pct.example/?s=a%26b&x=1',
+  'restored custom engine searches'
+)
+for i = 3, Settings.MAX_CUSTOM_ENGINES do
+  check(
+    Settings.add_custom_engine(restored_custom, 'Engine ' .. i, 'https://e' .. i .. '.example/?q={query}'),
+    'fill custom engines'
+  )
+end
+local ok_limit, limit_err =
+  Settings.add_custom_engine(restored_custom, 'One Too Many', 'https://extra.example/?q={query}')
+check(not ok_limit and limit_err == 'limit', 'custom engine limit enforced')
+check(Settings.clear_custom_engines(restored_custom), 'custom engines cleared')
+eq(#restored_custom.custom_engines, 0, 'custom engine list emptied')
+eq(restored_custom.engine, Settings.DEFAULT_ENGINE, 'removed custom selection falls back to default')
+check(Settings.save(ctx, restored_custom), 'save cleared custom engines')
+check(
+  not files[Settings.FILE]:find('custom_engine=', 1, true),
+  'cleared custom engines removed from settings'
+)
+eq(
+  Settings.search_url(restored_custom, 'dogs'),
+  'https://lite.duckduckgo.com/lite/?q=dogs',
+  'default engine after clearing'
+)

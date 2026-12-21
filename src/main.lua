@@ -41,6 +41,8 @@ function on_load(ctx)
   S.settings_scroll_max = 0
   S.adblock_scroll = 0
   S.adblock_scroll_max = 0
+  S.engines_scroll = 0
+  S.engines_scroll_max = 0
   S.share = nil
   S.link_menu = nil
   S.history_open = false
@@ -113,7 +115,9 @@ local function scroll_side(direction)
   if S.settings_open then
     if S.adblock_open then
       Browser.scroll_adblock(direction * scroll_step())
-    elseif not S.diag_open and not S.engines_open then
+    elseif S.engines_open then
+      Browser.scroll_engines(direction * scroll_step())
+    elseif not S.diag_open then
       Browser.scroll_settings(direction * scroll_step())
     end
     return true
