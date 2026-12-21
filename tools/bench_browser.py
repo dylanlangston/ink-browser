@@ -32,9 +32,33 @@ def router(routes):
     return fetch
 
 
+def svg_fixture():
+    shapes = []
+    for i in range(96):
+        x = (i * 13) % 220
+        y = (i * 17) % 220
+        shapes.append(
+            f'<rect x="{x}" y="{y}" width="16" height="12" fill="#3366cc"/>'
+        )
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
+        + ''.join(shapes)
+        + '</svg>'
+    ).encode()
+
+
+SVG_PAGE = (
+    b'<html><head><title>SVG</title></head><body><main>'
+    b'<p>SVG benchmark</p><img src="https://svg.example/icon.svg" width="128" height="128" alt="icon">'
+    b'</main></body></html>'
+)
+
+
 def base_routes():
     return {
         HOME: (200, SIMPLE, {'content-type': 'text/html'}),
+        'https://svg.example/': (200, SVG_PAGE, {'content-type': 'text/html'}),
+        'https://svg.example/icon.svg': (200, svg_fixture(), {'content-type': 'image/svg+xml'}),
         'https://www.wikipedia.org/': (
             200,
             fixture('wikipedia-portal.html'),
@@ -197,6 +221,7 @@ def main():
         ),
         ('hackernews-scripted', 'https://news.ycombinator.com/', ''),
         ('duckduckgo-lite', 'https://lite.duckduckgo.com/lite/', ''),
+        ('svg-image-page', 'https://svg.example/', ''),
     ]
 
     results = []
