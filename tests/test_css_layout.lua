@@ -185,7 +185,7 @@ local li_bg = find_op(rich.ops, function(op)
   return op.kind == 'pattern' and op.x == 135 and op.y == 45 and op.w == 80 and op.h == 120
 end)
 check(li_bg ~= nil, 'first list item float border box geometry')
-check(li_bg.density and li_bg.density > 15 and li_bg.density < 30, 'yellow maps to a light pattern')
+check(li_bg.density and li_bg.density > 30 and li_bg.density < 40, 'yellow maps to a light pattern')
 check(find_op(rich.ops, function(op)
   return op.kind == 'fill' and op.color == 15 and op.x == 225 and op.y == 45 and op.w == 160 and op.h == 110
 end) ~= nil, 'bar percentage width and zero border geometry')
@@ -369,6 +369,26 @@ local end_op = find_op(c_rich.ops, function(op)
 end)
 check(end_op ~= nil and end_op.x == 276, 'right-aligned line ends at content edge')
 
+local linked_doc = load_html(
+  [[
+<html><head>
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/print.css" media="print">
+</head><body><div id="box">Linked</div></body></html>
+]],
+  'https://example.org/page'
+)
+local linked_styles = Style.compute_tree(linked_doc, {
+  width = 480,
+  height = 800,
+  stylesheets = {
+    ['https://example.org/base.css'] = '#box { width: 100px; background-color: red } @media screen and (max-width: 700px) { #box { width: 200px } }',
+    ['https://example.org/print.css'] = '#box { width: 50px }',
+  },
+})
+eq(linked_styles[by_id(linked_doc, 'box')].width, '200px', 'linked stylesheet media rule applies')
+check(linked_styles[by_id(linked_doc, 'box')].background_color.r == 1, 'linked stylesheet declarations apply')
+
 local many = {}
 for i = 1, 400 do
   many[i] = '.c' .. i .. '{color:red}'
@@ -382,3 +402,55 @@ local bad_styles = Style.compute_tree(bad)
 local pbad = bad_styles[by_tag(bad, 'p')]
 check(pbad ~= nil and pbad.color.r == 0 and pbad.color.g == 0, 'invalid color falls back to inherited black')
 eq(pbad.width, '10px', 'valid layout declaration survives invalid color')
+
+local radius_doc = load_html([[
+<html><head><style>
+html,body{margin:0;padding:0}
+#pill{width:196px;height:36px;border-radius:20px;background-color:#36c;border:2px solid #fff;color:black}
+#dot{width:20px;height:20px;border-radius:50%;background-color:black}
+#mixed{width:80px;height:40px;border-radius:4px 8px 12px 16px}
+</style></head><body><div id="pill">Go</div><div id="dot"></div><div id="mixed">Mix</div></body></html>
+]])
+local radius_styles = Style.compute_tree(radius_doc)
+eq(radius_styles[by_id(radius_doc, 'mixed')].border_top_left_radius, '4px', 'radius shorthand top left')
+eq(radius_styles[by_id(radius_doc, 'mixed')].border_top_right_radius, '8px', 'radius shorthand top right')
+eq(
+  radius_styles[by_id(radius_doc, 'mixed')].border_bottom_right_radius,
+  '12px',
+  'radius shorthand bottom right'
+)
+eq(
+  radius_styles[by_id(radius_doc, 'mixed')].border_bottom_left_radius,
+  '16px',
+  'radius shorthand bottom left'
+)
+local radius_rich = Layout.build(radius_doc, fonts, 480, 800)
+local pill_bg = find_op(radius_rich.ops, function(op)
+  return op.kind == 'fill'
+    and op.color == 0
+    and op.x == 0
+    and op.y == 0
+    and op.w == 200
+    and op.h == 40
+    and op.radius == 20
+end)
+check(pill_bg ~= nil, 'rounded button background uses a rounded fill')
+local pill_strip = find_op(radius_rich.ops, function(op)
+  return op.kind == 'pattern' and op.x > 0 and op.y == 0 and op.w < 200 and op.density == 82
+end)
+check(pill_strip ~= nil, 'rounded patterned background clips corner strips')
+local pill_border = find_op(radius_rich.ops, function(op)
+  return op.kind == 'outline'
+    and op.x == 0
+    and op.y == 0
+    and op.w == 200
+    and op.h == 40
+    and op.radius == 20
+    and op.line_width == 2
+end)
+check(pill_border ~= nil, 'uniform rounded border painted as rounded outline')
+check(pill_border.color == 0, 'white border maps to paper ink')
+local dot_bg = find_op(radius_rich.ops, function(op)
+  return op.kind == 'fill' and op.color == 15 and op.w == 20 and op.h == 20 and op.radius == 10
+end)
+check(dot_bg ~= nil, 'percentage radius clamps to half the box size')

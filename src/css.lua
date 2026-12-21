@@ -1,5 +1,6 @@
 -- Small CSS subset: selectors and layout-relevant declarations.
 local Selector = dofile('src/css_selector.lua')
+local Media = dofile('src/css_media.lua')
 local CSS = {}
 
 CSS.PROPS = {
@@ -9,6 +10,7 @@ CSS.PROPS = {
   ['text-align'] = true,
   ['white-space'] = true,
   ['color'] = true,
+  ['text-decoration'] = true,
 }
 
 local function trim(s)
@@ -163,8 +165,7 @@ local function add_bucket(map, key, rule)
   list[#list + 1] = rule
 end
 
-CSS.parse = function(sheet, text)
-  text = strip_comments(text or '')
+local function parse_into(sheet, text, opts, depth)
   local i, n = 1, #text
   while i <= n and sheet.count < 1024 do
     while i <= n and text:sub(i, i):match('[%s;}]') do
@@ -175,6 +176,7 @@ CSS.parse = function(sheet, text)
     end
     if text:sub(i, i) == '@' then
       local j, quote = i + 1, nil
+      local kind = nil
       while j <= n do
         local c = text:sub(j, j)
         if quote then
@@ -184,15 +186,25 @@ CSS.parse = function(sheet, text)
         elseif c == '"' or c == "'" then
           quote = c
         elseif c == '{' then
-          i = skip_block(text, j)
+          local prelude = text:sub(i + 1, j - 1)
+          local after = skip_block(text, j)
+          local inner_end = after <= n and after - 2 or n
+          if depth < 6 and prelude:lower():match('^%s*media%s+') then
+            if Media.matches(prelude:match('^%s*[Mm][Ee][Dd][Ii][Aa]%s+(.*)$'), opts) then
+              parse_into(sheet, text:sub(j + 1, inner_end), opts, depth + 1)
+            end
+          end
+          i = after
+          kind = 'block'
           break
         elseif c == ';' then
           i = j + 1
+          kind = 'semi'
           break
         end
         j = j + 1
       end
-      if j > n then
+      if j > n and not kind then
         break
       end
     else
@@ -230,6 +242,11 @@ CSS.parse = function(sheet, text)
       i = close + 1
     end
   end
+end
+
+CSS.parse = function(sheet, text, opts)
+  text = strip_comments(text or '')
+  parse_into(sheet, text, opts, 0)
 end
 
 local function match_node(el)
@@ -338,7 +355,7 @@ CSS.decls = function(sheet, el)
     end
   end
   if key then
-    if sheet.caches >= 512 then
+    if sheet.caches >= 128 then
       sheet.cache, sheet.caches = {}, 0
     end
     sheet.cache[key] = props or false

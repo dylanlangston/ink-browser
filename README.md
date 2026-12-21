@@ -37,10 +37,12 @@ fixtures remain for deterministic unit/UI edge-case tests).
 ## What works
 
 - **Real HTTP/HTTPS over the host network API**: redirects, saved-page
-  streaming for pages larger than the 128 KB in-memory response cap,
-  cancellation, persistent HTTP cache with ETag/Last-Modified revalidation and
-  `Cache-Control: max-age` freshness reuse, cookies, and response charset
-  decoding (`UTF-8`, header and `<meta>` charset sniffing).
+  streaming for pages larger than the 128 KB in-memory response cap (up to
+  8 MB), cancellation, persistent HTTP cache with ETag/Last-Modified
+  revalidation and `Cache-Control: max-age` freshness reuse (32 entries up to
+  8 MB each / 32 MB total, with large bodies streamed from the card), cookies,
+  and response charset decoding (`UTF-8`, header and `<meta>` charset
+  sniffing).
 - **A streaming HTML reader**: tags become a bounded, positioned line layout as
   they are tokenized. `<main>` is preferred when a page has one, with a
   full-body fallback. Long reads publish throttled partial layouts as
@@ -60,9 +62,9 @@ fixtures remain for deterministic unit/UI edge-case tests).
   from the page or saved files). Inline scripts and same-page external
   `<script src>` files are downloaded and run in order, with timers, event
   listeners, `fetch`/`XMLHttpRequest` and `document.write`; DOM changes
-  re-render the page. Script size, instruction, timer and 128 re-render caps
+  re-render the page. Script size, instruction, timer and 256 re-render caps
   keep runaway scripts inside the heap and watchdog budget.
-- **CSS1/CSS2 layout for Acid1 and Acid2**: pages up to 128 KB whose
+- **CSS1/CSS2 layout for Acid1 and Acid2**: pages up to 512 KB whose
   `<style>` block (or `float`/`position` inline style) uses CSS box layout
   switch to a rich renderer: selectors (tag/class/id/attribute presence and
   values, descendant/child/adjacent/general-sibling, `:before`/`:after`),
@@ -84,8 +86,17 @@ fixtures remain for deterministic unit/UI edge-case tests).
   uses the same selector engine (tag/class/id, attribute and combinator
   selectors) and supports a bounded subset of layout/styling declarations
   (`display`, `visibility`, `font-size`, `text-align`, `white-space`,
-  validated `color`). Linked stylesheets are not fetched; the Acid2 appendix
-  stylesheet uses an inline `data:text/css` URI.
+  validated `color`, `text-decoration`). Linked stylesheets are fetched for
+  pages up to 512 KB (up to 4 sheets, 128 KB each, 256 KB total) and applied
+  in document order with viewport width/height/orientation/device-pixel-ratio
+  media-query matching in both renderers; streaming layout also applies
+  `display: block`, relative `pt`/`%` font sizes and selected `<option>`
+  labels. The rich renderer also maps CSS colours by sRGB linear luminance and
+  WCAG contrast (snapping 4-bit palette colours to 16-level halftone densities
+  and lifting/darkening text backgrounds toward 4.5:1 contrast) and paints
+  `border-radius` backgrounds, halftone corners and rounded outlines where
+  the host radius supports it. The Acid2 appendix stylesheet continues to use
+  an inline `data:text/css` URI.
 - **Flex, grid and masonry layout**: the rich CSS renderer supports
   `display: flex`/`inline-flex` (row/column and reverse directions, wrap,
   `flex`/grow/shrink/basis, `order`, `gap`, justify/align items/content/self),
@@ -249,24 +260,26 @@ fixtures remain for deterministic unit/UI edge-case tests).
   rasterized, but inline `<svg>` DOM nodes and canvas remain namespace/context
   APIs rather than live painted elements; external scripts are limited to
   192 KB each / 12 scripts / 200 KB total per page; DOM re-renders are capped
-  at 128.
+  at 256.
 - **Acid3 runs** with the built-in suite and currently scores **61/100** in the
   host test harness and **60/100** on the XTOS 26121904 firmware under QEMU
-  with the 128-re-render cap (41 re-renders; the screenshot in
+  with the 256-re-render cap (41 re-renders; the screenshot in
   [screenshots/06-acid3.png](screenshots/06-acid3.png) is refreshed by the
   screenshot pipeline). It needs the remaining DOM/CSSOM/SVG/RegExp and layout
   features above to go higher; the score is shown honestly rather than hidden.
 - **Rich CSS layout is a focused CSS1/CSS2.1 engine, not a full browser.**
-  Linked stylesheets are not fetched (data-URI CSS links are); backgrounds are
-  decoded from PNG data URIs, with repeated/transparent tiles approximated as
-  monochrome fills/patterns and no external background downloads; table
+  Linked stylesheets are fetched for pages up to 512 KB (up to 4 sheets,
+  128 KB each / 256 KB total) with a bounded media-query subset; backgrounds
+  are decoded from PNG data URIs, with repeated/transparent tiles approximated
+  as monochrome fills/patterns and no external background downloads; table
   layout covers the row/cell/anonymous-cell cases used by Acid2 rather than
   full spanning and column-width algorithms; inline replaced objects support
   PNG data URIs. Flex, grid and masonry are bounded subsets (see above); there
-  is no CSS3 media-query/multi-column engine or full vertical-align/line-box
-  model.
-- **Rich CSS layout is monochrome and fit-to-width**: CSS colour is mapped to
-  1-bit paper, ink or ordered-dither patterns by luminance; host fonts are
+  is no multi-column engine or full vertical-align/line-box model.
+- **Rich CSS layout is monochrome and fit-to-width**: CSS colour is mapped by
+  sRGB linear luminance / WCAG contrast to 1-bit paper, ink or ordered-dither
+  patterns, with 4-bit palette colours snapped to 16 density levels and
+  text-bearing backgrounds adjusted toward 4.5:1 contrast; host fonts are
   mapped to `small`/`medium`/`large` and cannot scale below 17 px, so visible
   text line boxes are floored to host font height while exact CSS line-height
   drives empty/generated boxes. When fixed CSS content is wider than the

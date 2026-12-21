@@ -55,6 +55,16 @@ sending the next input. `page: ready` is the first painted layout;
 DOM changes. Pages with an endless timer never emit `settled`, so use `ready`
 with a bounded timeout for those.
 
+## Real-site screenshots
+
+`tools/qemu_screens.py` drives the packaged app through live sites on the
+emulator and saves portrait screenshots under `screenshots/qemu/{mobile,desktop}/`
+(with `--sites wikipedia duckduckgo hackernews` and mode filters). Chrome
+mobile-emulation reference screenshots (480×800 and 390×844) are kept under
+`screenshots/chrome/mobile/` and side-by-side comparisons under
+`screenshots/compare/`; these are visual references, while the deterministic
+host-stub suite remains the regression gate.
+
 ## Live end-to-end browsing flows
 
 `tools/qemu_e2e.py` drives the packaged app through real sites in the network
@@ -119,31 +129,32 @@ On the Licorice 26121904 emulator with the network agent:
 - Acid1 fetched from a local HTTP server through slirp's `10.0.2.2` gateway
   renders its 74 rich CSS ops on the firmware (screenshot verified). Acid2
   renders 667 rich ops and the CSS2.1 smiley face on the firmware (scrolled
-  screenshot verified). With the raised 128-re-render cap, Acid3 settles after
+  screenshot verified). With the raised 256-re-render cap, Acid3 settles after
   41 DOM re-renders at **60/100** with no visible FAIL and no memory errors
   after guarded `ctx.gc:collect()` calls around serialization/re-renders (host
   harness 61/100).
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 916,752 B package (709,045 B streamed code in five
-  files: 221 KB entry + 29 KB lazy UI/QR module + 56 KB lazy codec module +
-  297 KB lazy JS/DOM module + 106 KB lazy CSS/SVG module, plus 205,373 B DATA)
-  launched and rendered the suite on the same firmware.
+  sleeps. The current 933,648 B package (725,948 B streamed code in five
+  files: 230,510 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy codec
+  module + 297,356 B lazy JS/DOM module + 112,988 B lazy CSS/SVG module, plus
+  205,373 B DATA) launched and rendered the suite on the same firmware.
   The failures from real-device logs were reproduced locally: a single-file
   precursor hit `not enough memory` on the captured 122 KB Wikipedia portal
   after its scripts ran, and a 391 KB desktop Wikipedia capture hit it while
   progressively laying out 1409 lines. Splitting lazy modules and capping
-  progressive snapshots (48 lines / 250 ms, max 32) fixed both pages; QEMU now
-  lays out the desktop capture fully (1409 lines, 17 progress updates) and the
-  live portal (28 lines, 1 rerender) without errors. A persisted ETag cache +
-  desktop-site settings reboot also revalidated via 304 and replayed cleanly
-  on QEMU; cache-replay read failures are unit-tested to drop the entry and
-  retry the network instead of surfacing `io_error`.
+  progressive snapshots (48 lines / 250 ms, max 64 parser callbacks) fixed
+  both pages; QEMU now lays out the desktop capture fully (1409 lines, 17
+  progress updates) and the live portal (28 lines, 1 rerender) without errors.
+  A persisted ETag cache + desktop-site settings reboot also revalidated via
+  304 and replayed cleanly on QEMU; cache-replay read failures are unit-tested
+  to drop the entry and retry the network instead of surfacing `io_error`.
 - Progressive rendering was verified on the firmware with a 242-line local
   page: the first `page: progress` marker flushed before `page: ready`, the
-  log recorded throttled progress snapshots (now at most 32 per page, every 48
-  lines or 250 ms), and the final page settled with no errors. Flex, grid and masonry
+  log recorded throttled progress snapshots (parser callback cap 64 per page,
+  browser snapshots every 48 new lines or 250 ms), and the final page settled
+  with no errors. Flex, grid and masonry
   layout rendered in the rich CSS path (94 paint ops) with the flex row, grid
   cells and masonry columns visible in the captured screenshot. A module +
   async/await + SVG page ran 2 scripts (353 bytes) without compile/runtime

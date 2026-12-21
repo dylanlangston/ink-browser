@@ -1,5 +1,7 @@
 local Values = dofile('src/css_values.lua')
 local Selector = dofile('src/css_selector.lua')
+local Media = dofile('src/css_media.lua')
+local URL = dofile('src/url.lua')
 local Async = dofile('src/async.lua')
 
 local Style = {}
@@ -62,8 +64,7 @@ local function strip_comments(s)
   return table.concat(out)
 end
 
-function Style.parse_sheet(text, rules, order)
-  text = strip_comments(tostring(text or ''))
+local function parse_into(text, rules, order, opts, level)
   local i, n = 1, #text
   while i <= n and #rules < MAX_RULES do
     while i <= n and text:sub(i, i):match('[%s}]') do
@@ -83,6 +84,8 @@ function Style.parse_sheet(text, rules, order)
         elseif c == '"' or c == "'" then
           quote = c
         elseif c == '{' then
+          local prelude = text:sub(i + 1, j - 1)
+          local start = j + 1
           local depth = 1
           j = j + 1
           while j <= n and depth > 0 do
@@ -93,6 +96,12 @@ function Style.parse_sheet(text, rules, order)
               depth = depth - 1
             end
             j = j + 1
+          end
+          local inner_end = depth == 0 and j - 2 or n
+          if level < 6 and prelude:lower():match('^%s*media%s+') then
+            if Media.matches(prelude:match('^%s*[Mm][Ee][Dd][Ii][Aa]%s+(.*)$'), opts) then
+              order = parse_into(text:sub(start, inner_end), rules, order, opts, level + 1)
+            end
           end
           i = j
           break
@@ -150,6 +159,11 @@ function Style.parse_sheet(text, rules, order)
   return order
 end
 
+function Style.parse_sheet(text, rules, order, opts)
+  text = strip_comments(tostring(text or ''))
+  return parse_into(text, rules, order, opts, 0)
+end
+
 local function base_style(parent)
   local s = {
     display = 'inline',
@@ -187,6 +201,10 @@ local function base_style(parent)
     visibility = 'visible',
     z_index = 'auto',
     border_spacing = '0',
+    border_top_left_radius = '0',
+    border_top_right_radius = '0',
+    border_bottom_right_radius = '0',
+    border_bottom_left_radius = '0',
     list_style = 'disc',
     content = nil,
     flex_direction = 'row',
@@ -318,9 +336,10 @@ local function resolve_line_height(style)
   end
 end
 
-function Style.compute_tree(doc)
+function Style.compute_tree(doc, opts)
+  opts = opts or {}
   local rules = {}
-  local order = Style.parse_sheet(UA, rules, 0)
+  local order = Style.parse_sheet(UA, rules, 0, opts)
   local style_bytes = 0
   local function add_sheet(text)
     if not text or text == '' or style_bytes >= MAX_STYLE_BYTES then
@@ -328,7 +347,7 @@ function Style.compute_tree(doc)
     end
     text = text:sub(1, MAX_STYLE_BYTES - style_bytes)
     style_bytes = style_bytes + #text
-    order = Style.parse_sheet(text, rules, order)
+    order = Style.parse_sheet(text, rules, order, opts)
   end
   local function walk_styles(node)
     if node.type == 'element' and node.tag == 'style' then
@@ -340,12 +359,22 @@ function Style.compute_tree(doc)
       end
       add_sheet(table.concat(parts))
     elseif node.type == 'element' and node.tag == 'link' then
-      local href = node.attrs.href
-      if href and href:sub(1, 14) == 'data:text/css,' then
-        local css = href:sub(15):gsub('%%(%x%x)', function(h)
-          return string.char(tonumber(h, 16))
-        end)
-        add_sheet(css)
+      local href = node.attrs and node.attrs.href
+      local rel = tostring(node.attrs and node.attrs.rel or ''):lower()
+      local media = node.attrs and node.attrs.media
+      if href and rel:find('stylesheet', 1, true) and Media.attr_allows(media, opts) then
+        if href:sub(1, 14) == 'data:text/css,' then
+          local css = href:sub(15):gsub('%%(%x%x)', function(h)
+            return string.char(tonumber(h, 16))
+          end)
+          add_sheet(css)
+        elseif opts.stylesheets then
+          local abs = URL.absolute(doc.base or '', href)
+          local css = (abs and opts.stylesheets[abs]) or opts.stylesheets[href]
+          if css then
+            add_sheet(css)
+          end
+        end
       end
     end
     for _, c in ipairs(node.children or {}) do

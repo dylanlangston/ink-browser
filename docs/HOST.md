@@ -8,16 +8,17 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 917 KB package (221 KB entry + 29 KB lazy UI/QR
-  module + 56 KB lazy image-codec module + 297 KB lazy JS/DOM module + 106 KB
-  lazy CSS/SVG module = 709 KB code, plus 205 KB DATA) launched
-  and ran in QEMU on XTOS Licorice 26121904; the bundle still has to fit the
-  Lua heap and per-file streamed limit. Keeping the rich CSS pipeline, SVG
-  painter and JS/DOM runtime in lazy modules keeps the entry chunk small
-  enough for live scripted and large desktop pages; a previous single 692 KB
-  entry bundle hit `not enough memory` on the captured Wikipedia portal, and
-  a 391 KB desktop Wikipedia capture hit it while progressively laying out
-  1409 lines. Both pages now load on QEMU without errors.
+  package and the current 933,648 B package (725,948 B streamed code in five
+  files: 230,510 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy
+  image-codec module + 297,356 B lazy JS/DOM module + 112,988 B lazy CSS/SVG
+  module, plus 205,373 B DATA) launched and ran in QEMU on XTOS Licorice
+  26121904; the bundle still has to fit the Lua heap and per-file streamed
+  limit. Keeping the rich CSS pipeline, SVG painter and JS/DOM runtime in lazy
+  modules keeps the entry chunk small enough for live scripted and large
+  desktop pages; a previous single 692 KB entry bundle hit `not enough memory`
+  on the captured Wikipedia portal, and a 391 KB desktop Wikipedia capture hit
+  it while progressively laying out 1409 lines. Both pages now load on QEMU
+  without errors.
 - **No `io`, `os`, `package`, `load`, `loadstring` or `collectgarbage`.** The
   host runs Lua 5.5 with `ctx.gc:collect()` if GC is ever needed.
 - **`ctx.files` is rooted at `/AppFiles/<app_id>`** (`/AppFiles/inkbrowser`).
@@ -49,7 +50,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   Response tables carry `ok`, `err` (`timeout`, `io_error`, `limit_exceeded`,
   …) and `saved`. Kept response bodies cap at 131072 bytes; saved files can be
   up to 8 MB. Pages are fetched without gzip, so a Wikipedia article is ~420 KB
-  and must use saved-file mode.
+  and must use saved-file mode. The persistent HTTP cache keeps up to 32
+  entries / 8 MB each / 32 MB total on disk; bodies over 128 KB stay in saved
+  files and replay in chunks instead of being retained in RAM.
 - **Redirects are returned as responses** (`3xx` with `Location`), not followed
   by the host. `Net.get` follows up to 8 hops and reports the final URL for
   relative-link resolution.
@@ -72,15 +75,24 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   falls back to mapping the built-in font roles; the `size` factory has not been
   verified on device. The rich CSS path maps CSS font sizes to these three
   fonts and floors line boxes to host `line_height`.
-- **Rich CSS layout:** selected for <= 128 KB pages with CSS box/float/table/
+- **Rich CSS layout:** selected for <= 512 KB pages with CSS box/float/table/
   position/background/flex/grid properties; bounded at 192 rules, 96
   declarations per block, 3500 DOM nodes, 4096 boxes, 4096 lines, PNG data-URI
   decode at 8192 pixels / 256 KB inflated and 8000 draw ops. Fixed content
   wider than 480 px is uniformly shrunk to fit on mobile pages; in desktop
   mode content up to 2048 px keeps scale 1 and pans horizontally instead.
+  Linked stylesheets are fetched for pages up to 512 KB (up to 4 sheets,
+  128 KB each, 256 KB total) and applied in document order with width/height/
+  orientation/device-pixel-ratio media-query matching; the streaming CSS path
+  also applies linked sheets, media rules, `display: block`,
+  `text-decoration`, relative `pt`/`%` font sizes and selected `<option>`
+  labels.
   Colours and decoded image pixels become paper/ink fills or ordered-dither
-  patterns for the 1-bit
-  display without consuming the 8 runtime-image host slots. Flex layout
+  patterns for the 1-bit display without consuming the 8 runtime-image host
+  slots. Colours use linear sRGB/WCAG contrast, snap 4-bit palette colours to
+  16 dither levels, and shift text-bearing backgrounds to at least 4.5:1
+  contrast; `border-radius` paints rounded fills/outlines and bounded
+  halftone corner strips where the host `rect` radius can be used. Flex layout
   supports row/column and reverse directions, wrap, grow/shrink/basis, order,
   gap and justify/align properties; grid supports fixed/auto/fr/minmax/repeat
   tracks and bounded explicit placement with spans; masonry packs items into
@@ -89,8 +101,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   styles resolve inline and stylesheet values for width/height, float,
   position, flex/grid and other declarations, and expose bounded canvas
   2D/video element APIs. Streaming pages publish throttled partial layout
-  snapshots (48 new lines or 250 ms, capped at 32 per page) through
-  `Parser.parse`'s `on_progress` callback and `Layout:snapshot`, flushing the
+  snapshots (48 new lines or 250 ms between browser snapshots, parser callback
+  cap 64 per page) through `Parser.parse`'s `on_progress` callback and
+  `Layout:snapshot`, flushing the
   first `page: progress` debug marker so long pages paint before
   `page: ready` without OOM on large documents. A 260 ms `ctx.after` timer
   cycles animated dots on the loading screen and a three-dot pill over partial
@@ -98,16 +111,16 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Watchdog/budget:** long work is sliced through `Async` checkpoints
   (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
   parsing, image decoding and JS VM execution can yield. The JS layer adds
-  explicit caps: DOM pages up to 256 KB, scripts up to 192 KB each, 12 scripts /
+  explicit caps: DOM pages up to 512 KB, scripts up to 192 KB each, 12 scripts /
   200 KB total per page, 80k compiled instructions, 1M VM steps per script, 400
-  timer callbacks and 128 DOM re-renders. Timer-driven re-renders serialize
+  timer callbacks and 256 DOM re-renders. Timer-driven re-renders serialize
   the bounded DOM, write a temporary HTML file, and re-enter the normal parser
   synchronously from the timer callback. ES modules up to the same script
   limits support static default/named/namespace imports and default/named/
   re-export declarations; async functions use Promise-driven await and the
-  128-render cap leaves Acid3 at 41 renders. `fetch`/XHR responses are scheduled
-  through the page task queue; Web Storage, cookies, HTTP cache and charset
-  decoding share the same `ctx.files` sandbox.
+  raised 256-render cap leaves Acid3 at 41 renders. `fetch`/XHR responses are
+  scheduled through the page task queue; Web Storage, cookies, HTTP cache and
+  charset decoding share the same `ctx.files` sandbox.
 - **Settings:** stored in `settings.cfg` (max 48 KB, read in one bounded call)
   under the app's `ctx.files` directory (`home`, `engine`, `adblock=on|off`,
   `lang=auto|<locale>`, `theme=auto|light|dark`,

@@ -753,6 +753,25 @@ local function expand_declaration(out, name, value, important)
       return false
     end
     emit(out, name, value, important)
+  elseif name == 'border-radius' then
+    local t, r, b, l = four_values(value)
+    if not t then
+      return false
+    end
+    for _, v in ipairs({ t, r, b, l }) do
+      if not length_value_ok(v, false, false) then
+        return false
+      end
+    end
+    emit(out, 'border-top-left-radius', t, important)
+    emit(out, 'border-top-right-radius', r, important)
+    emit(out, 'border-bottom-right-radius', b, important)
+    emit(out, 'border-bottom-left-radius', l, important)
+  elseif name:match('^border%-%a+%-%a+%-radius$') then
+    if not length_value_ok(lower, false, false) then
+      return false
+    end
+    emit(out, name, value, important)
   elseif name == 'background' then
     return expand_background(out, value, important)
   elseif name == 'background-color' or name == 'color' then

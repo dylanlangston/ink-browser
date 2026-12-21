@@ -198,8 +198,15 @@ local lists = parse([[
 ]])
 check(has_text(lists, '• First item'), 'unordered bullet once')
 check(has_text(lists, 'Nested item'), 'nested list item rendered')
-check(has_text(lists, 'Name | Year'), 'table cells separated')
-check(has_text(lists, 'Browser | 1990'), 'table row rendered')
+check(has_text(lists, 'Name Year'), 'table cells separated with spacing')
+check(has_text(lists, 'Browser 1990'), 'table row rendered')
+check(not has_text(lists, ' | '), 'table cells do not render pipe separators')
+local sparse = parse([[<main><table>
+<tr><td>1.</td><td></td><td>Story title</td></tr>
+<tr><td></td><td></td><td>Subtext only</td></tr>
+</table></main>]])
+check(has_text(sparse, '1. Story title'), 'empty table cells do not leave stray separators')
+check(has_text(sparse, 'Subtext only'), 'row text after empty cells starts cleanly')
 
 local sibling_css = parse([[
 <style>.lead + span { display: none }</style>
@@ -334,6 +341,78 @@ local css_sel = parse([[
 check(has_text(css_sel, 'Selector target'), 'visible selector text kept')
 check(not has_text(css_sel, 'hidden descendant'), 'descendant selector hides text')
 check(not has_text(css_sel, 'hidden attribute'), 'attribute selector hides text')
+
+local external = parse(
+  [[
+<html><head>
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/print.css" media="print">
+</head><body><main>
+<p class="hide">Hidden by external</p>
+<p class="show">Shown external</p>
+<span class="stack">Blocked span</span>
+<a class="plain" href="/next">Plain link</a>
+<form action="/search">
+<select name="kl"><option value="">All Regions</option><option value="us" selected>United States</option></select>
+<select name="df"><option>Any Time</option><option>Past Year</option></select>
+<input type="submit" value="Go">
+</form>
+</main></body></html>
+]],
+  'https://example.org/page',
+  {
+    stylesheets = {
+      ['https://example.org/site.css'] = '@media screen and (max-width: 700px) { .hide { display: none } .show { font-size: 11pt } a.plain { text-decoration: none } .stack { display: block } }',
+      ['https://example.org/print.css'] = '.show { display: none }',
+    },
+    viewport_w = 480,
+    viewport_h = 800,
+  }
+)
+check(has_text(external, 'Shown external'), 'external stylesheet media rule renders matching content')
+check(not has_text(external, 'Hidden by external'), 'external stylesheet hides content at matching width')
+local blocked_line = line_with(external, 'Blocked span')
+local plain_line = line_with(external, 'Plain link')
+check(
+  blocked_line and plain_line and blocked_line ~= plain_line,
+  'display block from external CSS breaks the line'
+)
+local show_line = line_with(external, 'Shown external')
+eq(show_line.font, 'small', 'pt font size from external CSS maps to small font')
+local plain_underline
+for _, l in ipairs(external.lines) do
+  if l.text and l.text:find('Plain link', 1, true) then
+    for _, link in ipairs(l.links or {}) do
+      if link.href == 'https://example.org/next' then
+        plain_underline = link.underline
+      end
+    end
+  end
+end
+eq(plain_underline, false, 'text-decoration none removes link underline')
+check(has_text(external, 'United States'), 'selected option label renders')
+check(has_text(external, 'Any Time'), 'first option label renders when none selected')
+check(not has_text(external, 'All Regions'), 'unselected options do not render')
+local external_submit
+for _, l in ipairs(external.lines) do
+  for _, link in ipairs(l.links or {}) do
+    if link.submit then
+      external_submit = link
+    end
+  end
+end
+check(external_submit ~= nil, 'submit control still works with external CSS')
+eq(external_submit.submit.form.defaults.kl, 'us', 'selected option value stays in form defaults')
+
+local cell_styles = parse([[
+<style>td { font-size: 9pt } a.big { font-size: 32px }</style>
+<main><table>
+<tr><td>Cell text</td></tr>
+<tr><td><a class="big" href="/big">Big link</a></td></tr>
+</table></main>
+]])
+eq(line_with(cell_styles, 'Cell text').font, 'small', 'table cell CSS font applies')
+eq(line_with(cell_styles, 'Big link').font, 'large', 'inline CSS font updates the row layout font')
 
 local progress_counts = {}
 local huge_text = string.rep('word ', 2400)

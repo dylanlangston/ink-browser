@@ -86,6 +86,18 @@ function Layout:has_block()
   return self.block ~= nil
 end
 
+function Layout:set_font(font_name)
+  if self.block then
+    self.block.font = font_name or default_font(self.block.kind)
+  end
+end
+
+function Layout:space()
+  if self.width > 0 then
+    self.pending_space = true
+  end
+end
+
 function Layout:begin_block(kind, opts, owner)
   if self.block then
     self:end_block()
@@ -125,17 +137,33 @@ function Layout:end_block()
   self.after_break = false
 end
 
-local function push_seg(self, text, href, width, download, submit)
+local function push_seg(self, text, href, width, download, submit, underline)
   if text == '' then
     return
   end
+  if underline == nil then
+    underline = true
+  end
   local segs = self.segs
   local last = segs[#segs]
-  if last and last.href == href and last.download == download and last.submit == submit then
+  if
+    last
+    and last.href == href
+    and last.download == download
+    and last.submit == submit
+    and last.underline == underline
+  then
     last.text = last.text .. text
     last.w = last.w + width
   else
-    segs[#segs + 1] = { text = text, href = href, w = width, download = download, submit = submit }
+    segs[#segs + 1] = {
+      text = text,
+      href = href,
+      w = width,
+      download = download,
+      submit = submit,
+      underline = underline,
+    }
   end
   self.width = self.width + width
 end
@@ -166,6 +194,7 @@ function Layout:flush_line()
         href = seg.href,
         download = seg.download,
         submit = seg.submit,
+        underline = seg.underline,
       }
     end
     at = at + seg.w
@@ -192,7 +221,7 @@ function Layout:flush_line()
   self.after_break = false
 end
 
-function Layout:add_token(token, href, download, submit)
+function Layout:add_token(token, href, download, submit, underline)
   if token == '' then
     return
   end
@@ -221,14 +250,14 @@ function Layout:add_token(token, href, download, submit)
     tw = self:measure(font_name, token)
   end
   if self.width + tw <= avail then
-    push_seg(self, trial, href, tw, download, submit)
+    push_seg(self, trial, href, tw, download, submit, underline)
     return
   end
   local function emit(text, w)
     if text == '' then
       return
     end
-    push_seg(self, text, href, w, download, submit)
+    push_seg(self, text, href, w, download, submit, underline)
   end
   local chunk, chunk_w = '', 0
   local function each_char(s)
@@ -264,7 +293,7 @@ function Layout:add_token(token, href, download, submit)
   end
 end
 
-function Layout:add_text(text, href, download, submit)
+function Layout:add_text(text, href, download, submit, underline)
   if type(text) ~= 'string' or text == '' then
     return
   end
@@ -278,7 +307,7 @@ function Layout:add_text(text, href, download, submit)
     if ts > at then
       self.pending_space = true
     end
-    self:add_token(text:sub(ts, te), href, download, submit)
+    self:add_token(text:sub(ts, te), href, download, submit, underline)
     at = te + 1
   end
 end

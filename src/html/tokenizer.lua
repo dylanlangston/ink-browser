@@ -104,6 +104,7 @@ local KEEP_ATTRS = {
   ['aria-label'] = true,
   data = true,
   rel = true,
+  media = true,
   align = true,
   valign = true,
   clear = true,

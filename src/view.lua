@@ -375,7 +375,11 @@ local function draw_rich(g, fonts, doc)
       local x, y = op_x(op), top + sy(op.y) - shifted(op)
       local w, h = sw(op.w), sw(op.h)
       if y + h >= top and y <= top + content_h and x + w >= 0 and x <= S.w then
-        g:rect(x, y, w, h, { fill = true, color = op.color })
+        local opts = { fill = true, color = op.color }
+        if op.radius and op.radius > 0 then
+          opts.radius = math.max(1, math.floor(op.radius * scale + 0.5))
+        end
+        g:rect(x, y, w, h, opts)
       end
     elseif op.kind == 'pattern' then
       local x, y = op_x(op), top + sy(op.y) - shifted(op)
@@ -451,11 +455,12 @@ local function draw_rich(g, fonts, doc)
       local x, y = op_x(op), top + sy(op.y) - shifted(op)
       local w, h = sw(op.w), sw(op.h)
       if y + h >= top and y <= top + content_h and x + w >= 0 and x <= S.w then
-        local opts
+        local opts = { line_width = math.max(1, math.floor((op.line_width or 1) * scale + 0.5)) }
         if op.color ~= nil then
-          opts = { line_width = 1, color = op.color }
-        else
-          opts = { line_width = 1 }
+          opts.color = op.color
+        end
+        if op.radius and op.radius > 0 then
+          opts.radius = math.max(1, math.floor(op.radius * scale + 0.5))
         end
         g:rect(x, y, w, h, opts)
       end
@@ -516,7 +521,9 @@ local function draw_content(g, fonts, doc)
           local uy = sy + math.max(12, (line.line_height or 24) - 4)
           for _, l in ipairs(line.links) do
             local link_x = l.x - scroll_x
-            g:line(link_x, uy, link_x + math.max(2, l.w - 1), uy, { line_width = 1 })
+            if l.underline ~= false then
+              g:line(link_x, uy, link_x + math.max(2, l.w - 1), uy, { line_width = 1 })
+            end
             local submit = l.submit
             S.hits[#S.hits + 1] = {
               x = math.floor(link_x),

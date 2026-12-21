@@ -11,20 +11,24 @@ URL input / link
    ▼
 Browser.load ──► Net.get (redirects, busy retries, saved response)
    │
-   ▼  p_<n>.tmp (up to 8 MB; pages still cap at 2 MB after classification)
+   ▼  p_<n>.tmp (up to 8 MB; pages cap at 8 MB after classification)
    │
    ├─ if attachment or non-renderable content type:
    │    Downloads.save ──► d_<n>.tmp copied in 32 KB chunks to a sanitized
    │    name in ctx.files; temp and partial destinations cleaned on error/cancel
    │
-   ├─ if HTML <= 256 KB and contains <script>:
+   ├─ if HTML <= 512 KB:
+   │    linked stylesheets: up to 4 fetched via saved-file network path
+   │    (128 KB each / 256 KB total), media-matched to the page viewport
+   │
+   ├─ if HTML <= 512 KB and contains <script>:
    │    DOM.build ──► JSVM (bytecode compile + sliced execution)
    │       ├─ inline scripts, modules + adblock-filtered external scripts
    │       ├─ modern JS subset, async/await, modules + DOM APIs/events/forms
    │       ├─ WebState storage/cookies/cache/charset + fetch/XHR
    │       └─ mutated DOM serialized back to HTML
    │
-   ├─ else if HTML <= 128 KB and a <style> block uses CSS box/table/
+   ├─ else if HTML <= 512 KB and a <style> block uses CSS box/table/
    │    position/flex/grid rules:
    │    DOM.build ──► CSSLayout.build
    │       ├─ CSS style tree (cascade, shorthands, units, error recovery)
@@ -33,10 +37,10 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    │
    ▼
 Parser.parse (streaming fallback)
-   ├─ prescan: collect <style> blocks + detect <main>
+   ├─ prescan: collect <style> blocks, linked stylesheets + detect <main>
    ├─ Tokenizer.run: streaming tokens in 32 KB buffers
    ├─ Adblock.match / Adblock.hidden: skip ad images and ad containers
-   ├─ CSS.decls: shared selector engine + small stylesheet cascade
+   ├─ CSS.decls: shared selector engine + small media-aware stylesheet cascade
    ├─ Layout: wrap words into positioned lines, link spans, image boxes
    └─ on_progress: throttled partial snapshots while long pages parse
    │
@@ -98,7 +102,9 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   retry timer, manual redirect handling, per-host User-Agent selection (mobile
   by default, desktop override), saved-file size checks, response charset
   decoding, persistent HTTP cache (validators plus `Cache-Control: max-age`
-  freshness), cookies, error mapping and cancellation.
+  freshness), cookies, error mapping and cancellation. The disk cache keeps up
+  to 32 entries / 8 MB each / 32 MB total; bodies larger than 128 KB are
+  stored and replayed through saved files rather than held in RAM.
   **`src/http_cache*.lua`**, **`src/cookies*.lua`**, **`src/charset.lua`**,
   **`src/web_state*.lua`**, **`src/web_fetch.lua`**, **`src/web_xhr.lua`** and
   **`src/web_client.lua`** hold the cache index/body, cookie parser/store, text
@@ -162,8 +168,11 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   text/search inputs, selected `<option>`), keeps an ancestor stack for full
   selector matching and special-cases `<pre>`, lists and tables.
 - **`src/layout.lua`** does the word wrapping and stores only positioned lines
-  and compact link spans. Long tokens are split at UTF-8 boundaries; images
-  reserve fixed boxes so loading does not reflow text.
+  and compact link spans (with per-link underline state). Long tokens are split
+  at UTF-8 boundaries; images reserve fixed boxes so loading does not reflow
+  text. **`src/html/parser.lua`** prescans inline and linked stylesheets
+  (`src/css_media.lua`) and `src/external_css.lua` scans bounded linked
+  stylesheet references for the browser to fetch.
 - **`src/images.lua`** downloads image URLs sequentially (or decodes data
   URIs locally), decodes JPEG/PNG/BMP up to 512 KB input natively at the layout
   box size (capped at 480 px), handles WebP/GIF with the Lua codecs and
@@ -204,10 +213,10 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a compact entry chunk (`build/index.lua`, ~221 KB minified)
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~225 KB minified)
 plus four lazy modules: `build/lazy_web.lua` containing the rich CSS pipeline
-(`css_values`, `css_style`, `css_inline`, `css_flex`, `css_grid`, `css_box`,
-`css_paint`, `css_layout`) and SVG/PNG CSS image decoders,
+(`css_media`, `css_values`, `css_color`, `css_style`, `css_inline`, `css_flex`,
+`css_grid`, `css_box`, `css_paint`, `css_layout`) and SVG/PNG CSS image decoders,
 `build/lazy_js.lua` containing the JS compiler/VM/DOM and web fetch/XHR bridge,
 `build/lazy_codec.lua` containing the JPEG/PNG/GIF/WebP/BMP streaming decoders
 and PNG encoder, and `build/lazy_ui.lua` containing Settings/Diagnostics/History/
@@ -256,10 +265,15 @@ links and image/control hit regions by `S.scroll_x`; fixed ops stay anchored.
 
 ## Rich CSS layout
 
-The rich path is selected only for pages up to 128 KB whose `<style>` block
+The rich path is selected only for pages up to 512 KB whose `<style>` block
 uses a CSS box/table/position/background property (or whose inline style uses
 `float`/`position`); normal, scripted and large pages keep the streaming text
-renderer.
+renderer. Linked stylesheets are fetched for pages up to 512 KB (up to 4
+sheets, 128 KB each, 256 KB total) and applied in document order by both
+renderers; width/height/orientation/device-pixel-ratio and optional
+prefers-color-scheme media queries are evaluated against the current viewport.
+Streaming CSS also applies `display: block`, `text-decoration`, viewport media
+rules, relative `pt`/`%` font sizes and selected `<option>` labels.
 
 - **Viewport and scaling:** layout starts from the 480 px device width (the
   content area is 480×736 below the 64 px top bar). If fixed content plus its
@@ -300,17 +314,29 @@ renderer.
   fill/stroke/opacity; alpha-composited RGBA pixels are luminance-mapped to
   monochrome. Text, gradients, filters, CSS and external resources are not
   painted. SVG elements in the DOM still act as namespace/context APIs.
-- **Monochrome mapping:** colours are converted to luminance and an ink
-  density from 0 to 100. Density ≤ 4 paints an explicit paper fill (`color=0`,
-  needed for Acid1's white body over its blue canvas); density ≥ 96 paints
-  solid ink (`color=15`); intermediate colours use `g:pattern` ordered dither
-  at that density (Acid1 blue/red/yellow become dense/dark/light patterns).
-  Image pixels are quantised to paper/ink/three dither levels so Acid2's
-  green eyes, white highlights and outline remain legible; light text uses
-  paper ink, dark text uses default ink. The canvas proxy and host dark mode
-  invert paper/ink through the existing `color=0`/`color=15` conventions.
-  Pixel colours, font rasterization and native form-widget art are therefore
-  not matched literally.
+- **Monochrome mapping:** `src/css_color.lua` converts sRGB colours to linear
+  relative luminance (alpha composited over paper) and WCAG contrast ratios,
+  then maps them to an ink density from 0 to 100. Colours on the 4-bit RGB
+  grid (each channel on a 1/15 step) snap to the 16-level gray palette and a
+  matching 16-step dither density; other colours use continuous half-toning.
+  Text-bearing backgrounds are adjusted to keep at least 4.5:1 contrast
+  against the inherited text colour (light text darkens mid-tone backgrounds,
+  dark text keeps them light). Density ≤ 4 paints an explicit paper fill
+  (`color=0`, needed for Acid1's white body over its blue canvas); density
+  ≥ 96 paints solid ink (`color=15`); intermediate colours use `g:pattern`
+  ordered dither at that density (Acid1 blue/red/yellow become dense/dark/
+  light patterns). Image pixels are quantised to paper/ink/three dither
+  levels so Acid2's green eyes, white highlights and outline remain legible;
+  light text uses paper ink, dark text uses default ink. The canvas proxy and
+  host dark mode invert paper/ink through the existing `color=0`/`color=15`
+  conventions. Pixel colours, font rasterization and native form-widget art
+  are therefore not matched literally.
+- **Rounded edges:** `border-radius` and corner radius properties are parsed
+  (px/em/rem/% lengths, clamped to half the border box). Uniform rounded
+  backgrounds paint a rounded host `rect` with radius; patterned backgrounds
+  use bounded horizontal corner strips over the rounded paper underlay;
+  uniform rounded borders and inline form/button controls emit rounded
+  outline ops. Non-uniform borders fall back to the existing quads.
 - **Reference chrome difference:** the Acid1 reference image is a 531×501
   browser window with a 525×429 content area. Ink Browser has a 480×800
   screen minus its own top bar, so the Acid1 document is scaled to 480 px wide
@@ -331,27 +357,29 @@ renderer.
   skip only the 2 px placeholder filter.
 - CSS is evaluated in a prescan so styles that appear after `<main>` (common
   in server-rendered portals) still apply to elements earlier in the document.
-- Pages with scripts use the DOM path only up to 256 KB; larger pages keep the
+- Pages with scripts use the DOM path only up to 512 KB; larger pages keep the
   fast streaming path. Script caps: 192 KB per script, 12 scripts and 200 KB
   total per page, 80k bytecode instructions compiled, 1M VM steps per script,
-  400 timer callbacks and 128 DOM re-renders. DOM pages use the bounded
+  400 timer callbacks and 256 DOM re-renders. DOM pages use the bounded
   builder (3500 nodes, 128 KB text) and support storage/cookies/cache/charset
   plus fetch/XHR through the same sliced task and re-render lifecycle.
-  Streaming pages emit throttled `on_progress` snapshots (48 new lines or
-  250 ms, capped at 32 per page) while parsing so `S.doc` paints partial
-  content before `page: ready` without exhausting memory on long documents.
+  Streaming pages emit throttled `on_progress` snapshots (browser snapshots
+  after 48 new lines or 250 ms, parser callback cap 64 per page) while parsing
+  so `S.doc` paints partial content before `page: ready` without exhausting
+  memory on long documents.
   Desktop-site documents record `viewport_w` (1024px, or up to
   2048px for overflowed rich CSS) and are panned with `S.scroll_x`; rich layout
   keeps content at scale 1 up to the cap instead of shrinking to 480px.
 - Rich CSS layout uses the bounded DOM builder (3500 nodes, 128 KB text) and
   caps stylesheets at 192 rules / 64 KB, declarations at 96 per block, boxes
   at 4096, floats and positioned boxes at 256, lines at 4096, PNG data-URI
-  decode at 8192 pixels / 256 KB inflated and draw ops at 8000. It does not
-  fetch linked stylesheets or external background images; tables cover the
-  Acid2 row/cell/anonymous-cell cases rather than full column-spanning table
-  algorithms; inline replaced images are PNG data URIs; flex/grid/masonry and
-  SVG painting use the bounded subsets above; CSS3 media queries and full
-  selector coverage are not implemented. Progressive snapshots are capped by
+  decode at 8192 pixels / 256 KB inflated and draw ops at 8000. It applies
+  fetched linked stylesheets within the browser's sheet/count/size caps and the
+  bounded media-query subset, but does not fetch external background images;
+  tables cover the Acid2 row/cell/anonymous-cell cases rather than full
+  column-spanning table algorithms; inline replaced images are PNG data URIs;
+  flex/grid/masonry and SVG painting use the bounded subsets above; full CSS3
+  selector coverage is not implemented. Progressive snapshots are capped by
   the same layout limits and only run on the streaming path.
 - Acid1 (`http://acid1.acidtests.org/`, W3C test5526c) is covered by
   `fixtures/acid1.html`, geometry assertions in `tests/test_css_layout.lua`
@@ -363,6 +391,6 @@ renderer.
   executed in document order, after adblock filtering; syntax/runtime errors
   are logged and skipped.
 - The Acid3 suite executes and currently scores 61/100 in the host harness
-  (60/100 on the XTOS 26121904 QEMU firmware with the 128-re-render cap,
+  (60/100 on the XTOS 26121904 QEMU firmware with the raised 256-re-render cap,
   41 re-renders); the remaining DOM/CSSOM/SVG and layout surface is documented
   in the README.

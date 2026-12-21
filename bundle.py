@@ -9,12 +9,12 @@ ORDER = [
     'data', 'i18n', 'theme',
     'url', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
     'cookies/parse', 'cookies/store', 'cookies', 'web_storage',
-    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css', 'layout', 'html/parser',
+    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'bookmarks', 'html/entities', 'html/tokenizer', 'css_selector', 'css_media', 'css', 'external_css', 'layout', 'html/parser',
     'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/loading', 'ui/placeholder', 'ui/icons', 'view', 'ui/canvas', 'main',
 ]
 LAZY_WEB = [
-    'image/chars', 'css_values', 'image/svg', 'css_image', 'css_style', 'css_inline',
-    'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout',
+    'css_media', 'image/chars', 'css_values', 'image/svg', 'css_image', 'css_color', 'css_style',
+    'css_inline', 'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout',
 ]
 LAZY_JS = [
     'js/values', 'js/regex', 'js/url_builtins', 'js/builtins_extra', 'js/builtins',

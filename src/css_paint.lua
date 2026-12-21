@@ -1,5 +1,6 @@
 local Values = dofile('src/css_values.lua')
 local Image = dofile('src/css_image.lua')
+local Color = dofile('src/css_color.lua')
 
 local Paint = {}
 
@@ -13,51 +14,52 @@ local function push(ops, op)
 end
 
 local function shade(color)
-  if not color then
-    return nil
-  end
-  local a = color.a or 1
-  if a <= 0 then
-    return nil
-  end
-  local lum = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
-  if a < 1 then
-    lum = lum * a + (1 - a)
-  end
-  local density = math.floor((1 - lum) * 100 + 0.5)
-  if density < 0 then
-    density = 0
-  elseif density > 100 then
-    density = 100
-  end
-  return density
+  return Color.density(color)
 end
 
 local function snap(v)
   return math.floor(v + 0.5)
 end
 
-local function add_fill(ops, color, x, y, w, h, fixed)
-  if not color or w <= 0 or h <= 0 then
+local function rounded_pattern(ops, d, x, y, w, h, radius, fixed)
+  local r = math.max(0, math.min(radius, math.floor(math.min(w, h) / 2)))
+  if r <= 0 then
+    push(ops, { kind = 'pattern', x = x, y = y, w = w, h = h, density = d, fixed = fixed })
     return
   end
-  local d = shade(color)
-  if not d then
-    return
+  local step = math.max(1, math.ceil(r / 8))
+  local function inset(dy)
+    local rr = r - dy - 0.5
+    if rr <= 0 then
+      return 0
+    end
+    return r - math.sqrt(math.max(0, r * r - rr * rr))
   end
-  local rx = snap(x)
-  local ry = snap(y)
-  local rw = math.max(1, snap(w))
-  local rh = math.max(1, snap(h))
-  if d >= 5 and d <= 95 then
-    push(ops, { kind = 'fill', x = rx, y = ry, w = rw, h = rh, color = 0, fixed = fixed })
-    push(ops, { kind = 'pattern', x = rx, y = ry, w = rw, h = rh, density = d, fixed = fixed })
-  else
-    push(ops, { kind = 'fill', x = rx, y = ry, w = rw, h = rh, color = d >= 96 and 15 or 0, fixed = fixed })
+  local function strip(sy, sh, edge)
+    local ix = math.floor(inset(edge) + 0.5)
+    local sw = w - ix * 2
+    if sw > 0 then
+      push(ops, { kind = 'pattern', x = x + ix, y = sy, w = sw, h = sh, density = d, fixed = fixed })
+    end
+  end
+  local top = 0
+  while top < r do
+    local rows = math.min(step, r - top)
+    strip(y + top, rows, top + rows - 1)
+    top = top + rows
+  end
+  if h - 2 * r > 0 then
+    push(ops, { kind = 'pattern', x = x, y = y + r, w = w, h = h - 2 * r, density = d, fixed = fixed })
+  end
+  local bottom = 0
+  while bottom < r do
+    local rows = math.min(step, r - bottom)
+    strip(y + h - bottom - rows, rows, bottom + rows - 1)
+    bottom = bottom + rows
   end
 end
 
-local function add_density(ops, d, x, y, w, h, fixed)
+local function add_density(ops, d, x, y, w, h, fixed, radius)
   if not d or w <= 0 or h <= 0 then
     return
   end
@@ -65,12 +67,30 @@ local function add_density(ops, d, x, y, w, h, fixed)
   local ry = snap(y)
   local rw = math.max(1, snap(w))
   local rh = math.max(1, snap(h))
+  local r = radius and radius > 0 and math.max(1, math.min(snap(radius), math.floor(math.min(rw, rh) / 2)))
+    or 0
   if d >= 5 and d <= 95 then
-    push(ops, { kind = 'fill', x = rx, y = ry, w = rw, h = rh, color = 0, fixed = fixed })
-    push(ops, { kind = 'pattern', x = rx, y = ry, w = rw, h = rh, density = d, fixed = fixed })
+    push(ops, { kind = 'fill', x = rx, y = ry, w = rw, h = rh, color = 0, radius = r, fixed = fixed })
+    rounded_pattern(ops, d, rx, ry, rw, rh, r, fixed)
   else
-    push(ops, { kind = 'fill', x = rx, y = ry, w = rw, h = rh, color = d >= 96 and 15 or 0, fixed = fixed })
+    push(ops, {
+      kind = 'fill',
+      x = rx,
+      y = ry,
+      w = rw,
+      h = rh,
+      color = d >= 96 and 15 or 0,
+      radius = r,
+      fixed = fixed,
+    })
   end
+end
+
+local function add_fill(ops, color, x, y, w, h, fixed, radius)
+  if not color or w <= 0 or h <= 0 then
+    return
+  end
+  add_density(ops, shade(color), x, y, w, h, fixed, radius)
 end
 
 local function clip_rect(clip, x, y, w, h)
@@ -87,22 +107,15 @@ local function clip_rect(clip, x, y, w, h)
   return x0, y0, x1 - x0, y1 - y0
 end
 
-local function add_fill_clipped(ops, color, x, y, w, h, clip, fixed)
+local function add_fill_clipped(ops, color, x, y, w, h, clip, fixed, radius)
   local cx, cy, cw, ch = clip_rect(clip, x, y, w, h)
   if cx then
-    add_fill(ops, color, cx, cy, cw, ch, fixed)
+    add_fill(ops, color, cx, cy, cw, ch, fixed, radius)
   end
 end
 
 local function text_color(color)
-  if not color or (color.a or 1) <= 0 then
-    return nil
-  end
-  local lum = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
-  if lum > 0.6 then
-    return 0
-  end
-  return nil
+  return Color.text_ink(color)
 end
 
 local function border_color(style, side)
@@ -123,6 +136,43 @@ end
 
 local function border_h(box)
   return box.b.top + box.p.top + box.h + box.p.bottom + box.b.bottom
+end
+
+local function radius_length(raw, base, font_size)
+  if not raw then
+    return 0
+  end
+  local text = tostring(raw):lower()
+  if text == '' or text == '0' then
+    return 0
+  end
+  local pct = text:match('^([+-]?%d*%.?%d+)%%$')
+  if pct then
+    return base * (tonumber(pct) or 0) / 100
+  end
+  local v = Values.compute_length(text, font_size, font_size, base, false)
+  return type(v) == 'number' and v or 0
+end
+
+local function style_radius(style, w, h)
+  if not style or w <= 0 or h <= 0 then
+    return 0
+  end
+  local base = math.min(w, h)
+  local font_size = style.font_size or 16
+  local r1 = radius_length(style.border_top_left_radius, base, font_size)
+  local r2 = radius_length(style.border_top_right_radius, base, font_size)
+  local r3 = radius_length(style.border_bottom_right_radius, base, font_size)
+  local r4 = radius_length(style.border_bottom_left_radius, base, font_size)
+  local r = math.min(r1, r2, r3, r4)
+  if r <= 0 then
+    return 0
+  end
+  return math.min(r, math.floor(base / 2))
+end
+
+local function box_radius(box)
+  return style_radius(box.style, border_w(box), border_h(box))
 end
 
 local function add_quad(ops, color, poly, clip, fixed)
@@ -215,6 +265,28 @@ local function paint_borders(ops, box, clip, fixed)
       end
     end
   end
+  local radius = box_radius(box)
+  local unclipped = not clip
+    or (bx >= clip.x and by >= clip.y and bx + bw <= clip.x + clip.w and by + bh <= clip.y + clip.h)
+  if all_same and radius > 0 and unclipped then
+    local color = border_color(box.style, 'top')
+    local width = math.max(1, snap(bl))
+    local op = {
+      kind = 'outline',
+      x = snap(bx),
+      y = snap(by),
+      w = math.max(1, snap(bw)),
+      h = math.max(1, snap(bh)),
+      line_width = width,
+      radius = math.max(1, snap(radius)),
+      fixed = fixed,
+    }
+    if Color.is_light(color) then
+      op.color = 0
+    end
+    push(ops, op)
+    return
+  end
   if all_same then
     local color = border_color(box.style, 'top')
     add_fill_clipped(ops, color, bx, by, bw, bt, clip, fixed)
@@ -297,8 +369,15 @@ end
 local function paint_background(ops, box, clip, fixed, ctx)
   local s = box.style
   local bw, bh = border_w(box), border_h(box)
+  local radius = box_radius(box)
   if s.background_color then
-    add_fill_clipped(ops, s.background_color, box.x, box.y, bw, bh, clip, fixed)
+    local fg = box.lines and #box.lines > 0 and s.color or nil
+    local d = Color.background_density(s.background_color, fg)
+    local cx, cy, cw, ch = clip_rect(clip, box.x, box.y, bw, bh)
+    if cx and d then
+      local inside = not clip or (cx == box.x and cy == box.y and cw == bw and ch == bh)
+      add_density(ops, d, cx, cy, cw, ch, fixed, inside and radius or 0)
+    end
   end
   if s.background_image then
     local img = Image.decode_data_uri(s.background_image)
@@ -307,7 +386,7 @@ local function paint_background(ops, box, clip, fixed, ctx)
       if avg then
         local repeat_ = s.background_repeat or 'repeat'
         if repeat_ == 'repeat' then
-          add_fill_clipped(ops, avg, box.x, box.y, bw, bh, clip, fixed)
+          add_fill_clipped(ops, avg, box.x, box.y, bw, bh, clip, fixed, radius)
         else
           local area_w, area_h = bw, bh
           if s.background_attachment == 'fixed' then
@@ -510,12 +589,15 @@ local function paint_box_lines(box, ops, fixed, clip, ctx)
               end
               push(ops, op)
             else
+              local h = math.max(1, snap(run.h or 12))
+              local w = math.max(1, snap(run.w))
               local op = {
                 kind = 'outline',
                 x = snap(run.x),
                 y = snap(line.y + (line.h - (run.h or 12)) / 2),
-                w = math.max(1, snap(run.w)),
-                h = math.max(1, snap(run.h or 12)),
+                w = w,
+                h = h,
+                radius = style_radius(run.style, w, h),
                 fixed = fixed,
               }
               if tc ~= nil then

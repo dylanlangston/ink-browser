@@ -1,0 +1,45 @@
+local Color = dofile('src/css_color.lua')
+
+local function col(r, g, b, a)
+  return { r = r, g = g, b = b, a = a or 1 }
+end
+
+local white = col(1, 1, 1)
+local black = col(0, 0, 0)
+local gray = col(128 / 255, 128 / 255, 128 / 255)
+local yellow = col(1, 255 / 255, 0)
+local amber = col(1, 204 / 255, 0)
+local blue = col(0, 0, 1)
+local red = col(1, 0, 0)
+local non4 = col(30 / 255, 45 / 255, 60 / 255)
+
+check(math.abs(Color.luminance(white) - 1) < 0.0001, 'white linear luminance is 1')
+check(Color.luminance(black) == 0, 'black linear luminance is 0')
+check(math.abs(Color.luminance(gray) - 0.2159) < 0.002, 'mid gray uses sRGB linear luminance')
+check(Color.contrast(black, white) > 20.9, 'black on white has maximum contrast')
+check(math.abs(Color.contrast(gray, white) - 3.95) < 0.1, 'mid gray contrast matches WCAG')
+
+check(Color.is_4bit(white), 'white is a 4-bit palette color')
+check(Color.is_4bit(amber), 'amber is a 4-bit palette color')
+check(Color.is_4bit(blue), 'blue is a 4-bit palette color')
+check(not Color.is_4bit(gray), 'plain 8-bit gray is not a 4-bit palette color')
+check(not Color.is_4bit(non4), 'arbitrary 8-bit color is not a 4-bit palette color')
+eq(Color.gray_level(white), 0, 'white gray level is 0')
+eq(Color.gray_level(black), 15, 'black gray level is 15')
+eq(Color.gray_level(gray), 12, 'gray maps to nearest 4-bit level')
+
+eq(Color.density(white), 0, 'white has no ink density')
+eq(Color.density(black), 100, 'black is solid ink')
+eq(Color.density(amber), 33, '4-bit amber snaps to the 16-level density grid')
+eq(Color.density(yellow), 7, '4-bit yellow snaps to the light density grid')
+eq(Color.density(blue), 93, '4-bit blue snaps to a dense pattern')
+eq(Color.density(col(1, 0, 0, 0)), nil, 'transparent color has no density')
+
+eq(Color.background_density(black, white), 100, 'white text on black keeps solid background')
+eq(Color.background_density(white, black), 0, 'black text on white keeps paper background')
+check(Color.background_density(amber, white) >= 82, 'light text darkens a mid-tone background')
+check(Color.background_density(amber, black) <= 82, 'dark text keeps a mid-tone background light')
+eq(Color.background_density(amber, nil), 33, 'empty boxes keep their normal density')
+eq(Color.text_ink(white), 0, 'light CSS text maps to paper ink')
+eq(Color.text_ink(black), nil, 'dark CSS text maps to default ink')
+eq(Color.text_ink(red), nil, 'saturated dark text uses default ink')

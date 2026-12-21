@@ -5,7 +5,7 @@ local Layout = {}
 
 function Layout.build(doc, fonts, width, height, opts)
   opts = opts or {}
-  local built = Box.build(doc, fonts, width, height, 1)
+  local built = Box.build(doc, fonts, width, height, 1, opts)
   local content_w = math.max(width, built.box_max_x or width)
   local limit = width
   if opts.allow_overflow then
@@ -16,7 +16,7 @@ function Layout.build(doc, fonts, width, height, opts)
     scale = math.max(0.1, limit / content_w)
   end
   if scale < 1 then
-    built = Box.build(doc, fonts, width, height, scale)
+    built = Box.build(doc, fonts, width, height, scale, opts)
   end
   local html = built.html
   local max_x = built.max_x or width

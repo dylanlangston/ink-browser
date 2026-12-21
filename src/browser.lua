@@ -23,13 +23,15 @@ local LOG = dofile('src/log.lua')
 local I18N = dofile('src/i18n.lua')
 local THEME = dofile('src/theme.lua')
 local Charset = dofile('src/charset.lua')
+local ExternalCSS = dofile('src/external_css.lua')
 
 local Browser = {}
 
 Browser.HOME = 'https://m.wikipedia.com/'
-Browser.MAX_PAGE_BYTES = 2097152
+Browser.MAX_PAGE_BYTES = 8 * 1024 * 1024
+Browser.MAX_RICH_BYTES = 512 * 1024
 Browser.MAX_HISTORY = 50
-Browser.MAX_JS_PAGE_BYTES = 262144
+Browser.MAX_JS_PAGE_BYTES = 524288
 Browser.MAX_SCRIPT_BYTES = 196608
 Browser.MAX_TOTAL_SCRIPT_BYTES = 204800
 Browser.MAX_SCRIPTS = 12
@@ -37,7 +39,7 @@ Browser.MAX_SCRIPT_INSTRUCTIONS = 80000
 Browser.MAX_SCRIPT_STEPS = 1000000
 Browser.MAX_TIMER_RUNS = 400
 Browser.MAX_TIMER_FIRES = 160
-Browser.MAX_RERENDERS = 128
+Browser.MAX_RERENDERS = 256
 Browser.DESKTOP_WIDTH = 1024
 Browser.DESKTOP_MAX_WIDTH = 2048
 
@@ -224,6 +226,78 @@ local function layout_width(url)
     return math.max(Browser.DESKTOP_WIDTH, S.width or 480)
   end
   return S.width or 480
+end
+
+local function fetch_stylesheets(filename, base)
+  local links = ExternalCSS.links(S.ctx, filename, base, {
+    width = layout_width(base),
+    height = S.height or 800,
+  })
+  if #links == 0 then
+    return nil
+  end
+  local sheets, total = {}, 0
+  for _, link in ipairs(links) do
+    if Async.cancelled() or total >= ExternalCSS.MAX_TOTAL_BYTES then
+      break
+    end
+    if
+      not (
+        Adblock.enabled(S.settings) and Adblock.match(link.url, { page_url = base, settings = S.settings })
+      )
+    then
+      counter = counter + 1
+      local tmp = 'c' .. tostring(counter % 1000) .. '.tmp'
+      local result = Async.await(function(resolve)
+        return NET.get(S.ctx, link.url, {
+          headers = { ['Accept'] = 'text/css,*/*;q=0.1' },
+          user_agent = ua_for(link.url),
+          user_agent_for = ua_for,
+          save = { to = 'files', name = tmp, keep = true, max_bytes = ExternalCSS.MAX_SHEET_BYTES + 1 },
+          timeout_ms = 8000,
+        }, function(body, err, headers, nbytes, status, final_url)
+          resolve({ err = err, headers = headers, final = final_url })
+        end)
+      end)
+      if Async.cancelled() then
+        remove(tmp)
+        return sheets
+      end
+      if not result or result.err then
+        remove(tmp)
+        LOG.debug('css', 'stylesheet fetch failed ' .. link.url .. ' ' .. tostring(result and result.err))
+      else
+        local size = 0
+        pcall(function()
+          size = tonumber(S.ctx.files:size(tmp) or 0)
+        end)
+        if
+          size > 0
+          and size <= ExternalCSS.MAX_SHEET_BYTES
+          and total + size <= ExternalCSS.MAX_TOTAL_BYTES
+        then
+          local text = read_file(tmp, size)
+          remove(tmp)
+          local charset = Charset.from_headers(result.headers)
+          if charset then
+            text = Charset.decode(text, charset)
+          end
+          sheets[link.url] = text
+          if result.final and result.final ~= link.url then
+            sheets[result.final] = text
+          end
+          total = total + size
+          LOG.debug('css', 'stylesheet ' .. link.url .. ' ' .. tostring(size) .. ' bytes')
+        else
+          remove(tmp)
+        end
+      end
+    end
+  end
+  if next(sheets) == nil then
+    return nil
+  end
+  return sheets
 end
 
 local function restore_view(previous, fallback_url)
@@ -465,6 +539,8 @@ local function schedule_rerender(page)
         max_images = 12,
         adblock = Adblock.enabled(S.settings),
         adblock_settings = S.settings,
+        stylesheets = page.stylesheets,
+        viewport_h = S.height or 800,
       })
       remove(rtmp)
       return doc
@@ -1199,6 +1275,13 @@ function Browser.load(url, opts)
         charset = Charset.sniff(head)
       end)
     end
+    local stylesheets = nil
+    if size <= Browser.MAX_RICH_BYTES then
+      stylesheets = fetch_stylesheets(temp, base)
+      if Async.cancelled() or mygen ~= gen then
+        return cleanup()
+      end
+    end
     local scripts = not S.js_off and size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp) and load_js()
     if scripts then
       local dom = DOM.build(S.ctx, temp, base, {
@@ -1211,6 +1294,7 @@ function Browser.load(url, opts)
       end
       collect_gc()
       page = prepare_js(dom, base, mygen)
+      page.stylesheets = stylesheets
       S.js_page = page
       collect_gc()
       ran = run_page_scripts(page)
@@ -1234,12 +1318,22 @@ function Browser.load(url, opts)
           LOG.debug('page', 'dom rewrite write failed')
         end
         collect_gc()
+        if page and not page_busy(page) and not (page.dom and page.dom.dirty) then
+          page.cancelled = true
+          page.dom = nil
+          page.rt = nil
+          page.web = nil
+          page.timers = {}
+          S.js_page = nil
+          page = nil
+          collect_gc()
+        end
       else
         page.cancelled = true
         S.js_page = nil
         page = nil
       end
-    elseif size <= 131072 and needs_rich_layout(temp) then
+    elseif size <= Browser.MAX_RICH_BYTES and needs_rich_layout(temp) then
       local web = Lazy.web()
       local CSSLayout = web and web.css_layout
       if CSSLayout and load_js() then
@@ -1257,6 +1351,7 @@ function Browser.load(url, opts)
         local rich = CSSLayout.build(dom, page_fonts or S.fonts, viewport_w, S.height or 800, {
           allow_overflow = desktop,
           max_width = Browser.DESKTOP_MAX_WIDTH,
+          stylesheets = stylesheets,
         })
         if Async.cancelled() or mygen ~= gen then
           return cleanup()
@@ -1329,6 +1424,8 @@ function Browser.load(url, opts)
       adblock = Adblock.enabled(S.settings),
       adblock_settings = S.settings,
       charset = charset,
+      stylesheets = stylesheets,
+      viewport_h = S.height or 800,
       on_progress = progress_cb,
     })
     if Async.cancelled() or mygen ~= gen then

@@ -79,3 +79,26 @@ local inl = CSS.inline('color:red; visibility: hidden !important; unknown: x')
 eq(inl.visibility, 'hidden', 'inline !important stripped')
 eq(inl.unknown, nil, 'irrelevant property dropped')
 eq(CSS.merge(nil, nil), nil, 'merge nil returns nil')
+
+local media = CSS.new()
+CSS.parse(
+  media,
+  '@media screen and (max-width: 700px) { .m { display: none } } @media print { .p { display: none } } @media only screen and (min-width: 300px) and (max-width: 389px) { .n { display: block } }',
+  { width = 480, height = 800 }
+)
+eq(CSS.decls(media, el('div', 'm')).display, 'none', 'media max-width applies at 480')
+eq(CSS.decls(media, el('div', 'p')), nil, 'print media skipped')
+eq(CSS.decls(media, el('div', 'n')), nil, 'media range excludes 480')
+local narrow = CSS.new()
+CSS.parse(
+  narrow,
+  '@media only screen and (min-width: 300px) and (max-width: 389px) { .n { display: block } }',
+  { width = 360, height = 800 }
+)
+eq(CSS.decls(narrow, el('div', 'n')).display, 'block', 'media range applies at 360')
+local dark = CSS.new()
+CSS.parse(dark, '@media (prefers-color-scheme: dark) { .d { display: none } }', { width = 480, height = 800 })
+eq(CSS.decls(dark, el('div', 'd')), nil, 'dark color scheme media skipped by default')
+local plain = CSS.new()
+CSS.parse(plain, 'a { text-decoration: none }', { width = 480, height = 800 })
+eq(CSS.decls(plain, el('a'))['text-decoration'], 'none', 'text-decoration kept')

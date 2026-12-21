@@ -411,6 +411,37 @@ class BrowserTest(unittest.TestCase):
         self.assertTrue(any('Hacker News' in t for t in texts), texts)
         self.assertTrue(any('comments' in t for t in texts), texts)
 
+    def test_linked_stylesheet_is_fetched_and_media_rules_apply(self):
+        css = (
+            b'@media only screen and (-webkit-min-device-pixel-ratio: 2),'
+            b' only screen and (min-device-pixel-ratio: 2) { .retina { display: none } }'
+            b'@media screen and (max-width: 700px) {'
+            b' .hide { display: none } .head { font-size: 32px } a { text-decoration: none } }'
+        )
+        page = b'''<html><head><title>Linked CSS</title>
+<link rel="stylesheet" href="/site.css"></head><body><main>
+<p class="hide">Hidden by linked CSS</p>
+<p class="retina">Retina text</p>
+<p class="head">Linked heading</p>
+<p><a href="/next">Linked link</a></p>
+</main></body></html>'''
+        requests = []
+        host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/site.css': (200, css, {'content-type': 'text/css'}),
+            'https://m.wikipedia.com/next': (
+                200,
+                b'<html><head><title>Next</title></head><body><p>Next page</p></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        }, requests))
+        self.assertIn('https://m.wikipedia.com/site.css', requests)
+        texts = host.texts()
+        self.assertNotIn('Hidden by linked CSS', ' '.join(texts))
+        self.assertTrue(any('Linked heading' in t for t in texts), texts)
+        self.assertTrue(any('Retina text' in t for t in texts), texts)
+        self.assertEqual(text_font_px(host, 'Linked heading'), 26, 'linked CSS media rule enlarges heading')
+
     def test_duckduckgo_lite_capture_and_post_search(self):
         posts = []
         results = b'<html><head><title>DDG results</title></head><body><main><p>DDG new results</p></main></body></html>'
@@ -1271,6 +1302,24 @@ class BrowserTest(unittest.TestCase):
         log = (host.sandbox / 'browser.log').read_text()
         self.assertIn('page: ready', log)
         self.assertNotIn('page: failed', log)
+
+    def test_pages_larger_than_two_megabytes_load(self):
+        padding = b'<!-- ' + (b'x' * (2 * 1024 * 1024 + 2048)) + b' -->'
+        page = (
+            b'<html><head><title>Large bytes</title></head><body>'
+            + padding
+            + b'<main><p>Large byte page loaded</p></main></body></html>'
+        )
+        self.assertGreater(len(page), 2 * 1024 * 1024)
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-bigbytes-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = Host(ROOT, work, net=router({HOME: (200, page, {'content-type': 'text/html'})}))
+        pump(host, 5000)
+        texts = host.texts()
+        self.assertTrue(any('Large byte page loaded' in t for t in texts), texts)
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('page: ready', log)
 
     def test_loading_dots_animate_and_stop_after_page_ready(self):
         host = boot(router(portal_routes()))
@@ -2676,6 +2725,32 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertEqual(host2.initial_text(), 'both.example, doubleclick.net')
         host2.cancel_text()
         host2.draw()
+
+    def test_rich_css_border_radius_and_contrast(self):
+        page = b'''<html><head><title>Rounded</title><style>
+body{margin:0}
+#card{width:200px;height:40px;border-radius:20px;background:#808080;color:#fff}
+#chip{width:96px;height:16px;border:2px solid #000;border-radius:8px}
+</style></head><body><div id="card">High contrast</div><div id="chip">Chip</div></body></html>'''
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        rects = kinds(host, 'rect')
+        self.assertTrue(
+            any(tget(c[5], 'fill', False) and int(tget(c[5], 'radius', 0)) == 20 for c in rects),
+            rects,
+        )
+        self.assertTrue(
+            any(
+                tget(c[5], 'line_width', 0) == 2 and int(tget(c[5], 'radius', 0)) == 8
+                for c in rects
+            ),
+            rects,
+        )
+        patterns = kinds(host, 'pattern')
+        self.assertTrue(
+            any(int(tget(c[5], 'density', 0)) >= 82 and int(c[3]) <= 220 and int(c[4]) <= 120 for c in patterns),
+            patterns,
+        )
+        self.assertTrue(any('High contrast' in t for t in host.texts()))
 
     def test_acid1_css_layout_renders_boxes_floats_and_links(self):
         requests = []

@@ -1144,8 +1144,12 @@ local function text_content(node)
   return table.concat(parts)
 end
 
-function Box.build(doc, fonts, width, height, text_scale)
-  local styles, pseudos = Style.compute_tree(doc)
+function Box.build(doc, fonts, width, height, text_scale, opts)
+  local styles, pseudos = Style.compute_tree(doc, {
+    width = width,
+    height = height,
+    stylesheets = opts and opts.stylesheets,
+  })
   local root = build_boxes(doc, styles, pseudos, doc.base, { n = 0 }, nil)
   local html_box = find_tag(root, 'html')
   if not html_box then

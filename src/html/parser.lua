@@ -1,6 +1,8 @@
 -- Streaming HTML to document layout, with a small CSS cascade and forms.
 local Tokenizer = dofile('src/html/tokenizer.lua')
 local CSS = dofile('src/css.lua')
+local Media = dofile('src/css_media.lua')
+local ExternalCSS = dofile('src/external_css.lua')
 local URL = dofile('src/url.lua')
 local Adblock = dofile('src/adblock.lua')
 local Stream = dofile('src/stream.lua')
@@ -128,18 +130,31 @@ local function font_from_css(value)
   end
   local px = tonumber(value:match('([%d%.]+)px'))
   if px then
-    if px <= 14 then
+    if px <= 15 then
       return 'small'
     elseif px >= 24 then
       return 'large'
     end
     return 'medium'
   end
+  local pt = tonumber(value:match('([%d%.]+)pt'))
+  if pt then
+    return font_from_css(tostring(pt * 96 / 72) .. 'px')
+  end
+  local pct = tonumber(value:match('([%d%.]+)%%'))
+  if pct then
+    if pct <= 115 then
+      return 'small'
+    elseif pct >= 150 then
+      return 'large'
+    end
+    return 'medium'
+  end
   local em = tonumber(value:match('([%d%.]+)r?em'))
   if em then
-    if em <= 0.82 then
+    if em <= 0.84 then
       return 'small'
-    elseif em >= 1.6 then
+    elseif em >= 1.5 then
       return 'large'
     end
     return 'medium'
@@ -171,10 +186,17 @@ local function class_list(attrs)
   return list, set
 end
 
-local function prescan(ctx, filename, sheet, charset)
+local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheets)
   local reader = Stream.reader(ctx, filename, { chunk = 32768 })
   local buf, has_main = '', false
   local in_style, style_parts, style_len = false, {}, 0
+  local function add_style(text)
+    if css_opts then
+      CSS.parse(sheet, text, css_opts)
+    else
+      CSS.parse(sheet, text)
+    end
+  end
   while true do
     Async.checkpoint()
     Stream.collect(ctx)
@@ -193,19 +215,47 @@ local function prescan(ctx, filename, sheet, charset)
           has_main = true
         end
         local ss = lower:find('<style[%s>]')
-        if not ss then
+        local ls = stylesheets and lower:find('<link[%s/]')
+        if not ss and not ls then
           if #buf > 16 then
             buf = buf:sub(-16)
           end
           break
         end
-        local open_end = buf:find('>', ss, true)
-        if not open_end then
-          buf = buf:sub(ss)
-          break
+        if ls and (not ss or ls < ss) then
+          local open_end = buf:find('>', ls, true)
+          if not open_end then
+            if #buf - ls > 4096 then
+              buf = buf:sub(ls + 6)
+            else
+              buf = buf:sub(ls)
+            end
+            break
+          end
+          local tag = buf:sub(ls, open_end)
+          buf = buf:sub(open_end + 1)
+          local attrs = ExternalCSS.parse_attrs(tag)
+          local rel = tostring(attrs.rel or ''):lower()
+          if attrs.href and rel:find('stylesheet', 1, true) and Media.attr_allows(attrs.media, css_opts) then
+            local url = URL.absolute(base or '', attrs.href)
+            local css = url and stylesheets[url]
+            if css and css ~= '' then
+              add_style(css)
+            end
+          end
+        else
+          local open_end = buf:find('>', ss, true)
+          if not open_end then
+            if #buf - ss > 4096 then
+              buf = buf:sub(ss + 6)
+            else
+              buf = buf:sub(ss)
+            end
+            break
+          end
+          in_style, style_parts, style_len = true, {}, 0
+          buf = buf:sub(open_end + 1)
         end
-        in_style, style_parts, style_len = true, {}, 0
-        buf = buf:sub(open_end + 1)
       else
         local se = buf:lower():find('</style', 1, true)
         if not se then
@@ -231,14 +281,14 @@ local function prescan(ctx, filename, sheet, charset)
           buf = buf:sub(se)
           break
         end
-        CSS.parse(sheet, table.concat(style_parts))
+        add_style(table.concat(style_parts))
         in_style, style_parts, style_len = false, {}, 0
         buf = buf:sub(gt + 1)
       end
     end
   end
   if in_style and style_len > 0 then
-    CSS.parse(sheet, table.concat(style_parts))
+    add_style(table.concat(style_parts))
   end
   return has_main
 end
@@ -247,7 +297,11 @@ function Parser.parse(ctx, filename, base, layout, opts)
   opts = opts or {}
   local adblock = opts.adblock ~= false
   local sheet = CSS.new()
-  local found_main = prescan(ctx, filename, sheet, opts and opts.charset)
+  local css_opts = {
+    width = layout.screen_w or opts.viewport_w or 480,
+    height = opts.viewport_h or 800,
+  }
+  local found_main = prescan(ctx, filename, sheet, opts.charset, base, css_opts, opts.stylesheets)
   local only_main = opts.main_only ~= false and found_main
   local in_main, after_main = not only_main, false
   local stack = {}
@@ -258,6 +312,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     download = nil,
     align = 'left',
     font = nil,
+    underline = true,
     quote = 0,
     list = {},
     transparent = false,
@@ -272,7 +327,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local image_count = 0
   local progress_lines, progress_ms, progress_count = 0, -1000, 0
   local function progress()
-    if not opts.on_progress or progress_count >= 32 then
+    if not opts.on_progress or progress_count >= 64 then
       return
     end
     local n = #layout.lines
@@ -283,7 +338,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     pcall(function()
       ms = tonumber(ctx.clock:millis()) or 0
     end)
-    if n - progress_lines < 48 and ms - progress_ms < 250 then
+    if n - progress_lines < 24 and ms - progress_ms < 200 then
       return
     end
     progress_lines, progress_ms = n, ms
@@ -294,7 +349,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
 
   local function owner_depth()
     for i = #stack, 1, -1 do
-      if CONTAINERS[stack[i].tag] then
+      if CONTAINERS[stack[i].tag] or stack[i].css_block then
         return i
       end
     end
@@ -372,10 +427,19 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local function finish_entry(entry)
     if entry.option_entry then
       local opt = entry.option_entry
+      local label = trim(table.concat(opt.text):gsub('%s+', ' '))
+      if entry.select_entry then
+        if entry.select_entry.select_first_text == nil and label ~= '' then
+          entry.select_entry.select_first_text = label
+        end
+        if opt.selected and label ~= '' then
+          entry.select_entry.select_selected_text = label
+        end
+      end
       if opt.selected then
         local value = opt.value
         if (value == nil or value == '') and #opt.text > 0 then
-          value = trim(table.concat(opt.text))
+          value = label
         end
         if entry.select_entry and value and value ~= '' then
           entry.select_entry.select_selected = value
@@ -388,6 +452,11 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if entry.select_entry then
       if form and entry.select_name and entry.select_selected then
         form.defaults[entry.select_name] = entry.select_selected
+      end
+      local label = entry.select_selected_text or entry.select_first_text
+      if label and label ~= '' and not st.transparent then
+        layout:add_text(label, nil, nil, nil, false)
+        layout:space()
       end
       if sel == entry then
         sel = nil
@@ -412,6 +481,9 @@ function Parser.parse(ctx, filename, base, layout, opts)
     end
     if entry.download_changed then
       st.download = entry.prev_download
+    end
+    if entry.underline_changed then
+      st.underline = entry.prev_underline
     end
     if entry.align_changed then
       st.align = entry.prev_align
@@ -527,7 +599,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
           stop = ws
         end
       end
-      layout:add_text(text:sub(pos, stop), st.href, st.download)
+      layout:add_text(text:sub(pos, stop), st.href, st.download, nil, st.underline)
       if #layout.lines > before_lines then
         progress()
       end
@@ -558,6 +630,16 @@ function Parser.parse(ctx, filename, base, layout, opts)
       entry.font_changed = true
       entry.prev_font = st.font
       st.font = font
+      layout:set_font(st.font)
+    end
+    local decoration = props['text-decoration']
+    if decoration then
+      local underline = not tostring(decoration):find('none', 1, true)
+      if underline ~= st.underline then
+        entry.underline_changed = true
+        entry.prev_underline = st.underline
+        st.underline = underline
+      end
     end
   end
 
@@ -642,7 +724,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
         if form and (kind == 'submit' or kind == 'image') then
           submit = { form = form, name = attrs.name, value = attrs.value or attrs.alt or '' }
         end
-        layout:add_text(label, st.href, st.download, submit)
+        layout:add_text(label, st.href, st.download, submit, st.underline)
       end
       return
     end
@@ -713,7 +795,13 @@ function Parser.parse(ctx, filename, base, layout, opts)
       return
     end
     if tag == 'select' and st.hidden == 0 then
-      local entry = push(tag, { select_entry = true, select_name = attrs.name, hidden_added = true })
+      local entry = push(tag, {
+        select_entry = true,
+        select_name = attrs.name,
+        hidden_added = true,
+        select_first_text = nil,
+        select_selected_text = nil,
+      })
       if entry then
         st.hidden = st.hidden + 1
         sel = entry
@@ -869,6 +957,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
         entry.prev_download = st.download
         st.href = attrs.href and URL.absolute(parser.base, attrs.href) or nil
         st.download = attrs.download
+        apply_style(entry, props)
       end
       return
     end
@@ -882,14 +971,19 @@ function Parser.parse(ctx, filename, base, layout, opts)
         end
       end
       if row and row.cells and row.cells > 0 then
-        layout:add_text(' | ')
+        layout:space()
       end
       if row then
         row.cells = (row.cells or 0) + 1
       end
+      local entry = push(tag)
+      if entry then
+        apply_style(entry, props)
+      end
       return
     end
-    if BLOCK_TAGS[tag] then
+    local css_block = props and props.display == 'block'
+    if BLOCK_TAGS[tag] or css_block then
       if tag == 'p' or tag == 'li' or tag == 'dt' or tag == 'dd' or tag == 'tr' then
         while #stack > 0 and stack[#stack].tag == tag do
           close_tag(tag)
@@ -899,13 +993,16 @@ function Parser.parse(ctx, filename, base, layout, opts)
         layout:end_block()
         parser.block_depth = 0
       end
-      local entry = push(tag)
+      local entry = push(tag, css_block and not BLOCK_TAGS[tag] and { css_block = true } or nil)
       if not entry then
         return
       end
       apply_style(entry, props)
       local indent = current_indent()
       local extra = {}
+      if entry.css_block then
+        extra.before = 0
+      end
       if tag == 'li' then
         local list = st.list[#st.list]
         local bullet = '•'
