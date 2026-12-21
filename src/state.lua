@@ -20,6 +20,7 @@ local S = {
   settings_open = false,
   diag_open = false,
   engines_open = false,
+  url_scroll = nil,
   settings_scroll = 0,
   settings_scroll_max = 0,
   link_menu = nil,

@@ -1,6 +1,7 @@
 local S = dofile('src/state.lua')
 local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
+local Widgets = dofile('src/ui/widgets.lua')
 
 local Engines = {}
 
@@ -38,7 +39,7 @@ Engines.draw = function(g, fonts, top, margin)
   local y = top + 68
   for _, engine in ipairs(S.settings_engines or {}) do
     local active = engine.id == selected
-    g:rect(margin, y, tw, 42, { radius = 10, line_width = active and 3 or 1 })
+    g:rect(margin, y, tw, 42, { radius = 10, line_width = active and Widgets.PRIMARY or Widgets.LINE })
     local label = (active and '• ' or '  ') .. engine.label
     local tx = S.rtl and edge or (margin + 14)
     draw_text(g, medium, tx, y + math.floor((42 - (medium.line_height or 24)) / 2) + 1, label, S.rtl, tw - 28)
@@ -61,7 +62,7 @@ Engines.draw = function(g, fonts, top, margin)
   local bw, bh = 160, 44
   local bx = math.floor((S.w - bw) / 2)
   local by = footer_y + math.floor((footer_h - bh) / 2)
-  g:rect(bx, by, bw, bh, { radius = 10, line_width = 2 })
+  g:rect(bx, by, bw, bh, { radius = 10, line_width = Widgets.LINE })
   local label = T('nav.back')
   local lw = Text.width(medium, label)
   g:text(

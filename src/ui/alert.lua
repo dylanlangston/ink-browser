@@ -1,5 +1,6 @@
 local S = dofile('src/state.lua')
 local Text = dofile('src/ui/text.lua')
+local Widgets = dofile('src/ui/widgets.lua')
 
 local Alert = {}
 
@@ -71,8 +72,9 @@ function Alert.draw(g, fonts, options)
   local margin, pad = 10, 14
   local card_w, card_h = w - margin * 2, h - margin * 2
   g:rect(0, 0, w, h, { fill = true, color = 0 })
+  Widgets.shade(g, 0, 0, w, h, 6)
   g:rect(margin, margin, card_w, card_h, { radius = 14, fill = true, color = 0 })
-  g:rect(margin, margin, card_w, card_h, { radius = 14, line_width = 2 })
+  g:rect(margin, margin, card_w, card_h, { radius = 14, line_width = Widgets.PRIMARY })
   local x, inner_w = margin + pad, card_w - pad * 2
   local large = fonts.large or fonts.medium
   local medium = fonts.medium
@@ -103,7 +105,7 @@ function Alert.draw(g, fonts, options)
   end
   local bw = math.min(180, inner_w)
   local bx = math.floor((w - bw) / 2)
-  g:rect(bx, button_y, bw, bh, { radius = 10, line_width = 2 })
+  g:rect(bx, button_y, bw, bh, { radius = 10, line_width = Widgets.PRIMARY })
   local lw = Text.width(medium, button)
   g:text(bx + math.floor((bw - lw) / 2), button_y + 9, button, opts_for(medium))
   if options.on_close then

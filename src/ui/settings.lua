@@ -3,6 +3,7 @@ local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
 local I18N = dofile('src/i18n.lua')
 local THEME = dofile('src/theme.lua')
+local Widgets = dofile('src/ui/widgets.lua')
 
 local Panel = {}
 
@@ -146,7 +147,7 @@ Panel.draw = function(g, fonts, top, margin)
         local settings = S.settings or {}
         draw_text(g, small, left_edge, y + 2, T('settings.home'), S.rtl, tw)
         local box_y = y + 26
-        g:rect(margin, box_y, tw, 44, { radius = 10, line_width = 2 })
+        g:rect(margin, box_y, tw, 44, { radius = 10, line_width = Widgets.LINE })
         local home = settings.home or 'https://m.wikipedia.com/'
         local hx = S.rtl and left_edge or (margin + 14)
         draw_text(g, small, hx, box_y + 10, home, S.rtl, tw - 28)
@@ -174,7 +175,13 @@ Panel.draw = function(g, fonts, top, margin)
       elseif row.kind == 'label' then
         draw_text(g, small, left_edge, y + 4, row.text, S.rtl, tw)
       elseif row.kind == 'engine' then
-        g:rect(margin, y, tw, 42, { radius = 10, line_width = row.active and 3 or 1 })
+        g:rect(
+          margin,
+          y,
+          tw,
+          42,
+          { radius = 10, line_width = row.active and Widgets.PRIMARY or Widgets.LINE }
+        )
         local label = (row.active and '• ' or '  ') .. row.label
         local ex = S.rtl and left_edge or (margin + 14)
         draw_text(

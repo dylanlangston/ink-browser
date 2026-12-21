@@ -2,6 +2,7 @@ local S = dofile('src/state.lua')
 local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
 local LOG = dofile('src/log.lua')
+local Widgets = dofile('src/ui/widgets.lua')
 
 local Diag = {}
 
@@ -67,7 +68,7 @@ Diag.draw = function(g, fonts, top, margin)
   local bw, bh = 160, 44
   local bx = math.floor((S.w - bw) / 2)
   local by = footer_y + math.floor((footer_h - bh) / 2)
-  g:rect(bx, by, bw, bh, { radius = 10, line_width = 2 })
+  g:rect(bx, by, bw, bh, { radius = 10, line_width = Widgets.LINE })
   local label = T('nav.back')
   local lw = Text.width(medium, label)
   g:text(

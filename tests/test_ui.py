@@ -403,6 +403,7 @@ class BrowserTest(unittest.TestCase):
         self.assertTrue(any('Audio not supported' in t for t in texts), texts)
         self.assertTrue(any('Canvas not supported' in t for t in texts), texts)
         self.assertTrue(any('Embedded object not supported' in t for t in texts), texts)
+        self.assertTrue(kinds(host, 'pattern'), 'placeholders use halftone shading')
 
     def test_address_bar_edits_and_reloads(self):
         requests = []
@@ -1290,6 +1291,30 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertNotIn('https://doubleclick.net/ad.png', requests)
         self.assertNotIn('https://googlesyndication.com/ad.js', requests)
         self.assertNotIn('Ad class text', host2.texts())
+
+    def test_halftone_chrome_and_url_long_press_marquee(self):
+        long_url = 'https://example.org/a/very/long/path/that/needs/scrolling/in/the/omnibar'
+        routes = {
+            HOME: (301, b'', {'location': long_url}),
+            long_url: (200, b'<html><head><title>Long URL</title></head><body><main><p>Long URL page</p></main></body></html>',
+                       {'content-type': 'text/html'}),
+        }
+        host = boot(router(routes))
+        host.draw()
+        patterns = kinds(host, 'pattern')
+        self.assertTrue(any(tget(c[5], 'density', 0) == 8 for c in patterns), 'top bar uses halftone shading')
+        def url_text():
+            for c in text_calls(host):
+                if int(c[2]) < 64 and int(c[1]) >= 100:
+                    return c[3].decode('utf-8', 'replace')
+            return ''
+        before = url_text()
+        self.assertTrue(before, host.texts())
+        host.long_press(200, 32)
+        host.advance(900)
+        host.draw()
+        after = url_text()
+        self.assertNotEqual(before, after, 'long press scrolls the clipped URL')
 
     def test_settings_search_engine_submenu_and_field_order(self):
         work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-settings-scroll-'))

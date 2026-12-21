@@ -1,6 +1,7 @@
 local S = dofile('src/state.lua')
 local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
+local Widgets = dofile('src/ui/widgets.lua')
 
 local LinkMenu = {}
 
@@ -48,8 +49,9 @@ function LinkMenu.draw(g, fonts)
       Browser.close_link_menu()
     end,
   }
+  Widgets.shade(g, 0, 0, w, h, 6)
   g:rect(x, y, card_w, card_h, { radius = 12, fill = true, color = 0 })
-  g:rect(x, y, card_w, card_h, { radius = 12, line_width = 2 })
+  g:rect(x, y, card_w, card_h, { radius = 12, line_width = Widgets.PRIMARY })
   local ty = y + 12
   local label = T('link.title')
   g:text(text_x(medium, label, x + 14, card_w - 28), ty, label, opts_for(medium))

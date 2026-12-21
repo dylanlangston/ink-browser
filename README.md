@@ -119,7 +119,10 @@ deterministic unit/UI edge-case tests).
   released on navigation to stay inside the host's 8-image limit.
 - **E-ink friendly**: follows the host light/dark display setting by default
   with optional theme override, uses large touch targets and keeps work sliced
-  so the watchdog can run.
+  so the watchdog can run. Matching OPDS Browser conventions, the top bar and
+  content placeholders use halftone patterns when the host supports them,
+  regular controls use 2 px outlines with 3 px active/primary emphasis, and
+  long-pressing a clipped URL scrolls it across the omnibar.
 
 ## Not in this baseline
 

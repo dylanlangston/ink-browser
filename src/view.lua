@@ -3,6 +3,8 @@ local S = dofile('src/state.lua')
 local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
 local Icons = dofile('src/ui/icons.lua')
+local Widgets = dofile('src/ui/widgets.lua')
+local Placeholder = dofile('src/ui/placeholder.lua')
 local Name = dofile('src/download_name.lua')
 local Share = dofile('src/ui/share.lua')
 local LinkMenu = dofile('src/ui/link_menu.lua')
@@ -88,7 +90,7 @@ local function download_message(dl)
 end
 
 local function chevron(g, x, cy, dir, enabled)
-  local w = enabled and 3 or 1
+  local w = enabled and Widgets.CHEVRON or 1
   local dx = dir == 'back' and 6 or -6
   g:line(x + dx, cy - 10, x - dx, cy, { line_width = w })
   g:line(x - dx, cy, x + dx, cy + 10, { line_width = w })
@@ -97,6 +99,7 @@ end
 local function draw_top(g, fonts)
   local w, h = S.w, View.TOP
   g:rect(0, 0, w, h, { fill = true, color = 0 })
+  Widgets.shade(g, 0, 0, w, h - 2, 8)
   local cy = math.floor(h / 2)
   local can_back = #S.history > 0
   local can_forward = #S.forward > 0
@@ -126,19 +129,19 @@ local function draw_top(g, fonts)
   end
   local px, py, pw, ph = 96, 9, w - 96 - 46, 46
   local radius = math.floor(ph / 2)
-  g:rect(px, py, pw, ph, { radius = radius, line_width = 2 })
+  g:rect(px, py, pw, ph, { radius = radius, fill = true, color = 0 })
+  g:rect(px, py, pw, ph, { radius = radius, line_width = Widgets.LINE })
   local loading = S.loading == true
   local url = (loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
   local small = fonts.small
   local btn_x = px + pw - 42
   local text_x = px + 16
   local text_w = math.max(40, btn_x - text_x - 8)
-  g:text(
-    text_x,
-    py + math.floor((ph - (small.line_height or 20)) / 2) + 1,
-    Text.short(small, url, text_w),
-    opts_for(small)
-  )
+  local shown = Text.short(small, url, text_w)
+  if S.url_scroll and Text.width(small, url) > text_w then
+    shown = Text.scrolled(small, url, text_w, S.url_scroll.offset)
+  end
+  g:text(text_x, py + math.floor((ph - (small.line_height or 20)) / 2) + 1, shown, opts_for(small))
   Icons.refresh(g, btn_x + 21, py + radius, loading)
   S.hits[#S.hits + 1] = {
     x = px,
@@ -147,6 +150,9 @@ local function draw_top(g, fonts)
     h = h - 12,
     action = function()
       Browser.edit_url()
+    end,
+    long = function()
+      Browser.start_url_scroll()
     end,
   }
   S.hits[#S.hits + 1] = {
@@ -164,7 +170,7 @@ local function draw_top(g, fonts)
   }
   local mx = w - 46
   for i = -1, 1 do
-    g:circle(w - 24, cy + i * 10, 2, { line_width = 3 })
+    g:circle(w - 24, cy + i * 10, 2, { line_width = Widgets.CHEVRON })
   end
   S.hits[#S.hits + 1] = {
     x = mx,
@@ -175,6 +181,7 @@ local function draw_top(g, fonts)
       Browser.toggle_menu()
     end,
   }
+  g:line(0, h - 2, w, h - 2, { line_width = 1 })
   g:line(0, h - 1, w, h - 1, { line_width = 1 })
 end
 
@@ -259,7 +266,7 @@ local function draw_menu(g, fonts)
   local px, py = S.rtl and View.M or (S.w - pw - View.M), View.TOP + 4
   local ph = #items * row_h + 8
   g:rect(px, py, pw, ph, { radius = 8, fill = true, color = 0 })
-  g:rect(px, py, pw, ph, { radius = 8, line_width = 2 })
+  g:rect(px, py, pw, ph, { radius = 8, line_width = Widgets.LINE })
   for i, item in ipairs(items) do
     local y = py + 4 + (i - 1) * row_h
     local label = Text.short(small, item.label, pw - 32)
@@ -344,7 +351,6 @@ local function draw_content(g, fonts, doc)
             g:image(rec.image, dx, dy, { w = dw, h = dh })
           end
         elseif box then
-          g:rect(box.x, by, box.w, box.h, { radius = 4, line_width = 1 })
           local small = page_fonts.small or fonts.small
           local label = rec.alt ~= '' and rec.alt or T('view.image')
           if rec.failed then
@@ -352,11 +358,20 @@ local function draw_content(g, fonts, doc)
           elseif rec.loading then
             label = label .. ' ' .. T('view.image_loading')
           end
+          local art_h = box.h >= 90 and math.floor(box.h * 0.45) or 0
+          if art_h > 0 then
+            Placeholder.art(g, box.x, by, box.w, art_h, rec.alt ~= '' and rec.alt or rec.url)
+            g:line(box.x, by + art_h, box.x + box.w, by + art_h, { line_width = 1 })
+            g:rect(box.x, by, box.w, box.h, { radius = 4, line_width = 1 })
+          else
+            g:rect(box.x, by, box.w, box.h, { radius = 4, line_width = 1 })
+          end
           local wrapped = Text.wrap(small, label, math.max(40, box.w - 20))
           local lh = small.line_height or 20
-          local max_lines = math.max(1, math.floor((box.h - 12) / lh))
+          local label_h = box.h - art_h
+          local max_lines = math.max(1, math.floor((label_h - 8) / lh))
           local count = math.min(#wrapped, max_lines, 3)
-          local start_y = by + math.floor((box.h - count * lh) / 2)
+          local start_y = by + art_h + math.floor((label_h - count * lh) / 2)
           for n = 1, count do
             local text = wrapped[n]
             local tw = Text.width(small, text)
@@ -380,7 +395,8 @@ local function draw_content(g, fonts, doc)
         local field = line.field
         local box = field.box
         local by = top + box.y - scroll
-        g:rect(box.x, by, box.w, box.h, { radius = 8, line_width = 2 })
+        g:rect(box.x, by, box.w, box.h, { radius = 8, fill = true, color = 0 })
+        g:rect(box.x, by, box.w, box.h, { radius = 8, line_width = Widgets.LINE })
         local small = page_fonts.small or fonts.small
         local label = Text.short(small, field.label or T(field.label_key or 'form.search'), box.w - 24)
         g:text(
@@ -401,7 +417,9 @@ local function draw_content(g, fonts, doc)
       elseif line.kind == 'placeholder' then
         local rec = line.rec
         local box = rec.box
-        g:rect(box.x, sy, box.w, box.h, { radius = 6, line_width = 1 })
+        g:rect(box.x, sy, box.w, box.h, { radius = 6, fill = true, color = 0 })
+        Widgets.shade(g, box.x, sy, box.w, box.h, 4)
+        g:rect(box.x, sy, box.w, box.h, { radius = 6, line_width = Widgets.LINE })
         local small = page_fonts.small or fonts.small
         local text = rec.key and T(rec.key) or rec.text or T('placeholder.generic')
         if rec.source and rec.source ~= '' then
@@ -441,7 +459,8 @@ local function draw_center(g, fonts, title, subtitle, button_label, action)
   if button_label and action then
     local bw, bh = 160, 44
     local bx, by = math.floor((S.w - bw) / 2), math.min(y + 28, S.h - 80)
-    g:rect(bx, by, bw, bh, { radius = 10, line_width = 2 })
+    g:rect(bx, by, bw, bh, { radius = 10, fill = true, color = 0 })
+    g:rect(bx, by, bw, bh, { radius = 10, line_width = Widgets.LINE })
     local lw = Text.width(fonts.medium, button_label)
     g:text(bx + math.floor((bw - lw) / 2), by + 9, button_label, opts_for(fonts.medium))
     S.hits[#S.hits + 1] = { x = bx, y = by, w = bw, h = bh, action = action }
@@ -474,7 +493,7 @@ local function draw_notice(g, fonts)
   local h = 40
   local y = S.h - h - 10 - ((S.js_gate and S.js_debug) and 36 or 0)
   g:rect(View.M, y, S.w - 2 * View.M, h, { radius = 10, fill = true, color = 0 })
-  g:rect(View.M, y, S.w - 2 * View.M, h, { radius = 10, line_width = 2 })
+  g:rect(View.M, y, S.w - 2 * View.M, h, { radius = 10, line_width = Widgets.LINE })
   local label = Text.short(small, download_message(dl), S.w - 2 * View.M - 24)
   local tx = S.rtl and (S.w - View.M - 12 - Text.width(small, label)) or (View.M + 12)
   g:text(tx, y + math.floor((h - (small.line_height or 20)) / 2) + 1, label, opts_for(small))

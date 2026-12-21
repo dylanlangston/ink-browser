@@ -35,6 +35,50 @@ Browser.MAX_TIMER_FIRES = 160
 Browser.MAX_RERENDERS = 32
 
 local job, gen, counter, render_counter = nil, 0, 0, 0
+local url_scroll_gen = 0
+
+local function stop_url_scroll()
+  url_scroll_gen = url_scroll_gen + 1
+  S.url_scroll = nil
+end
+
+function Browser.stop_url_scroll()
+  stop_url_scroll()
+end
+
+function Browser.start_url_scroll()
+  local url = (S.loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
+  if url == '' or not S.ctx then
+    return
+  end
+  url_scroll_gen = url_scroll_gen + 1
+  local my = url_scroll_gen
+  S.url_scroll = { offset = 0, steps = 0 }
+  if S.ctx then
+    pcall(S.ctx.invalidate, S.ctx)
+  end
+  local function schedule()
+    pcall(S.ctx.after, S.ctx, 350, function()
+      if my ~= url_scroll_gen or not S.url_scroll then
+        return
+      end
+      S.url_scroll.steps = S.url_scroll.steps + 1
+      S.url_scroll.offset = S.url_scroll.offset + 2
+      if S.url_scroll.steps >= 60 then
+        S.url_scroll = nil
+        if S.ctx then
+          pcall(S.ctx.invalidate, S.ctx)
+        end
+        return
+      end
+      if S.ctx then
+        pcall(S.ctx.invalidate, S.ctx)
+      end
+      schedule()
+    end)
+  end
+  schedule()
+end
 
 local function invalidate()
   if S.ctx then
@@ -564,6 +608,7 @@ function Browser.load(url, opts)
   S.error_url = nil
   S.loading_url = target
   S.scroll = 0
+  stop_url_scroll()
   S.menu = false
   S.settings_open = false
   S.diag_open = false
@@ -1202,6 +1247,7 @@ end
 
 function Browser.leave()
   Browser.cancel()
+  stop_url_scroll()
   LOG.flush()
 end
 

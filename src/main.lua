@@ -30,6 +30,7 @@ function on_load(ctx)
   S.settings_open = false
   S.diag_open = false
   S.engines_open = false
+  S.url_scroll = nil
   S.settings_scroll = 0
   S.settings_scroll_max = 0
   S.share = nil
@@ -154,6 +155,8 @@ local function input(ctx, ev)
       local region = hit(S.hits, press.x, press.y)
       if region and region.link and region.href then
         Browser.open_link_menu(region.href)
+      elseif region and region.long then
+        region.long()
       end
     end
     return
