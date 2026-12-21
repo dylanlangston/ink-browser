@@ -411,6 +411,67 @@ local function append_rule(sheet, parsed)
   return r
 end
 
+local function parse_simple_selector(text)
+  local s = trim(text)
+  if s == '' or #s > 512 then
+    return nil
+  end
+  if s:find('[%s%[%]:>+~,]') then
+    return nil
+  end
+  local pos, n = 1, #s
+  local comp = { classes = {}, attrs = {}, pseudos = {} }
+  local spec_id, spec_class, spec_tag = 0, 0, 0
+  local function ident()
+    local a, b = s:find('^[%w_%-]+', pos)
+    if not a or a ~= pos or b < a then
+      return nil
+    end
+    pos = b + 1
+    return s:sub(a, b)
+  end
+  local c = s:sub(pos, pos)
+  if c ~= '.' and c ~= '#' then
+    local tag = ident()
+    if not tag then
+      return nil
+    end
+    comp.tag = tag:lower()
+    spec_tag = 1
+    c = s:sub(pos, pos)
+  end
+  while pos <= n do
+    c = s:sub(pos, pos)
+    if c ~= '.' and c ~= '#' then
+      return nil
+    end
+    pos = pos + 1
+    local name = ident()
+    if not name then
+      return nil
+    end
+    if c == '.' then
+      comp.classes[#comp.classes + 1] = name
+      spec_class = spec_class + 1
+    else
+      if comp.id then
+        return nil
+      end
+      comp.id = name
+      spec_id = spec_id + 1
+    end
+  end
+  if not comp.tag and not comp.id and #comp.classes == 0 then
+    return nil
+  end
+  return {
+    parts = { comp },
+    combs = {},
+    spec = spec_id * 10000 + spec_class * 100 + spec_tag,
+    pseudo = nil,
+  }
+end
+
 local parse_into
 
 parse_into = function(sheet, text, opts, depth)
@@ -484,7 +545,7 @@ parse_into = function(sheet, text, opts, depth)
           if sheet.disabled then
             return
           end
-          local parsed = Selector.parse(part)
+          local parsed = parse_simple_selector(part) or Selector.parse(part)
           if parsed then
             local r = append_rule(sheet, parsed)
             if sheet.disabled then
