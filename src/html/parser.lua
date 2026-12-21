@@ -630,9 +630,17 @@ function Parser.parse(ctx, filename, base, layout, opts)
       return
     end
     if kind == 'submit' or kind == 'button' or kind == 'reset' or kind == 'image' then
-      if attrs.value and attrs.value ~= '' then
+      local label = attrs.value
+      if (label == nil or label == '') and kind == 'image' then
+        label = attrs.alt
+      end
+      if label and label ~= '' then
         ensure_block()
-        layout:add_text(attrs.value, st.href, st.download)
+        local submit = nil
+        if form and (kind == 'submit' or kind == 'image') then
+          submit = { form = form, name = attrs.name, value = attrs.value or attrs.alt or '' }
+        end
+        layout:add_text(label, st.href, st.download, submit)
       end
       return
     end

@@ -108,6 +108,7 @@ local form = parse([[
 <label>Search Wikipedia</label>
 <input name="search" type="search">
 <select name="language"><option value="af">Afrikaans</option><option value="en" selected=selected>English</option></select>
+<input type="submit" name="go" value="Submit search">
 <button>Search</button>
 </form>
 ]])
@@ -124,6 +125,18 @@ eq(#field.form.hidden, 1, 'hidden form input captured')
 eq(field.form.hidden[1][1], 'family', 'hidden input name')
 eq(field.form.hidden[1][2], 'wikipedia', 'hidden input value')
 eq(field.form.defaults.language, 'en', 'selected option captured')
+local submit_link
+for _, l in ipairs(form.lines) do
+  for _, link in ipairs(l.links or {}) do
+    if link.submit then
+      submit_link = link
+    end
+  end
+end
+check(submit_link ~= nil, 'submit input becomes a tappable action')
+eq(submit_link.submit.form, field.form, 'submit action keeps its form')
+eq(submit_link.submit.name, 'go', 'submit button name kept')
+eq(submit_link.submit.value, 'Submit search', 'submit button value kept')
 
 local ta = parse([[
 <form action="/go" method="post">

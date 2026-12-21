@@ -1745,6 +1745,35 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         after = url_text()
         self.assertNotEqual(before, after, 'long press scrolls the clipped URL')
 
+    def test_form_submit_button_submits_form(self):
+        form_page = (
+            b'<html><head><title>Form page</title></head><body><main>'
+            b'<form action="/results" method="get">'
+            b'<input type="hidden" name="lang" value="en">'
+            b'<input type="text" name="q">'
+            b'<input type="submit" name="go" value="Next Page >">'
+            b'</form></main></body></html>'
+        )
+        results = (
+            b'<html><head><title>Results</title></head><body><main>'
+            b'<p>Form results page</p></main></body></html>'
+        )
+        requests = []
+        routes = {
+            HOME: (200, form_page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/results': (200, results, {'content-type': 'text/html'}),
+        }
+        host = boot(router(routes, requests))
+        self.assertIn('Next Page >', host.texts())
+        host.tap_label('Next Page >')
+        pump(host, 5000)
+        self.assertIn(
+            'https://m.wikipedia.com/results?lang=en&go=Next%20Page%20%3E',
+            requests,
+            'submit button includes hidden and named button fields',
+        )
+        self.assertIn('Form results page', host.texts())
+
     def test_settings_search_engine_submenu_and_field_order(self):
         work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-settings-scroll-'))
         requests = []

@@ -1264,6 +1264,9 @@ function Browser.load(url, opts)
       end
       local first = progress_lines == 0
       progress_lines, progress_ms = n, ms
+      if first then
+        collect_gc()
+      end
       local partial = layout:snapshot()
       partial.url = base
       partial.title = layout.title ~= '' and layout.title or S.title

@@ -501,6 +501,7 @@ local function draw_content(g, fonts, doc)
           for _, l in ipairs(line.links) do
             local link_x = l.x - scroll_x
             g:line(link_x, uy, link_x + math.max(2, l.w - 1), uy, { line_width = 1 })
+            local submit = l.submit
             S.hits[#S.hits + 1] = {
               x = math.floor(link_x),
               y = sy,
@@ -509,7 +510,11 @@ local function draw_content(g, fonts, doc)
               link = true,
               href = l.href,
               action = function()
-                Browser.follow(l.href, l.download)
+                if submit then
+                  Browser.submit_form({ form = submit.form, name = submit.name }, submit.value)
+                else
+                  Browser.follow(l.href, l.download)
+                end
               end,
             }
           end

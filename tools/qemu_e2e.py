@@ -357,7 +357,7 @@ def flow_duckduckgo(env):
         raise AssertionError(f'DuckDuckGo back navigation failed: {marker3}')
     clean(env, flow, lines3)
     restored = env.words('back')
-    if not text_has(restored, ['duckduckgo', 'browser']):
+    if not text_has(restored, TERMS['ddg']):
         raise AssertionError('DuckDuckGo results not restored after Back')
     print(f'  results ready in {log_ms(marker)} ms; next page in {log_ms(marker2) - log_ms(marker)} ms')
     return marker, marker2

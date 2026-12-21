@@ -55,6 +55,43 @@ sending the next input. `page: ready` is the first painted layout;
 DOM changes. Pages with an endless timer never emit `settled`, so use `ready`
 with a bounded timeout for those.
 
+## Live end-to-end browsing flows
+
+`tools/qemu_e2e.py` drives the packaged app through real sites in the network
+emulator and synchronizes on `browser.log` lifecycle markers instead of fixed
+sleeps. It uses OCR (Tesseract) on portrait screenshots to tap real on-screen
+links and writes screenshots, logs and OCR-visible state under
+`<work>/output/<flow>/`.
+
+Prerequisites: `make package`, the `x4pro-emu` checkout with a network-patched
+Licorice 26121904 flash image, `mtools` in `PATH`/`MTOOLS_DIR` (or `/nix/store`),
+and `tesseract`. Override defaults with `--emu`, `--flash`, `--work`, `--name`
+or the `X4EMU_ROOT`, `INK_QEMU_FLASH`, `INK_QEMU_E2E_DIR`, `INK_QEMU_NAME`
+environment variables.
+
+```sh
+python3 tools/qemu_e2e.py all
+python3 tools/qemu_e2e.py wikipedia duckduckgo hackernews
+```
+
+Flows:
+
+- **wikipedia**: opens the mobile Wikipedia portal, waits for the background
+  image batch to finish, taps the English portal link, verifies the article
+  renders and scrolls it with the side buttons.
+- **duckduckgo**: opens DuckDuckGo Lite search results, waits for the result
+  icon image, scrolls, taps the **Next Page >** form submit button to load the
+  next results page, then follows the back chevron to restore the first page.
+- **hackernews**: opens the front page, scrolls, opens the first story's
+  comments thread, scrolls several pages of the long thread, follows a
+  **reply** link to the login page and returns, then opens an external story
+  link, goes back (including while a slow link is still loading) and checks
+  the HN list still renders and scrolls.
+
+The script fails on logged `ERROR` lines or unexpected `page: failed` /
+`page: task error` markers. Network-dependent sites can change markup or be
+unreachable; the deterministic host-stub suite remains the regression gate.
+
 ## Verified live run
 
 On the Licorice 26121904 emulator with the network agent:
