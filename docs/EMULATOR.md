@@ -136,9 +136,9 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 933,648 B package (725,948 B streamed code in five
-  files: 230,510 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy codec
-  module + 297,356 B lazy JS/DOM module + 112,988 B lazy CSS/SVG module, plus
+  sleeps. The current 947,728 B package (740,032 B streamed code in five
+  files: 244,875 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy codec
+  module + 297,356 B lazy JS/DOM module + 112,707 B lazy CSS/SVG module, plus
   205,373 B DATA) launched and rendered the suite on the same firmware.
   The failures from real-device logs were reproduced locally: a single-file
   precursor hit `not enough memory` on the captured 122 KB Wikipedia portal
@@ -187,10 +187,13 @@ On the Licorice 26121904 emulator with the network agent:
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
   With linked CSS enabled and idle scripted DOM released before streaming
-  layout, the refreshed 933,648 B package laid out the live 121-line front page
+  layout, the refreshed 947,728 B package laid out the live 121-line front page
   and 362-line comments thread (`news.css`, 7,456 bytes) without OOM;
   DuckDuckGo Lite fetched its external stylesheet and rendered 109-line results
   and a 145-line Next Page submit flow with selected filter labels. Mobile
+  captures also verify the Hacker News orange header band via HTML `bgcolor`
+  halftone shading and DuckDuckGo `Search`/`Next Page >` controls rendered as
+  rounded buttons (Search beside the query field) rather than links. Mobile
   captures are in `screenshots/qemu/mobile/` with Chrome 480x800 comparisons in
   `screenshots/compare/`.
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot

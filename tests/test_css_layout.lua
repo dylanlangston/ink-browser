@@ -455,6 +455,24 @@ local dot_bg = find_op(radius_rich.ops, function(op)
 end)
 check(dot_bg ~= nil, 'percentage radius clamps to half the box size')
 
+local backdrop_doc = load_html([[
+<html><head><style>
+html,body{margin:0;padding:0}
+#band{width:200px;background-color:#ff6600;color:#000}
+#blue{width:200px;background-color:#36c;color:#fff}
+</style></head><body>
+<div id="band"><p style="margin:0">Dark band text</p></div>
+<div id="blue"><p style="margin:0">Light band text</p></div>
+</body></html>
+]])
+local backdrop_rich = Layout.build(backdrop_doc, fonts, 480, 800)
+check(find_op(backdrop_rich.ops, function(op)
+  return op.kind == 'fill' and op.color == 0 and op.radius == 3
+end) ~= nil, 'dark text on halftone gets a paper backdrop')
+check(find_op(backdrop_rich.ops, function(op)
+  return op.kind == 'fill' and op.color == 15 and op.radius == 3
+end) ~= nil, 'light text on halftone gets an ink backdrop')
+
 local function cfont(name, px, lh, per)
   return {
     name = name,

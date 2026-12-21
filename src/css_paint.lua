@@ -366,13 +366,21 @@ local function bg_position(raw, area, image_size, font_size)
   return type(v) == 'number' and v or 0
 end
 
+local function box_bg_density(box)
+  local s = box.style
+  if not s or not s.background_color then
+    return nil
+  end
+  local fg = box.lines and #box.lines > 0 and s.color or nil
+  return Color.background_density(s.background_color, fg)
+end
+
 local function paint_background(ops, box, clip, fixed, ctx)
   local s = box.style
   local bw, bh = border_w(box), border_h(box)
   local radius = box_radius(box)
   if s.background_color then
-    local fg = box.lines and #box.lines > 0 and s.color or nil
-    local d = Color.background_density(s.background_color, fg)
+    local d = box_bg_density(box)
     local cx, cy, cw, ch = clip_rect(clip, box.x, box.y, bw, bh)
     if cx and d then
       local inside = not clip or (cx == box.x and cy == box.y and cw == bw and ch == bh)
@@ -538,12 +546,50 @@ local function line_visible_in_clip(line, clip)
   return line.y + line.h > clip.y and line.y < clip.y + clip.h
 end
 
-local function paint_box_lines(box, ops, fixed, clip, ctx)
+local function paint_box_lines(box, ops, fixed, clip, ctx, backdrop)
   if not box.style or box.style.visibility == 'hidden' then
     return
   end
+  local shaded = backdrop and backdrop >= 5 and backdrop <= 95
   for _, line in ipairs(box.lines or {}) do
     if line_visible_in_clip(line, clip) then
+      if shaded then
+        local left, right = nil, nil
+        local light, dark = 0, 0
+        for _, run in ipairs(line.runs or {}) do
+          if
+            run.kind == 'text'
+            and run.text
+            and run.text ~= ''
+            and not (run.style and run.style.visibility == 'hidden')
+          then
+            local x0, x1 = run.x, run.x + (run.w or 0)
+            if not left or x0 < left then
+              left = x0
+            end
+            if not right or x1 > right then
+              right = x1
+            end
+            if text_color(run.style and run.style.color) == 0 then
+              light = light + 1
+            else
+              dark = dark + 1
+            end
+          end
+        end
+        if left and right then
+          push(ops, {
+            kind = 'fill',
+            x = snap(left - 3),
+            y = snap(line.y - 2),
+            w = math.max(1, snap(right - left + 6)),
+            h = math.max(1, snap(line.h + 4)),
+            color = light > 0 and dark == 0 and 15 or 0,
+            radius = 3,
+            fixed = fixed,
+          })
+        end
+      end
       for _, run in ipairs(line.runs or {}) do
         local color = run.style and run.style.color
         if not (run.style and run.style.visibility == 'hidden') then
@@ -667,24 +713,34 @@ end
 
 local paint_context
 
-local function paint_atomic(box, ops, parent_fixed, clip, skip_bg, ctx)
-  local fixed = parent_fixed or box.fixed == true
-  paint_context(box, ops, fixed, clip, skip_bg, ctx)
+local function backdrop_for(box, inherited)
+  local own = box_bg_density(box)
+  if own ~= nil then
+    return own
+  end
+  return inherited
 end
 
-paint_context = function(root, ops, fixed, clip, skip_bg, ctx)
+local function paint_atomic(box, ops, parent_fixed, clip, skip_bg, ctx, inherited)
+  local fixed = parent_fixed or box.fixed == true
+  paint_context(box, ops, fixed, clip, skip_bg, ctx, inherited)
+end
+
+paint_context = function(root, ops, fixed, clip, skip_bg, ctx, inherited)
   local is_root = root == ctx.root
   local root_fixed = fixed or root.fixed == true
+  local root_backdrop = backdrop_for(root, inherited)
   paint_box_decor(root, ops, root_fixed, clip, skip_bg, ctx)
   local root_child_clip = children_clip(root, clip, is_root)
   local normal_nodes = {}
   local floats = {}
   local positioned = {}
   local order = 0
-  local function collect_normal(b, bfixed, bclip)
+  local function collect_normal(b, bfixed, bclip, parent_backdrop)
+    local active = backdrop_for(b, parent_backdrop)
     paint_box_decor(b, ops, bfixed, bclip, false, ctx)
     local line_clip = children_clip(b, bclip, false)
-    normal_nodes[#normal_nodes + 1] = { box = b, fixed = bfixed, clip = line_clip }
+    normal_nodes[#normal_nodes + 1] = { box = b, fixed = bfixed, clip = line_clip, backdrop = active }
     for _, c in ipairs(b.children or {}) do
       if c.laid and c.style then
         if c.style.position ~= 'static' then
@@ -695,11 +751,17 @@ paint_context = function(root, ops, fixed, clip, skip_bg, ctx)
             clip = line_clip,
             order = order,
             z = z_value(c.style),
+            backdrop = active,
           }
         elseif c.style.float ~= 'none' then
-          floats[#floats + 1] = { box = c, fixed = bfixed or c.fixed == true, clip = line_clip }
+          floats[#floats + 1] = {
+            box = c,
+            fixed = bfixed or c.fixed == true,
+            clip = line_clip,
+            backdrop = active,
+          }
         else
-          collect_normal(c, bfixed or c.fixed == true, line_clip)
+          collect_normal(c, bfixed or c.fixed == true, line_clip, active)
         end
       end
     end
@@ -714,11 +776,17 @@ paint_context = function(root, ops, fixed, clip, skip_bg, ctx)
           clip = root_child_clip,
           order = order,
           z = z_value(c.style),
+          backdrop = root_backdrop,
         }
       elseif c.style.float ~= 'none' then
-        floats[#floats + 1] = { box = c, fixed = root_fixed or c.fixed == true, clip = root_child_clip }
+        floats[#floats + 1] = {
+          box = c,
+          fixed = root_fixed or c.fixed == true,
+          clip = root_child_clip,
+          backdrop = root_backdrop,
+        }
       else
-        collect_normal(c, root_fixed or c.fixed == true, root_child_clip)
+        collect_normal(c, root_fixed or c.fixed == true, root_child_clip, root_backdrop)
       end
     end
   end
@@ -730,19 +798,19 @@ paint_context = function(root, ops, fixed, clip, skip_bg, ctx)
   end)
   for _, p in ipairs(positioned) do
     if p.z < 0 then
-      paint_atomic(p.box, ops, p.fixed, p.clip, false, ctx)
+      paint_atomic(p.box, ops, p.fixed, p.clip, false, ctx, p.backdrop)
     end
   end
   for _, fl in ipairs(floats) do
-    paint_atomic(fl.box, ops, fl.fixed, fl.clip, false, ctx)
+    paint_atomic(fl.box, ops, fl.fixed, fl.clip, false, ctx, fl.backdrop)
   end
-  paint_box_lines(root, ops, root_fixed, root_child_clip, ctx)
+  paint_box_lines(root, ops, root_fixed, root_child_clip, ctx, root_backdrop)
   for _, n in ipairs(normal_nodes) do
-    paint_box_lines(n.box, ops, n.fixed, n.clip, ctx)
+    paint_box_lines(n.box, ops, n.fixed, n.clip, ctx, n.backdrop)
   end
   for _, p in ipairs(positioned) do
     if p.z >= 0 then
-      paint_atomic(p.box, ops, p.fixed, p.clip, false, ctx)
+      paint_atomic(p.box, ops, p.fixed, p.clip, false, ctx, p.backdrop)
     end
   end
 end

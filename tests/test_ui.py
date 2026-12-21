@@ -2895,6 +2895,10 @@ body{margin:0}
             ),
             rects,
         )
+        self.assertTrue(
+            any(tget(c[5], 'fill', False) and int(tget(c[5], 'radius', 0)) == 3 for c in rects),
+            'text on halftone gets a paper backdrop',
+        )
         dark = Host(ROOT, Path(tempfile.mkdtemp(dir=TMP, prefix='ink-stream-dark-')), net=router(routes), dark=True)
         pump(dark)
         dark_patterns = kinds(dark, 'pattern')

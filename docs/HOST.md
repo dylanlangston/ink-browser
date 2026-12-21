@@ -8,9 +8,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 933,648 B package (725,948 B streamed code in five
+  package and the current 947,728 B package (740,032 B streamed code in five
   files: 230,510 B entry + 28,762 B lazy UI/QR module + 55,796 B lazy
-  image-codec module + 297,356 B lazy JS/DOM module + 112,988 B lazy CSS/SVG
+  image-codec module + 297,356 B lazy JS/DOM module + 112,707 B lazy CSS/SVG
   module, plus 205,373 B DATA) launched and ran in QEMU on XTOS Licorice
   26121904; the bundle still has to fit the Lua heap and per-file streamed
   limit. Keeping the rich CSS pipeline, SVG painter and JS/DOM runtime in lazy
@@ -100,8 +100,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   orientation/device-pixel-ratio media-query matching; the streaming CSS path
   also applies linked sheets, media rules, `display: block`,
   `text-decoration`, relative `pt`/`%` font sizes and selected `<option>`
-  labels, HTML/CSS row backgrounds as grouped halftone runs, and submit
-  controls as rounded buttons.
+  labels, HTML/CSS row backgrounds as grouped halftone runs with contrasting
+  text backdrop plates, and submit controls as rounded buttons.
   Colours and decoded image pixels become paper/ink fills or ordered-dither
   patterns for the 1-bit display without consuming the 8 runtime-image host
   slots. Colours use linear sRGB/WCAG contrast, snap 4-bit palette colours to

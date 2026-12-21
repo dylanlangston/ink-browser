@@ -48,7 +48,8 @@ fixtures remain for deterministic unit/UI edge-case tests).
   full-body fallback. Long reads publish throttled partial layouts as
   `page: progress` debug markers, so the first lines paint before the full
   page has finished parsing. HTML `bgcolor` and CSS background colors shade
-  headers/rows using contrast-aware halftone runs, and submit inputs or
+  headers/rows using contrast-aware halftone runs, with paper/ink backdrop
+  plates behind text on halftone so glyphs stay legible, and submit inputs or
   `<button>` controls render as rounded buttons beside fields instead of
   underlined links. Pages with inline scripts use a bounded DOM bridge and
   serialize back to the same layout path.

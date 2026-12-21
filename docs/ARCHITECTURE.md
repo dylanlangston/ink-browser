@@ -182,7 +182,9 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   stylesheet references for the browser to fetch. Streaming `bgcolor`/CSS
   backgrounds carry a dither density through block lines (grouped into runs by
   `src/view.lua`), and submit inputs/`<button>` controls emit button records
-  that share a row with a preceding field.
+  that share a row with a preceding field. Text on any halftone run/rich
+  background gets a rounded paper/ink backdrop plate (matching the OPDS row
+  pattern) so glyph strokes never sit directly on dither dots.
 - **`src/images.lua`** downloads image URLs sequentially (or decodes data
   URIs locally), decodes JPEG/PNG/BMP up to 512 KB input natively at the layout
   box size (capped at 480 px), handles WebP/GIF with the Lua codecs and
@@ -223,7 +225,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a compact entry chunk (`build/index.lua`, ~225 KB minified)
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~239 KB minified)
 plus four lazy modules: `build/lazy_web.lua` containing the rich CSS pipeline
 (`css_media`, `css_values`, `css_color`, `css_style`, `css_inline`, `css_flex`,
 `css_grid`, `css_box`, `css_paint`, `css_layout`) and SVG/PNG CSS image decoders,

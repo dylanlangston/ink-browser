@@ -504,6 +504,23 @@ local function draw_content(g, fonts, doc)
   local bottom = top + content_h
   local page_fonts = S.page_fonts or fonts
   S.hits[#S.hits + 1] = page_scroll_region(doc, top, content_h)
+  local function effective_bg(d)
+    if not d then
+      return nil
+    end
+    if S.dark then
+      if d <= 12 then
+        return nil
+      end
+      d = math.max(4, math.min(24, math.floor((100 - d) * 0.5)))
+    elseif d > 82 then
+      d = 82
+    end
+    if d < 10 then
+      return nil
+    end
+    return d
+  end
   local lines = doc.lines
   local bg_runs, bg_cur = {}, nil
   for i = 1, #lines do
@@ -527,17 +544,8 @@ local function draw_content(g, fonts, doc)
     bg_runs[#bg_runs + 1] = bg_cur
   end
   for _, run in ipairs(bg_runs) do
-    local d = run.density
-    if S.dark then
-      if d <= 12 then
-        d = nil
-      else
-        d = math.max(4, math.min(24, math.floor((100 - d) * 0.5)))
-      end
-    elseif d > 82 then
-      d = 82
-    end
-    if d and d >= 10 then
+    local d = effective_bg(run.density)
+    if d then
       local y0 = math.max(top, top + run.y0 - scroll)
       local y1 = math.min(bottom, top + run.y1 - scroll)
       if y1 > y0 then
@@ -569,6 +577,14 @@ local function draw_content(g, fonts, doc)
     local line_visible = lx < S.w and (line.w == nil or lx + line.w > 0)
     if sy >= top and sy + line.h <= bottom and line_visible then
       if line.kind == 'text' then
+        if line.bg and effective_bg(line.bg) then
+          local bh = math.max(12, (line.line_height or (line.h - 6)) + 4)
+          g:rect(lx - 3, sy - 2, math.max(1, (line.w or 0) + 6), bh, {
+            radius = 3,
+            fill = true,
+            color = 0,
+          })
+        end
         local font = pick_font(page_fonts, fonts, line.font)
         local runs = line.runs
         if runs and #runs > 0 then
@@ -702,12 +718,14 @@ local function draw_content(g, fonts, doc)
           local small = page_fonts.small or fonts.small
           local label = Text.short(small, rec.label or '', box.w - 20)
           local tw = Text.width(small, label)
-          g:text(
-            box_x + math.max(8, math.floor((box.w - tw) / 2)),
-            by + math.floor((box.h - (small.line_height or 20)) / 2) + 1,
-            label,
-            opts_for(small)
-          )
+          local tx = box_x + math.max(8, math.floor((box.w - tw) / 2))
+          local ty = by + math.floor((box.h - (small.line_height or 20)) / 2) + 1
+          g:rect(tx - 3, ty - 2, tw + 6, (small.line_height or 20) + 4, {
+            radius = 3,
+            fill = true,
+            color = 0,
+          })
+          g:text(tx, ty, label, opts_for(small))
           if (rec.submit and rec.submit.form) or rec.href then
             S.hits[#S.hits + 1] = {
               x = box_x,
@@ -738,12 +756,14 @@ local function draw_content(g, fonts, doc)
         end
         local label = Text.short(small, text, box.w - 24)
         local tw = Text.width(small, label)
-        g:text(
-          box_x + math.floor((box.w - tw) / 2),
-          sy + math.floor((box.h - (small.line_height or 20)) / 2) + 1,
-          label,
-          opts_for(small)
-        )
+        local tx = box_x + math.floor((box.w - tw) / 2)
+        local ty = sy + math.floor((box.h - (small.line_height or 20)) / 2) + 1
+        g:rect(tx - 3, ty - 2, tw + 6, (small.line_height or 20) + 4, {
+          radius = 3,
+          fill = true,
+          color = 0,
+        })
+        g:text(tx, ty, label, opts_for(small))
       elseif line.kind == 'rule' then
         g:line(lx, sy, lx + line.w, sy, { line_width = 1 })
       end
