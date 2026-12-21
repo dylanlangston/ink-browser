@@ -14,6 +14,17 @@ book.redownload	{name}을(를) 다시 다운로드할까요?
 book.saved	{name} 저장됨
 browser.address_title	주소 열기 또는 검색
 browser.enter_text	텍스트 입력
+diag.cache	HTTP 캐시
+diag.cache_cleared	HTTP 캐시를 지웠습니다
+diag.cache_value	페이지 {count}개, {kb} KB
+diag.cleared	로그를 지웠습니다
+diag.export_failed	로그를 저장할 수 없습니다
+diag.file	로그 파일
+diag.images	런타임 이미지
+diag.images_value	{count} / {max} 로드됨
+diag.perf	성능
+diag.perf_none	통계 없음
+diag.perf_value	그리기 {draw} µs, {frames} 프레임
 diag.clear	로그 지우기
 diag.export	로그 내보내기
 diag.exported	로그를 {name}에 저장했습니다

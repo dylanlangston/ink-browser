@@ -716,6 +716,25 @@ function Extra.install(rt)
     end, 1)
   )
 
+  rt.promise_is = is_promise
+  rt.promise_new = function()
+    return new_promise_obj()
+  end
+  rt.promise_resolve = function(p, value)
+    resolve_promise(rt, p, value, 0)
+  end
+  rt.promise_reject = function(p, value)
+    reject_promise(rt, p, value)
+  end
+  rt.promise_then = function(p, on_fulfilled, on_rejected)
+    return promise_then(p, on_fulfilled, on_rejected)
+  end
+  rt.promise_state = function(v)
+    if not is_promise(v) then
+      return nil
+    end
+    return v._state, v._value
+  end
   UrlExtra.install(rt)
 end
 

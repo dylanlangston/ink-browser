@@ -48,6 +48,7 @@ function V.new_function(rt, chunk, env)
   f.closure_env = env
   f.is_arrow = chunk.is_arrow == true
   f.is_class = chunk.is_class == true
+  f.is_async = chunk.is_async == true
   f.props.name = chunk.name or ''
   f.props.length = chunk.length or #(chunk.params or {})
   f.order = { 'name', 'length' }

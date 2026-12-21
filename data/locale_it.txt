@@ -14,6 +14,17 @@ book.redownload	Scaricare di nuovo {name}?
 book.saved	{name} salvato
 browser.address_title	Apri indirizzo o cerca
 browser.enter_text	Inserisci testo
+diag.cache	Cache HTTP
+diag.cache_cleared	Cache HTTP svuotata
+diag.cache_value	{count} pagine, {kb} KB
+diag.cleared	Log cancellati
+diag.export_failed	Impossibile salvare i log
+diag.file	File di log
+diag.images	Immagini di runtime
+diag.images_value	{count} / {max} caricate
+diag.perf	Prestazioni
+diag.perf_none	Nessuna statistica
+diag.perf_value	Disegno {draw} µs, {frames} fotogrammi
 diag.clear	Cancella log
 diag.export	Esporta log
 diag.exported	Log salvati in {name}

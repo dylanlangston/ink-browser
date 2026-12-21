@@ -14,6 +14,17 @@ book.redownload	{name} ཡང་བསྐྱར་ཕབ་ལེན་བྱེ
 book.saved	{name} ཉར་བཞག་སོང་།
 browser.address_title	ཁ་བྱང་ཁ་ཕྱེ་ཡང་ན་འཚོལ་བ།
 browser.enter_text	ཡིག་ཚིག་འཇུག་པ།
+diag.cache	HTTP ཉར་ཚགས།
+diag.cache_cleared	HTTP ཉར་ཚགས་གཙང་སེལ་བྱས་སོང་།
+diag.cache_value	ཤོག་ངོས་ {count} ། {kb} KB
+diag.cleared	ཐོ་ཡིག་གཙང་སེལ་བྱས་སོང་།
+diag.export_failed	ཐོ་ཡིག་ཉར་བཞག་མ་ཐུབ།
+diag.file	ཐོ་ཡིག་ཡིག་ཆ།
+diag.images	པར་རིས་བཀོལ་སྤྱོད།
+diag.images_value	བཀོལ་བཞིན་པ {count} / {max}
+diag.perf	ལས་ནུས།
+diag.perf_none	ཚད་གཞི་མི་འདུག
+diag.perf_value	འབྲི་ {draw} µs ། ཁྱིམ་ {frames}
 diag.clear	ཐོ་ཡིག་གཙང་སེལ།
 diag.export	ཐོ་ཡིག་ཕྱིར་འདྲེན།
 diag.exported	ཐོ་ཡིག་ {name} ལ་ཉར་བཞག་སོང་།

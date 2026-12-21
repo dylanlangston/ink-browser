@@ -14,6 +14,17 @@ book.redownload	¿Descargar {name} de nuevo?
 book.saved	{name} guardado
 browser.address_title	Abrir dirección o buscar
 browser.enter_text	Introducir texto
+diag.cache	Caché HTTP
+diag.cache_cleared	Caché HTTP borrada
+diag.cache_value	{count} páginas, {kb} KB
+diag.cleared	Registros borrados
+diag.export_failed	No se pudieron guardar los registros
+diag.file	Archivo de registro
+diag.images	Imágenes en ejecución
+diag.images_value	{count} / {max} cargadas
+diag.perf	Rendimiento
+diag.perf_none	Sin estadísticas
+diag.perf_value	Dibujo {draw} µs, {frames} fotogramas
 diag.clear	Borrar registros
 diag.export	Exportar registros
 diag.exported	Registros guardados en {name}

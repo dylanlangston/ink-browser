@@ -14,6 +14,17 @@ book.redownload	{name} erneut herunterladen?
 book.saved	{name} gespeichert
 browser.address_title	Adresse öffnen oder suchen
 browser.enter_text	Text eingeben
+diag.cache	HTTP-Cache
+diag.cache_cleared	HTTP-Cache geleert
+diag.cache_value	{count} Seiten, {kb} KB
+diag.cleared	Protokolle gelöscht
+diag.export_failed	Protokolle konnten nicht gespeichert werden
+diag.file	Protokolldatei
+diag.images	Laufzeitbilder
+diag.images_value	{count} / {max} geladen
+diag.perf	Leistung
+diag.perf_none	Keine Statistiken
+diag.perf_value	Zeichnen {draw} µs, {frames} Bilder
 diag.clear	Protokolle löschen
 diag.export	Protokolle exportieren
 diag.exported	Protokolle gespeichert in {name}

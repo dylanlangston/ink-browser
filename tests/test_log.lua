@@ -1,7 +1,9 @@
 local Log = dofile('src/log.lua')
 
 local files_store = {}
+local fail_writes = false
 local files = {
+  path = '/AppFiles/inkbrowser',
   exists = function(self, n)
     return files_store[n] ~= nil
   end,
@@ -9,10 +11,16 @@ local files = {
     return files_store[n] and #files_store[n] or 0
   end,
   write = function(self, n, d)
+    if fail_writes then
+      return false
+    end
     files_store[n] = d
     return true
   end,
   append = function(self, n, d)
+    if fail_writes then
+      return false
+    end
     files_store[n] = (files_store[n] or '') .. d
     return true
   end,
@@ -56,6 +64,7 @@ check(files_store[Log.FILE]:find('hello', 1, true) ~= nil, 'the batch starts wit
 check(files_store[Log.FILE]:find('detail', 1, true) ~= nil, 'debug line is in the batch')
 
 eq(Log.FILE, 'browser.log', 'log file name stays short')
+eq(Log.path(), '/AppFiles/inkbrowser/browser.log', 'log path includes the host file sandbox')
 eq(Log.export(), Log.FILE, 'export returns the file name')
 check(files_store[Log.FILE]:find('hello', 1, true) ~= nil, 'export contains the lines')
 Log.info('pend', 'one')
@@ -85,6 +94,17 @@ Log.set_level('debug')
 eq(Log.next_level(), 'verbose', 'level cycles debug to verbose')
 Log.set_level('verbose')
 eq(Log.next_level(), 'off', 'level cycles verbose to off')
+
+fail_writes = true
+Log.info('retry', 'kept pending')
+eq(Log.flush(), false, 'failed flush is reported')
+eq(Log.export(), nil, 'failed export is reported')
+fail_writes = false
+check(Log.flush(), 'retry flush succeeds')
+check(
+  files_store[Log.FILE]:find('retry: kept pending', 1, true) ~= nil,
+  'pending lines survive a failed flush'
+)
 
 Log.clear()
 eq(#Log.lines(), 0, 'clear empties the buffer')

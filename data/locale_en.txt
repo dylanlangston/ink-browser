@@ -14,6 +14,17 @@ book.redownload	Redownload {name}?
 book.saved	Saved {name}
 browser.address_title	Open address or search
 browser.enter_text	Enter text
+diag.cache	HTTP cache
+diag.cache_cleared	HTTP cache cleared
+diag.cache_value	{count} pages, {kb} KB
+diag.cleared	Logs cleared
+diag.export_failed	Could not save logs
+diag.file	Log file
+diag.images	Runtime images
+diag.images_value	{count} / {max} loaded
+diag.perf	Performance
+diag.perf_none	No stats
+diag.perf_value	Draw {draw} µs, {frames} frames
 diag.clear	Clear logs
 diag.export	Export logs
 diag.exported	Logs saved to {name}

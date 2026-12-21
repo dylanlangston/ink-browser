@@ -2,6 +2,7 @@ import io
 import random
 import re
 import sys
+import urllib.parse
 import tempfile
 import unittest
 from pathlib import Path
@@ -368,6 +369,7 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('Item page', host.texts())
         host.key('back')
         pump(host)
+        host.draw()
         host.tap_label('q')
         host.type_text('rust')
         pump(host)
@@ -1109,6 +1111,7 @@ class BrowserTest(unittest.TestCase):
 
     def test_dark_host_keeps_images_original(self):
         host = boot(router(portal_routes()), dark=True)
+        host.draw()
         images = kinds(host, 'image')
         self.assertTrue(images)
         self.assertTrue(images[0][4][b'invert'], 'image asks host not to invert in dark mode')
@@ -1552,6 +1555,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         images = kinds(host, 'image')
         self.assertTrue(images and images[0][4][b'invert'], 'images still ask the dark host not to invert')
         host = boot(router(portal_routes()), dark=True, settings=settings_cfg(theme='auto'))
+        host.draw()
         images = kinds(host, 'image')
         self.assertTrue(images and images[0][4][b'invert'], 'auto dark images stay original')
         path = Path(tempfile.mkdtemp(dir=TMP)) / 'auto-dark.png'
@@ -1719,6 +1723,12 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertIn('Diagnostics', texts)
         self.assertIn('Log level', texts)
         self.assertIn('DEBUG', texts)
+        self.assertIn('Log file', texts)
+        self.assertIn('/AppFiles/inkbrowser/browser.log', texts)
+        self.assertIn('HTTP cache', texts)
+        self.assertIn('Runtime images', texts)
+        self.assertIn('Performance', texts)
+        self.assertIn('Draw 123 µs, 7 frames', texts)
         self.assertTrue(any(t.startswith('Lines: ') for t in texts), texts)
         line_label = next(t for t in texts if t.startswith('Lines: '))
         count = int(line_label.split(': ')[1])
@@ -1726,7 +1736,10 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         for c in text_calls(host):
             s = c[3].decode('utf-8')
             self.assertGreaterEqual(int(c[1]), 0)
-            if s in ('Log level', 'Export logs', 'Clear logs', 'DEBUG'):
+            if s in (
+                'Log level', 'Export logs', 'Clear logs', 'DEBUG', 'Log file',
+                'HTTP cache', 'Runtime images', 'Performance',
+            ):
                 self.assertLess(int(c[2]), host.height - 80, 'diagnostics rows fit above the footer')
         host.tap_label('Log level')
         host.draw()
@@ -1744,11 +1757,13 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertIn('app: started', log_text)
         self.assertIn('page: open', log_text)
         self.assertTrue(any('Logs saved to browser.log' in t for t in host.toasts), host.toasts)
+        self.assertIn('Logs saved to browser.log', host.texts())
         self.assertTrue(any(t.startswith('Lines: ') and not t.startswith('Lines: 0') for t in host.texts()), host.texts())
         host.tap_label('Clear logs')
         host.draw()
         self.assertFalse(logfile.exists())
         self.assertTrue(any('Lines: 0' in t for t in host.texts()), host.texts())
+        self.assertIn('Logs cleared', host.texts())
         host.tap_label('Back')
         host.draw()
         self.assertTrue(any('Home page' in t for t in host.texts()), host.texts())
@@ -1778,6 +1793,33 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         off.draw()
         self.assertIn('OFF', off.texts())
         self.assertTrue(any('Lines: 0' in t for t in off.texts()), off.texts())
+
+    def test_diagnostics_http_cache_stats_and_clear(self):
+        routes = portal_routes({
+            PORTAL: (
+                200,
+                fixture('portal.html'),
+                {'content-type': 'text/html', 'cache-control': 'max-age=3600'},
+            ),
+        })
+        host = boot(router(routes))
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Settings')
+        host.draw()
+        host.tap_label('Diagnostics')
+        host.draw()
+        texts = host.texts()
+        self.assertIn('HTTP cache', texts)
+        self.assertTrue(any(t.startswith('1 pages, ') for t in texts), texts)
+        self.assertTrue((host.sandbox / 'httpcache.idx').exists())
+        host.tap_label('HTTP cache')
+        host.draw()
+        texts = host.texts()
+        self.assertTrue(any(t.startswith('0 pages, ') for t in texts), texts)
+        self.assertIn('HTTP cache cleared', texts)
+        self.assertFalse((host.sandbox / 'httpcache.idx').exists())
+        self.assertFalse(list(host.sandbox.glob('hc_*.dat')))
 
     def test_adblock_download_cache_offline_and_clear_settings(self):
         list_data = b'''! sample list
@@ -2273,6 +2315,92 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertFalse(any('hidden descendant' in t for t in texts), texts)
         self.assertFalse(any('hidden attribute' in t for t in texts), texts)
         self.assertTrue(kinds(host, 'image'), 'data URI image is decoded and drawn')
+
+    def test_es_modules_import_export_and_inline_module(self):
+        page = (
+            b'<html><head><title>Modules</title></head><body><main>'
+            b'<p id="out">wait</p><p id="inline">wait2</p>'
+            b'<script type="module" src="/mod-main.js"></script>'
+            b'<script type="module">import { add } from "./lib.js";'
+            b'document.getElementById("inline").textContent = "inline " + add(10, 20);</script>'
+            b'</main></body></html>'
+        )
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/mod-main.js': (
+                200,
+                b'import { add } from "./lib.js";'
+                b'import label from "/def.js";'
+                b'document.getElementById("out").textContent = "mod " + add(2, 3) + " " + label;',
+                {'content-type': 'application/javascript'},
+            ),
+            'https://m.wikipedia.com/lib.js': (
+                200,
+                b'export function add(a, b) { return a + b; } export const unused = 1;',
+                {'content-type': 'application/javascript'},
+            ),
+            'https://m.wikipedia.com/def.js': (
+                200,
+                b'export default "ok";',
+                {'content-type': 'application/javascript'},
+            ),
+        }
+        host = boot(router(routes))
+        pump(host, 1500)
+        texts = host.texts()
+        self.assertIn('mod 5 ok', texts)
+        self.assertIn('inline 30', texts)
+
+    def test_progressive_rendering_shows_partial_lines_before_ready(self):
+        paragraphs = ''.join(
+            f'<p>Paragraph {i} with enough words to wrap onto several lines for progressive layout testing.</p>'
+            for i in range(60)
+        )
+        page = f'<html><head><title>Progressive</title></head><body><main>{paragraphs}</main></body></html>'.encode()
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-progressive-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = Host(ROOT, work, net=router({HOME: (200, page, {'content-type': 'text/html'})}))
+        early = host.texts()
+        self.assertTrue(any('Paragraph 0 ' in t for t in early), early)
+        self.assertFalse(any('Paragraph 59' in t for t in early), early)
+        logfile = host.sandbox / 'browser.log'
+        early_log = logfile.read_text()
+        self.assertIn('page: progress', early_log)
+        self.assertNotIn('page: ready', early_log)
+        pump(host, 5000)
+        log = logfile.read_text()
+        self.assertIn('page: progress', log)
+        self.assertLess(log.index('page: progress'), log.index('page: ready'))
+        self.assertIn('page: ready https://m.wikipedia.com/ 180 lines', log)
+        self.assertIn('page: settled', log)
+        scroll_until(host, 'Paragraph 59', tries=16)
+
+    def test_data_uri_svg_image_and_network_svg_image(self):
+        inline = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+            '<rect x="4" y="4" width="40" height="40" fill="black"/></svg>'
+        )
+        encoded = urllib.parse.quote(inline, safe='')
+        page = (
+            '<html><head><title>SVG</title></head><body><main><p>Pictures</p>'
+            f'<img src="data:image/svg+xml,{encoded}" width="48" height="48" alt="Inline">'
+            '<img src="https://cdn.example.org/icon.svg" width="64" height="64" alt="Network">'
+            '</main></body></html>'
+        ).encode()
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://cdn.example.org/icon.svg': (
+                200,
+                inline.encode(),
+                {'content-type': 'image/svg+xml'},
+            ),
+        }
+        host = boot(router(routes))
+        pump(host, 1500)
+        self.assertIn('Pictures', host.texts())
+        self.assertEqual(len(kinds(host, 'image')), 2)
+        self.assertEqual(len(host.live_images), 2)
 
     def test_browser_log_marks_page_lifecycle_for_test_sync(self):
         host = boot(router(portal_routes()))

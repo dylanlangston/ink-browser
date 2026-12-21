@@ -14,6 +14,17 @@ book.redownload	إعادة تنزيل {name}؟
 book.saved	تم حفظ {name}
 browser.address_title	فتح عنوان أو بحث
 browser.enter_text	أدخل النص
+diag.cache	ذاكرة HTTP المؤقتة
+diag.cache_cleared	تم مسح ذاكرة HTTP المؤقتة
+diag.cache_value	{count} صفحة، {kb} كيلوبايت
+diag.cleared	تم مسح السجلات
+diag.export_failed	تعذر حفظ السجلات
+diag.file	ملف السجل
+diag.images	الصور قيد التشغيل
+diag.images_value	تم تحميل {count} / {max}
+diag.perf	الأداء
+diag.perf_none	لا توجد إحصاءات
+diag.perf_value	رسم {draw} ميكروثانية، {frames} إطارًا
 diag.clear	مسح السجلات
 diag.export	تصدير السجلات
 diag.exported	حُفظت السجلات في {name}

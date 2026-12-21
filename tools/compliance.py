@@ -173,6 +173,7 @@ def check_absent(html, needle):
 
 def check_image(html, routes):
     host = run_page(html, routes, ms=2000)
+    host.draw()
     return len([c for c in host.calls() if c[0] == b'image']) > 0
 
 

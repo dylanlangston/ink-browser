@@ -49,6 +49,21 @@ local function make_frame(rt, fn, this, args, construct)
       pc = 1,
     }
   end
+  if type(fn) == 'table' and fn.code and not fn.__js_obj then
+    local chunk = fn
+    local env = { vars = {}, parent = chunk.closure_env or rt.global_env }
+    for _, name in ipairs(chunk.vars or {}) do
+      env.vars[name] = V.UNDEF
+    end
+    return {
+      chunk = chunk,
+      env = env,
+      this = rt.global,
+      construct = false,
+      handlers = {},
+      pc = 1,
+    }
+  end
   local env = { vars = {}, parent = fn.closure_env or rt.global_env }
   local chunk = fn.chunk
   for _, name in ipairs(chunk.vars or {}) do
@@ -87,6 +102,8 @@ local function make_frame(rt, fn, this, args, construct)
   }
 end
 
+local run_async
+
 local function perform_call(state, callee, this, args, construct, allow_class)
   local rt = state.rt
   if not V.is_function(callee) then
@@ -94,6 +111,12 @@ local function perform_call(state, callee, this, args, construct, allow_class)
   end
   if construct and callee.is_arrow then
     V.throw(rt, V.type_error(rt, 'Arrow function is not a constructor'))
+  end
+  if construct and callee.is_async then
+    V.throw(rt, V.type_error(rt, 'Async function is not a constructor'))
+  end
+  if not construct and callee.is_async then
+    return run_async(rt, callee, this, args)
   end
   if not construct and callee.is_class and not allow_class then
     V.throw(rt, V.type_error(rt, "Class constructor cannot be invoked without 'new'"))
@@ -127,6 +150,15 @@ local function invoke(rt, fn, this, args, construct)
   args = args or {}
   if not V.is_function(fn) then
     V.throw(rt, V.type_error(rt, V.to_string(rt, fn) .. ' is not a function'))
+  end
+  if construct and fn.is_arrow then
+    V.throw(rt, V.type_error(rt, 'Arrow function is not a constructor'))
+  end
+  if construct and fn.is_async then
+    V.throw(rt, V.type_error(rt, 'Async function is not a constructor'))
+  end
+  if not construct and fn.is_async then
+    return run_async(rt, fn, this, args)
   end
   if fn.native then
     if construct then
@@ -257,7 +289,7 @@ local function execute(state, limit)
     return v
   end
   local ran = 0
-  while ran < limit and not state.done and state.pending == nil do
+  while ran < limit and not state.done and state.pending == nil and state.awaiting == nil do
     fr = state.frames[#state.frames]
     if not fr then
       break
@@ -267,7 +299,22 @@ local function execute(state, limit)
     local op = code[fr.pc]
     fr.pc = fr.pc + 1
 
-    if op >= 1 and op <= 86 then
+    if op == Op.AWAIT then
+      local v = pop(stack)
+      local pstate, pvalue
+      if rt.promise_state then
+        pstate, pvalue = rt.promise_state(v)
+      end
+      if pstate == 'fulfilled' then
+        stack[#stack + 1] = pvalue
+      elseif pstate == 'rejected' then
+        V.throw(rt, pvalue)
+      elseif pstate == 'pending' then
+        state.awaiting = v
+      else
+        stack[#stack + 1] = v
+      end
+    elseif op >= 1 and op <= 86 then
       if op <= 43 then
         if op <= 22 then
           if op <= 11 then
@@ -1209,6 +1256,9 @@ function VM.step(state, limit)
     else
       local n = state.steps - before
       total = total + n
+      if state.awaiting ~= nil then
+        return 'awaiting', state.awaiting
+      end
       if n == 0 and state.pending == nil and not state.done then
         break
       end
@@ -1221,6 +1271,73 @@ function VM.step(state, limit)
     return 'done', state.result
   end
   return 'running'
+end
+
+local function drive_async(rt, state, promise)
+  local budget = rt.invoke_limit or 200000
+  while not state.done and state.steps < budget do
+    local status, value = VM.step(state, math.min(2000, budget - state.steps))
+    if status == 'awaiting' then
+      local awaited = state.awaiting
+      if rt.promise_is and rt.promise_is(awaited) then
+        local function settle(v, failed)
+          return V.native(rt, function(_, _, args)
+            if state.done then
+              return V.UNDEF
+            end
+            state.awaiting = nil
+            if failed then
+              state.pending = args[1]
+            else
+              state.stack[#state.stack + 1] = args[1]
+            end
+            drive_async(rt, state, promise)
+            return V.UNDEF
+          end, 1)
+        end
+        rt.promise_then(awaited, settle(nil, false), settle(nil, true))
+      else
+        state.awaiting = nil
+        state.stack[#state.stack + 1] = awaited
+      end
+      return
+    elseif status == 'done' then
+      if rt.promise_resolve then
+        rt.promise_resolve(promise, value)
+      end
+      return
+    elseif status == 'error' then
+      if rt.promise_reject then
+        rt.promise_reject(promise, value)
+      end
+      return
+    end
+  end
+  if not state.done then
+    if rt.promise_reject then
+      rt.promise_reject(promise, V.make_error(rt, 'RangeError', 'Async execution limit exceeded'))
+    end
+  end
+end
+
+run_async = function(rt, fn, this, args)
+  if not rt.promise_new then
+    V.throw(rt, V.type_error(rt, 'Promise is not available'))
+  end
+  local promise = rt.promise_new()
+  local state = {
+    rt = rt,
+    stack = {},
+    frames = { make_frame(rt, fn, this, args or {}, false) },
+    pending = nil,
+    done = false,
+    result = nil,
+    error = nil,
+    steps = 0,
+    awaiting = nil,
+  }
+  drive_async(rt, state, promise)
+  return promise
 end
 
 function VM.start(rt, chunk, opts)
@@ -1245,7 +1362,7 @@ function VM.start(rt, chunk, opts)
 end
 
 function VM.compile(source, opts)
-  local ok, chunk = pcall(Compiler.compile, source)
+  local ok, chunk = pcall(Compiler.compile, source, opts)
   if not ok then
     return nil, tostring(chunk)
   end

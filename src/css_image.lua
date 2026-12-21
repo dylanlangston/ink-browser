@@ -1,4 +1,5 @@
 local Chars = dofile('src/image/chars.lua')
+local Svg = dofile('src/image/svg.lua')
 
 local Image = {}
 
@@ -706,6 +707,8 @@ local function decode_data_uri(uri)
       end
       if bytes and bytes:sub(1, 8) == '\137PNG\r\n\26\n' then
         result = decode_png(bytes) or false
+      elseif bytes and bytes:sub(1, 512):lower():find('<svg', 1, true) then
+        result = Svg.decode(bytes, { max_w = 256, max_h = 256 }) or false
       end
     end
   end

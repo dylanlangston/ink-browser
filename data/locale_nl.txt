@@ -14,6 +14,17 @@ book.redownload	{name} opnieuw downloaden?
 book.saved	{name} opgeslagen
 browser.address_title	Adres openen of zoeken
 browser.enter_text	Tekst invoeren
+diag.cache	HTTP-cache
+diag.cache_cleared	HTTP-cache gewist
+diag.cache_value	{count} pagina's, {kb} KB
+diag.cleared	Logs gewist
+diag.export_failed	Logs konden niet worden opgeslagen
+diag.file	Logbestand
+diag.images	Runtime-afbeeldingen
+diag.images_value	{count} / {max} geladen
+diag.perf	Prestaties
+diag.perf_none	Geen statistieken
+diag.perf_value	Tekenen {draw} µs, {frames} frames
 diag.clear	Logs wissen
 diag.export	Logs exporteren
 diag.exported	Logs opgeslagen in {name}

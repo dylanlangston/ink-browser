@@ -14,6 +14,17 @@ book.redownload	Unduh ulang {name}?
 book.saved	{name} tersimpan
 browser.address_title	Buka alamat atau cari
 browser.enter_text	Masukkan teks
+diag.cache	Cache HTTP
+diag.cache_cleared	Cache HTTP dibersihkan
+diag.cache_value	{count} halaman, {kb} KB
+diag.cleared	Log dibersihkan
+diag.export_failed	Tidak dapat menyimpan log
+diag.file	Berkas log
+diag.images	Gambar runtime
+diag.images_value	{count} / {max} dimuat
+diag.perf	Kinerja
+diag.perf_none	Tidak ada statistik
+diag.perf_value	Gambar {draw} µs, {frames} bingkai
 diag.clear	Hapus log
 diag.export	Ekspor log
 diag.exported	Log disimpan ke {name}

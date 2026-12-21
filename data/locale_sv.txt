@@ -14,6 +14,17 @@ book.redownload	Ladda ner {name} igen?
 book.saved	{name} sparad
 browser.address_title	Öppna adress eller sök
 browser.enter_text	Ange text
+diag.cache	HTTP-cache
+diag.cache_cleared	HTTP-cachen rensad
+diag.cache_value	{count} sidor, {kb} KB
+diag.cleared	Loggarna rensades
+diag.export_failed	Kunde inte spara loggarna
+diag.file	Loggfil
+diag.images	Runtime-bilder
+diag.images_value	{count} / {max} laddade
+diag.perf	Prestanda
+diag.perf_none	Inga siffror
+diag.perf_value	Rita {draw} µs, {frames} bildrutor
 diag.clear	Rensa loggar
 diag.export	Exportera loggar
 diag.exported	Loggar sparade i {name}

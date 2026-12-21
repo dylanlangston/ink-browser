@@ -1,5 +1,7 @@
 local Style = dofile('src/css_style.lua')
 local Inline = dofile('src/css_inline.lua')
+local Flex = dofile('src/css_flex.lua')
+local Grid = dofile('src/css_grid.lua')
 local URL = dofile('src/url.lua')
 local Async = dofile('src/async.lua')
 
@@ -244,6 +246,12 @@ local function style_bfc(box)
     or s.display == 'inline-block'
     or s.display == 'table'
     or s.display == 'table-cell'
+    or s.display == 'flex'
+    or s.display == 'inline-flex'
+    or s.display == 'grid'
+    or s.display == 'inline-grid'
+    or s.display == 'masonry'
+    or s.display == 'inline-masonry'
     or s.overflow == 'hidden'
     or s.overflow == 'auto'
     or s.overflow == 'scroll'
@@ -479,6 +487,12 @@ local function establishes_bfc(box, opts)
     or s.display == 'inline-block'
     or s.display == 'table'
     or s.display == 'table-cell'
+    or s.display == 'flex'
+    or s.display == 'inline-flex'
+    or s.display == 'grid'
+    or s.display == 'inline-grid'
+    or s.display == 'masonry'
+    or s.display == 'inline-masonry'
     or s.overflow == 'hidden'
     or s.overflow == 'auto'
     or s.overflow == 'scroll'
@@ -805,6 +819,84 @@ end
 
 local box_count = 0
 
+local flex_api = {
+  measure = function(child, cb_w, opts)
+    return measure_box(child, cb_w, opts)
+  end,
+  layout = function(child, x, y, cb_w, cb_h, env, opts)
+    return layout_box(child, x, y, cb_w, cb_h, env, opts)
+  end,
+  preferred_width = function(child, cb_w, env)
+    return preferred_box_content_width(child, cb_w, env)
+  end,
+  shift = shift_box,
+  outer_w = outer_w,
+  outer_h = outer_h,
+  border_w = border_w,
+  border_h = border_h,
+  new_box = new_box,
+}
+
+local function copy_style(style)
+  local out = {}
+  for k, v in pairs(style) do
+    if type(v) == 'table' then
+      local t = {}
+      for k2, v2 in pairs(v) do
+        t[k2] = v2
+      end
+      out[k] = t
+    else
+      out[k] = v
+    end
+  end
+  for _, side in ipairs(SIDES) do
+    out['margin_' .. side] = '0'
+    out['padding_' .. side] = '0'
+    if out.border and out.border[side] then
+      out.border[side] = { width = '0', style = 'none', color = 'currentcolor' }
+    end
+  end
+  out.display = 'block'
+  out.position = 'static'
+  out.float = 'none'
+  out.width = 'auto'
+  out.height = 'auto'
+  out.min_width = 'auto'
+  out.max_width = 'none'
+  out.min_height = 'auto'
+  out.max_height = 'none'
+  return out
+end
+
+local function flow_items(box, cx, cy)
+  local items = {}
+  for _, child in ipairs(box.children or {}) do
+    if child.kind == 'text' then
+      if text_has_content(child.text) then
+        local st = copy_style(child.style or box.style)
+        local wrapper = new_box(nil, st, 'element')
+        child.style = st
+        wrapper.children[1] = child
+        items[#items + 1] = wrapper
+      end
+    elseif (child.kind == 'element' or child.kind == 'pseudo') and child.style then
+      local cs = child.style
+      if cs.position == 'absolute' or cs.position == 'fixed' then
+        measure_box(child, box.w, {})
+        child.static_x = cx + child.m.left
+        child.static_y = cy + child.m.top
+        if #box.positioned < MAX_POSITIONED then
+          box.positioned[#box.positioned + 1] = child
+        end
+      else
+        items[#items + 1] = child
+      end
+    end
+  end
+  return items
+end
+
 layout_box = function(box, x, y, cb_w, cb_h, env, opts)
   opts = opts or {}
   box_count = box_count + 1
@@ -872,8 +964,31 @@ layout_box = function(box, x, y, cb_w, cb_h, env, opts)
   local collapse_top_inside = not new_bfc and box.p.top == 0 and box.b.top == 0
   local collapse_bottom_inside = not new_bfc and box.p.bottom == 0 and box.b.bottom == 0 and content_h == nil
   local did_table = false
-  if s.display == 'table' then
+  local display = s.display
+  local rows_masonry = tostring(s.grid_template_rows or ''):lower():find('masonry', 1, true) ~= nil
+    or tostring(s.grid_template_columns or ''):lower():find('masonry', 1, true) ~= nil
+  local is_flex = display == 'flex' or display == 'inline-flex'
+  local is_masonry = display == 'masonry'
+    or display == 'inline-masonry'
+    or ((display == 'grid' or display == 'inline-grid') and rows_masonry)
+  local is_grid = (display == 'grid' or display == 'inline-grid') and not is_masonry
+  if display == 'table' then
     layout_table_box(box, cx, cy, cb_w, cb_h, child_env, env, content_h)
+    did_table = true
+    has_content = box.h > 0
+    flow_edge = cy + box.h
+    ypos = flow_edge
+  elseif is_flex or is_grid or is_masonry then
+    local items = flow_items(box, cx, cy)
+    local used_h
+    if is_flex then
+      used_h = Flex.layout(flex_api, box, cx, cy, box.w, cb_h, child_env, env, content_h, items)
+    elseif is_masonry then
+      used_h = Grid.masonry(flex_api, box, cx, cy, box.w, cb_h, child_env, env, content_h, items)
+    else
+      used_h = Grid.layout(flex_api, box, cx, cy, box.w, cb_h, child_env, env, content_h, items)
+    end
+    box.h = content_h or math.max(0, used_h or 0)
     did_table = true
     has_content = box.h > 0
     flow_edge = cy + box.h

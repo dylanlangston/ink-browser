@@ -39,6 +39,7 @@ local KEYWORDS = {
   ['void'] = true,
   ['while'] = true,
   ['with'] = true,
+  ['await'] = true,
   ['true'] = true,
   ['false'] = true,
   ['null'] = true,
@@ -56,6 +57,7 @@ local REGEX_AFTER_KW = {
   ['new'] = true,
   ['else'] = true,
   ['do'] = true,
+  ['await'] = true,
 }
 
 local PUNC1 = '+-*/%=<>!&|^~?:.,;()[]{}'

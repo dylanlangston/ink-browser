@@ -189,6 +189,12 @@ ctx.dialog = {
 ctx.clock = { millis = function(self) return py_millis() end }
 ctx.device = { battery = function(self) return { percent = 80, charging = false } end,
                display = function(self) return { dark = py_dark() } end }
+ctx.perf = {
+  info = function(self)
+    return { draw_us = 123, draw_frame = 7, image_count = 2,
+             asset_hit = 0, asset_miss = 0, cmd_count = 0, tick_us = 0 }
+  end,
+}
 ctx.image = {
   decode = function(self, data, opts)
     if opts ~= nil and type(opts) ~= 'table' then

@@ -432,3 +432,29 @@ document.write('<p id="w">written</p>');
 result = document.getElementById('w').textContent;
 ]])
 eq(V.to_string(dom_rt, rawget(dom_rt.global.props, 'result')), 'written', 'document.write parses markup')
+
+js(
+  'result=""; async function f(x){ var y = await Promise.resolve(x + 1); return y * 2; } f(4).then(function(v){ result="async:" + v; });',
+  'async:10',
+  'async function resolves awaited promise'
+)
+js(
+  'result=""; var f = async (x) => (await Promise.resolve(x)) + 3; f(4).then(function(v){ result="arrow:" + v; });',
+  'arrow:7',
+  'async arrow awaits'
+)
+js(
+  'result=""; var resolveLater; async function g(){ var v = await new Promise(function(r){ resolveLater = r; }); return "got:" + v; } var p = g(); resolveLater("yes"); p.then(function(s){ result = s; });',
+  'got:yes',
+  'async function resumes pending promise'
+)
+js(
+  'result=""; async function h(){ try { await Promise.reject("bad"); } catch (e) { return "caught:" + e; } } h().then(function(v){ result=v; });',
+  'caught:bad',
+  'async await rejected promise catches'
+)
+js(
+  'async function k(){ return 5; } result = typeof k() + ":" + (k() instanceof Promise);',
+  'object:true',
+  'async function returns Promise'
+)

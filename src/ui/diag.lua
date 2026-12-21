@@ -30,6 +30,17 @@ local function draw_text(g, font, x, y, text, right, width)
   return shown
 end
 
+local function perf_text(perf)
+  if not perf then
+    return T('diag.perf_none')
+  end
+  return T('diag.perf_value', {
+    draw = tostring(perf.draw),
+    frames = tostring(perf.frames),
+    images = tostring(perf.images),
+  })
+end
+
 Diag.draw = function(g, fonts, top, margin)
   local small, medium = fonts.small, fonts.medium
   local large = fonts.large or medium
@@ -37,6 +48,8 @@ Diag.draw = function(g, fonts, top, margin)
   local edge = S.rtl and (S.w - margin) or margin
   draw_text(g, large, edge, top + 20, T('diag.title'), S.rtl, tw)
   local y = top + 68
+  local stats = Browser.diag_stats()
+  local kb = math.floor(((stats.cache_total or 0) + 512) / 1024)
   local rows = {
     { label = T('diag.level'), value = LOG.level():upper(), action = Browser.cycle_log },
     {
@@ -45,6 +58,23 @@ Diag.draw = function(g, fonts, top, margin)
       action = Browser.export_logs,
     },
     { label = T('diag.clear'), value = '', action = Browser.clear_logs },
+    { label = T('diag.file'), value = LOG.path() },
+    {
+      label = T('diag.cache'),
+      value = T('diag.cache_value', {
+        count = tostring(stats.cache_count or 0),
+        kb = tostring(kb),
+      }),
+      action = Browser.clear_http_cache,
+    },
+    {
+      label = T('diag.images'),
+      value = T('diag.images_value', {
+        count = tostring(stats.images or 0),
+        max = tostring(stats.images_max or 0),
+      }),
+    },
+    { label = T('diag.perf'), value = perf_text(stats.perf) },
   }
   for _, row in ipairs(rows) do
     draw_text(g, small, edge, y + 8, row.label, S.rtl, tw)
@@ -52,14 +82,20 @@ Diag.draw = function(g, fonts, top, margin)
       draw_text(g, medium, edge, y + 30, row.value, S.rtl, tw)
     end
     g:line(margin, y + 64, S.w - margin, y + 64)
-    S.hits[#S.hits + 1] = {
-      x = 0,
-      y = y,
-      w = S.w,
-      h = 66,
-      action = row.action,
-    }
+    if row.action then
+      S.hits[#S.hits + 1] = {
+        x = 0,
+        y = y,
+        w = S.w,
+        h = 66,
+        action = row.action,
+      }
+    end
     y = y + 66
+  end
+  if S.diag_notice and S.diag_notice ~= '' then
+    local footer_y = S.h - 64
+    draw_text(g, small, edge, footer_y - 30, S.diag_notice, S.rtl, tw)
   end
   local footer_h = 64
   local footer_y = S.h - footer_h

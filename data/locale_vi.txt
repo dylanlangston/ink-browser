@@ -14,6 +14,17 @@ book.redownload	Tải lại {name}?
 book.saved	Đã lưu {name}
 browser.address_title	Mở địa chỉ hoặc tìm kiếm
 browser.enter_text	Nhập văn bản
+diag.cache	Bộ nhớ đệm HTTP
+diag.cache_cleared	Đã xóa bộ nhớ đệm HTTP
+diag.cache_value	{count} trang, {kb} KB
+diag.cleared	Đã xóa nhật ký
+diag.export_failed	Không thể lưu nhật ký
+diag.file	Tệp nhật ký
+diag.images	Hình ảnh thời gian chạy
+diag.images_value	Đã tải {count} / {max}
+diag.perf	Hiệu năng
+diag.perf_none	Không có số liệu
+diag.perf_value	Vẽ {draw} µs, {frames} khung hình
 diag.clear	Xóa nhật ký
 diag.export	Xuất nhật ký
 diag.exported	Nhật ký đã lưu vào {name}

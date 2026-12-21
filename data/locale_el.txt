@@ -14,6 +14,17 @@ book.redownload	Νέα λήψη του {name};
 book.saved	Αποθηκεύτηκε {name}
 browser.address_title	Άνοιγμα διεύθυνσης ή αναζήτηση
 browser.enter_text	Εισαγωγή κειμένου
+diag.cache	Προσωρινή μνήμη HTTP
+diag.cache_cleared	Η προσωρινή μνήμη HTTP καθαρίστηκε
+diag.cache_value	{count} σελίδες, {kb} KB
+diag.cleared	Οι καταγραφές διαγράφηκαν
+diag.export_failed	Δεν ήταν δυνατή η αποθήκευση των καταγραφών
+diag.file	Αρχείο καταγραφής
+diag.images	Εικόνες χρόνου εκτέλεσης
+diag.images_value	Φορτώθηκαν {count} / {max}
+diag.perf	Απόδοση
+diag.perf_none	Δεν υπάρχουν στατιστικά
+diag.perf_value	Σχεδίαση {draw} µs, {frames} καρέ
 diag.clear	Διαγραφή καταγραφών
 diag.export	Εξαγωγή καταγραφών
 diag.exported	Οι καταγραφές αποθηκεύτηκαν στο {name}

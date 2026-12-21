@@ -14,6 +14,17 @@ book.redownload	Stáhnout {name} znovu?
 book.saved	{name} uloženo
 browser.address_title	Otevřít adresu nebo hledat
 browser.enter_text	Zadejte text
+diag.cache	Mezipaměť HTTP
+diag.cache_cleared	Mezipaměť HTTP vymazána
+diag.cache_value	{count} stránek, {kb} KB
+diag.cleared	Protokol vymazán
+diag.export_failed	Protokol nelze uložit
+diag.file	Soubor protokolu
+diag.images	Obrázky za běhu
+diag.images_value	Načteno {count} / {max}
+diag.perf	Výkon
+diag.perf_none	Žádné statistiky
+diag.perf_value	Vykreslení {draw} µs, {frames} snímků
 diag.clear	Smazat protokol
 diag.export	Exportovat protokol
 diag.exported	Protokol uložen do {name}

@@ -239,6 +239,11 @@ function Cache.replay(ctx, entry, save)
   return Body.replay(ctx, entry, save)
 end
 
+function Cache.stats(ctx)
+  local state = ensure(ctx)
+  return { count = state.count, total = state.total }
+end
+
 function Cache.clear(ctx)
   local state = ensure(ctx)
   for key in pairs(state.entries) do

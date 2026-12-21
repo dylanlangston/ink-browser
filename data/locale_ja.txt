@@ -14,6 +14,17 @@ book.redownload	{name} を再ダウンロードしますか？
 book.saved	{name} を保存しました
 browser.address_title	アドレスを開くか検索
 browser.enter_text	テキストを入力
+diag.cache	HTTPキャッシュ
+diag.cache_cleared	HTTPキャッシュを消去しました
+diag.cache_value	{count} ページ、{kb} KB
+diag.cleared	ログを消去しました
+diag.export_failed	ログを保存できませんでした
+diag.file	ログファイル
+diag.images	実行時画像
+diag.images_value	{count} / {max} 読み込み済み
+diag.perf	パフォーマンス
+diag.perf_none	統計なし
+diag.perf_value	描画 {draw} µs、{frames} フレーム
 diag.clear	ログを消去
 diag.export	ログを書き出す
 diag.exported	ログを {name} に保存しました

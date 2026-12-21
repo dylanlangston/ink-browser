@@ -36,20 +36,38 @@ local pending, pending_bytes = {}, 0
 Log.FLUSH_LINES = 16
 Log.FLUSH_BYTES = 4096
 
+Log.path = function()
+  local base = nil
+  if ctx and ctx.files then
+    pcall(function()
+      base = ctx.files.path
+    end)
+  end
+  if type(base) == 'string' and base ~= '' then
+    return (base:gsub('/$', '')) .. '/' .. Log.FILE
+  end
+  return Log.FILE
+end
+
 Log.flush = function()
   if #pending == 0 or not ctx or not ctx.files then
-    return
+    return false
   end
+  local files = ctx.files
   local text = table.concat(pending, '\n') .. '\n'
-  pending, pending_bytes = {}, 0
-  pcall(function()
-    local files = ctx.files
-    if not files:exists(Log.FILE) or files:size(Log.FILE) > Log.MAX_BYTES then
-      files:write(Log.FILE, text)
-    else
-      files:append(Log.FILE, text)
+  local ok, written = pcall(function()
+    local exists = files:exists(Log.FILE)
+    local size = exists and tonumber(files:size(Log.FILE)) or 0
+    if not exists or (size or 0) >= Log.MAX_BYTES then
+      return files:write(Log.FILE, text)
     end
+    return files:append(Log.FILE, text)
   end)
+  if ok and written ~= false then
+    pending, pending_bytes = {}, 0
+    return true
+  end
+  return false
 end
 
 local persist = function(line)
@@ -102,19 +120,30 @@ Log.clear = function()
 end
 
 Log.export = function()
+  if not (ctx and ctx.files) then
+    return nil
+  end
   local text = table.concat(lines, '\n')
-  pending, pending_bytes = {}, 0
   local files, chunk = ctx.files, 262144
-  local ok = pcall(function()
-    files:write(Log.FILE, text:sub(1, math.min(#text, chunk)))
+  local ok, written = pcall(function()
+    if files:write(Log.FILE, text:sub(1, math.min(#text, chunk))) == false then
+      return false
+    end
     local at = chunk
     while at < #text do
       local part = text:sub(at + 1, math.min(#text, at + chunk))
-      files:append(Log.FILE, part)
+      if files:append(Log.FILE, part) == false then
+        return false
+      end
       at = at + #part
     end
+    return true
   end)
-  return ok and Log.FILE or nil
+  if ok and written ~= false then
+    pending, pending_bytes = {}, 0
+    return Log.FILE
+  end
+  return nil
 end
 
 Log.next_level = function()

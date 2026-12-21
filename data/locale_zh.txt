@@ -14,6 +14,17 @@ book.redownload	重新下载 {name}？
 book.saved	已保存 {name}
 browser.address_title	打开地址或搜索
 browser.enter_text	输入文本
+diag.cache	HTTP 缓存
+diag.cache_cleared	已清除 HTTP 缓存
+diag.cache_value	{count} 页，{kb} KB
+diag.cleared	已清除日志
+diag.export_failed	无法保存日志
+diag.file	日志文件
+diag.images	运行时图片
+diag.images_value	已加载 {count} / {max}
+diag.perf	性能
+diag.perf_none	无统计数据
+diag.perf_value	绘制 {draw} µs，{frames} 帧
 diag.clear	清除日志
 diag.export	导出日志
 diag.exported	日志已保存到 {name}

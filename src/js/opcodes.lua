@@ -91,6 +91,7 @@ local names = {
   'CALL_SUPER',
   'GET_PROP_RECEIVER',
   'SET_PARENT_VAR',
+  'AWAIT',
 }
 for i, name in ipairs(names) do
   Op[name] = i

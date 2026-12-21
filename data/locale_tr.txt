@@ -14,6 +14,17 @@ book.redownload	{name} yeniden indirilsin mi?
 book.saved	{name} kaydedildi
 browser.address_title	Adres aç veya ara
 browser.enter_text	Metin girin
+diag.cache	HTTP önbelleği
+diag.cache_cleared	HTTP önbelleği temizlendi
+diag.cache_value	{count} sayfa, {kb} KB
+diag.cleared	Günlükler temizlendi
+diag.export_failed	Günlükler kaydedilemedi
+diag.file	Günlük dosyası
+diag.images	Çalışma zamanı görselleri
+diag.images_value	{count} / {max} yüklendi
+diag.perf	Başarım
+diag.perf_none	İstatistik yok
+diag.perf_value	Çizim {draw} µs, {frames} kare
 diag.clear	Günlükleri temizle
 diag.export	Günlükleri dışa aktar
 diag.exported	Günlükler {name} dosyasına kaydedildi

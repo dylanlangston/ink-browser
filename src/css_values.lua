@@ -472,8 +472,69 @@ local DISPLAY_VALUES = {
   ['table-column-group'] = true,
   ['table-caption'] = true,
   ['inline-block'] = true,
+  ['flow-root'] = true,
+  flex = true,
+  ['inline-flex'] = true,
+  grid = true,
+  ['inline-grid'] = true,
+  masonry = true,
+  ['inline-masonry'] = true,
   none = true,
 }
+
+local ALIGN_VALUES = {
+  ['flex-start'] = true,
+  ['flex-end'] = true,
+  ['start'] = true,
+  ['end'] = true,
+  center = true,
+  stretch = true,
+  baseline = true,
+  ['space-between'] = true,
+  ['space-around'] = true,
+  ['space-evenly'] = true,
+  auto = true,
+  normal = true,
+}
+
+local function track_list_ok(value)
+  value = trim(value):lower()
+  if value == 'none' or value == 'masonry' then
+    return true
+  end
+  if #value == 0 or #value > 512 then
+    return false
+  end
+  if not value:match('^[%w%._%-%s%(%)%,%*/%%]+$') then
+    return false
+  end
+  local depth = 0
+  for i = 1, #value do
+    local c = value:sub(i, i)
+    if c == '(' then
+      depth = depth + 1
+    elseif c == ')' then
+      depth = depth - 1
+      if depth < 0 then
+        return false
+      end
+    end
+  end
+  return depth == 0
+end
+
+local function gap_values_ok(value)
+  local toks = split_ws(value)
+  if #toks < 1 or #toks > 2 then
+    return false
+  end
+  for _, tok in ipairs(toks) do
+    if not (tok == 'normal' or length_ok(tok, false)) then
+      return false
+    end
+  end
+  return true
+end
 
 local SIMPLE_PROPS = {
   display = true,
@@ -846,6 +907,151 @@ local function expand_declaration(out, name, value, important)
       end
     end
     emit(out, name, value, important)
+  elseif name == 'flex' then
+    local toks = split_ws(lower)
+    if #toks == 1 and toks[1] == 'none' then
+      emit(out, 'flex-grow', '0', important)
+      emit(out, 'flex-shrink', '0', important)
+      emit(out, 'flex-basis', 'auto', important)
+    elseif #toks == 1 and toks[1] == 'auto' then
+      emit(out, 'flex-grow', '1', important)
+      emit(out, 'flex-shrink', '1', important)
+      emit(out, 'flex-basis', 'auto', important)
+    elseif #toks >= 1 and #toks <= 3 then
+      local grow, shrink, basis = '1', '1', '0%'
+      local idx = 1
+      if tonumber(toks[idx] or '') then
+        grow = toks[idx]
+        idx = idx + 1
+      end
+      if tonumber(toks[idx] or '') then
+        shrink = toks[idx]
+        idx = idx + 1
+      end
+      if toks[idx] then
+        basis = toks[idx]
+      end
+      if not length_value_ok(basis, true, false) and basis ~= 'content' then
+        return false
+      end
+      emit(out, 'flex-grow', grow, important)
+      emit(out, 'flex-shrink', shrink, important)
+      emit(out, 'flex-basis', basis, important)
+    else
+      return false
+    end
+  elseif name == 'flex-flow' then
+    local toks = split_ws(lower)
+    if #toks < 1 or #toks > 2 then
+      return false
+    end
+    for _, tok in ipairs(toks) do
+      if
+        not ({
+          row = true,
+          ['row-reverse'] = true,
+          column = true,
+          ['column-reverse'] = true,
+          nowrap = true,
+          wrap = true,
+          ['wrap-reverse'] = true,
+          inherit = true,
+        })[tok]
+      then
+        return false
+      end
+      if tok == 'row' or tok == 'row-reverse' or tok == 'column' or tok == 'column-reverse' then
+        emit(out, 'flex-direction', tok, important)
+      else
+        emit(out, 'flex-wrap', tok, important)
+      end
+    end
+  elseif name == 'flex-direction' then
+    if
+      not ({ row = true, ['row-reverse'] = true, column = true, ['column-reverse'] = true, inherit = true })[lower]
+    then
+      return false
+    end
+    emit(out, name, lower, important)
+  elseif name == 'flex-wrap' then
+    if not ({ nowrap = true, wrap = true, ['wrap-reverse'] = true, inherit = true })[lower] then
+      return false
+    end
+    emit(out, name, lower, important)
+  elseif
+    name == 'justify-content'
+    or name == 'align-items'
+    or name == 'align-content'
+    or name == 'align-self'
+    or name == 'justify-items'
+    or name == 'justify-self'
+  then
+    if not (ALIGN_VALUES[lower] or lower == 'inherit') then
+      return false
+    end
+    emit(out, name, lower, important)
+  elseif name == 'flex-grow' or name == 'flex-shrink' or name == 'order' then
+    local n = tonumber(lower)
+    if not n or (name ~= 'order' and n < 0) or lower:find('%s') then
+      return false
+    end
+    emit(out, name, lower, important)
+  elseif name == 'flex-basis' then
+    if not (length_value_ok(lower, true, false) or lower == 'content') then
+      return false
+    end
+    emit(out, name, lower, important)
+  elseif name == 'gap' or name == 'grid-gap' then
+    if not gap_values_ok(value) then
+      return false
+    end
+    local toks = split_ws(lower)
+    emit(out, 'row-gap', toks[1], important)
+    emit(out, 'column-gap', toks[2] or toks[1], important)
+  elseif name == 'grid-row-gap' or name == 'row-gap' then
+    if not (lower == 'normal' or length_value_ok(lower, false, false)) then
+      return false
+    end
+    emit(out, 'row-gap', lower, important)
+  elseif name == 'grid-column-gap' or name == 'column-gap' then
+    if not (lower == 'normal' or length_value_ok(lower, false, false)) then
+      return false
+    end
+    emit(out, 'column-gap', lower, important)
+  elseif
+    name == 'grid-template-columns'
+    or name == 'grid-template-rows'
+    or name == 'grid-auto-rows'
+    or name == 'grid-auto-columns'
+  then
+    if not track_list_ok(lower) then
+      return false
+    end
+    emit(out, name, lower, important)
+  elseif name == 'grid-auto-flow' then
+    if
+      not ({
+        row = true,
+        column = true,
+        dense = true,
+        ['row dense'] = true,
+        ['column dense'] = true,
+        inherit = true,
+      })[lower]
+    then
+      return false
+    end
+    emit(out, name, lower, important)
+  elseif name == 'grid-column' or name == 'grid-row' then
+    if not lower:match('^[%w%s/%-]+$') or #lower > 64 then
+      return false
+    end
+    emit(out, name, lower, important)
+  elseif name == 'grid-template-areas' then
+    if #lower > 512 then
+      return false
+    end
+    emit(out, name, lower, important)
   elseif SIMPLE_PROPS[name] then
     emit(out, name, value, important)
   else

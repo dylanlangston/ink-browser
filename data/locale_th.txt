@@ -14,6 +14,17 @@ book.redownload	ดาวน์โหลด {name} อีกครั้งห�
 book.saved	บันทึก {name} แล้ว
 browser.address_title	เปิดที่อยู่หรือค้นหา
 browser.enter_text	ป้อนข้อความ
+diag.cache	แคช HTTP
+diag.cache_cleared	ล้างแคช HTTP แล้ว
+diag.cache_value	{count} หน้า, {kb} KB
+diag.cleared	ล้างบันทึกแล้ว
+diag.export_failed	ไม่สามารถบันทึกบันทึกได้
+diag.file	ไฟล์บันทึก
+diag.images	รูปภาพขณะทำงาน
+diag.images_value	โหลดแล้ว {count} / {max}
+diag.perf	ประสิทธิภาพ
+diag.perf_none	ไม่มีสถิติ
+diag.perf_value	วาด {draw} µs, {frames} เฟรม
 diag.clear	ล้างบันทึก
 diag.export	ส่งออกบันทึก
 diag.exported	บันทึกถูกเก็บไว้ที่ {name}

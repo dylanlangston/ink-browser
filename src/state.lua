@@ -28,6 +28,7 @@ local S = {
   adblock_scroll = 0,
   adblock_scroll_max = 0,
   link_menu = nil,
+  diag_notice = nil,
   page_fonts = nil,
   zoom = 100,
   adblock_status = {

@@ -269,6 +269,26 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local style_buf = nil
   local title_buf = {}
   local image_count = 0
+  local progress_lines, progress_ms = 0, -1000
+  local function progress()
+    if not opts.on_progress then
+      return
+    end
+    local n = #layout.lines
+    if n <= progress_lines then
+      return
+    end
+    local ms = 0
+    pcall(function()
+      ms = tonumber(ctx.clock:millis()) or 0
+    end)
+    if n - progress_lines < 6 and ms - progress_ms < 120 then
+      return
+    end
+    progress_lines, progress_ms = n, ms
+    opts.on_progress(layout)
+    Async.yield()
+  end
 
   local function owner_depth()
     for i = #stack, 1, -1 do
@@ -430,6 +450,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
         for _, line in ipairs(lines) do
           layout:pre_line(line)
         end
+        progress()
         layout:end_block()
       end
     end
@@ -480,6 +501,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if not in_main or st.hidden > 0 or st.transparent then
       return
     end
+    local before_lines = #layout.lines
     if pre_current then
       local used = pre_current.pre_len or 0
       if used < MAX_PRE then
@@ -493,7 +515,21 @@ function Parser.parse(ctx, filename, base, layout, opts)
       return
     end
     ensure_block()
-    layout:add_text(text, st.href, st.download)
+    local pos, len = 1, #text
+    while pos <= len do
+      local stop = math.min(len, pos + 1023)
+      if stop < len then
+        local ws = text:find('%s', stop)
+        if ws and ws - stop <= 512 then
+          stop = ws
+        end
+      end
+      layout:add_text(text:sub(pos, stop), st.href, st.download)
+      if #layout.lines > before_lines then
+        progress()
+      end
+      pos = stop + 1
+    end
   end
 
   local function apply_style(entry, props)
@@ -549,10 +585,6 @@ function Parser.parse(ctx, filename, base, layout, opts)
         LOG.debug('adblock', 'blocked image ' .. url)
         return
       end
-      local path = url:lower():gsub('[?#].*$', '')
-      if path:sub(-4) == '.svg' then
-        return
-      end
     end
     local w, h = parse_number(attrs.width), parse_number(attrs.height)
     if (w > 0 and w <= 2) or (h > 0 and h <= 2) then
@@ -573,6 +605,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     }
     ensure_block()
     layout:image(rec)
+    progress()
   end
 
   local function add_field(attrs, fallback_key)

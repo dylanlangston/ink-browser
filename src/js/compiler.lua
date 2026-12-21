@@ -71,6 +71,8 @@ local function new_func(parent, name, params, is_global)
     hoisted = {},
     temp = 0,
     is_global = is_global == true,
+    is_module = false,
+    imports = {},
     loops = {},
     scope_depth = 0,
     class_ctx = nil,
@@ -361,6 +363,28 @@ function Compiler:looks_like_arrow()
     return self:raw_after_paren_is_arrow()
   end
   return false
+end
+
+function Compiler:async_function_ahead()
+  if not (self.lx.type == 'ident' and self.lx.value == 'async') then
+    return false
+  end
+  local p0, l0, t0, v0, fl0, ro0 = save_lex(self.lx)
+  self:advance()
+  local ok = self:is_kw('function')
+  restore_lex(self.lx, p0, l0, t0, v0, fl0, ro0)
+  return ok
+end
+
+function Compiler:async_arrow_ahead()
+  if not (self.lx.type == 'ident' and self.lx.value == 'async') then
+    return false
+  end
+  local p0, l0, t0, v0, fl0, ro0 = save_lex(self.lx)
+  self:advance()
+  local ok = self:looks_like_arrow()
+  restore_lex(self.lx, p0, l0, t0, v0, fl0, ro0)
+  return ok
 end
 
 function Compiler:parse_template_literal()
@@ -846,10 +870,11 @@ function Compiler:parse_body_statements()
   self:expect_punc('}')
 end
 
-function Compiler:parse_method_chunk(name, class_ctx)
+function Compiler:parse_method_chunk(name, class_ctx, is_async)
   local parent = self.f
   local child = new_func(parent, name or '', {}, false)
   child.class_ctx = class_ctx
+  child.is_async = is_async == true
   self.f = child
   self:expect_punc('(')
   if not self:is_punc(')') then
@@ -861,10 +886,280 @@ function Compiler:parse_method_chunk(name, class_ctx)
   return self:finish_function(child)
 end
 
-function Compiler:parse_arrow()
+function Compiler:is_word(value)
+  return self.lx.type == 'ident' and self.lx.value == value
+end
+
+function Compiler:expect_word(value)
+  if not self:is_word(value) then
+    self:fail("expected '" .. value .. "'")
+  end
+  self:advance()
+end
+
+function Compiler:emit_import(spec)
+  local f = self.f
+  f.imports[#f.imports + 1] = spec
+  emit(
+    f,
+    Op.GET_VAR,
+    str_const(f, '__module_import'),
+    Op.PUSH_UNDEF,
+    Op.PUSH_STR,
+    str_const(f, spec),
+    Op.CALL,
+    1
+  )
+end
+
+function Compiler:emit_export_value(name, value_fn)
+  local f = self.f
+  emit(f, Op.GET_VAR, str_const(f, '__module_export'), Op.PUSH_UNDEF, Op.PUSH_STR, str_const(f, name))
+  value_fn()
+  emit(f, Op.CALL, 2, Op.POP)
+end
+
+function Compiler:emit_export_name(name, exported)
+  self:emit_export_value(exported, function()
+    emit(self.f, Op.GET_VAR, self:var_ref(name))
+  end)
+end
+
+function Compiler:parse_import()
+  local f = self.f
+  if not f.is_module or f.parent ~= nil then
+    self:fail('import is only valid at module top level')
+  end
+  self:advance()
+  if self.lx.type == 'str' then
+    local spec = self.lx.value
+    self:advance()
+    self:emit_import(spec)
+    emit(f, Op.POP)
+    self:accept_punc(';')
+    return
+  end
+  local default_name, namespace_name, named = nil, nil, {}
+  if self.lx.type == 'ident' then
+    default_name = self:expect_ident()
+    if not self:accept_punc(',') then
+      default_name = default_name
+    end
+  end
+  if self:accept_punc('*') then
+    self:expect_word('as')
+    namespace_name = self:expect_ident()
+  elseif self:accept_punc('{') then
+    while not self:is_punc('}') and self.lx.type ~= 'eof' do
+      local imported
+      if self.lx.type == 'ident' or self.lx.type == 'kw' then
+        imported = self.lx.value
+        self:advance()
+      else
+        self:fail('expected import name')
+      end
+      local local_name = imported
+      if self:is_word('as') then
+        self:advance()
+        local_name = self:expect_ident()
+      end
+      named[#named + 1] = { imported = imported, local_name = local_name }
+      if not self:accept_punc(',') then
+        break
+      end
+    end
+    self:expect_punc('}')
+  end
+  self:expect_word('from')
+  if self.lx.type ~= 'str' then
+    self:fail('expected module specifier')
+  end
+  local spec = self.lx.value
+  self:advance()
+  self:accept_punc(';')
+  self:emit_import(spec)
+  if namespace_name then
+    emit(f, Op.DUP, Op.DECL_VAR, self:var_ref(namespace_name), Op.POP)
+  end
+  if default_name then
+    emit(
+      f,
+      Op.DUP,
+      Op.PUSH_STR,
+      str_const(f, 'default'),
+      Op.GET_PROP,
+      Op.DECL_VAR,
+      self:var_ref(default_name),
+      Op.POP
+    )
+  end
+  for _, binding in ipairs(named) do
+    emit(
+      f,
+      Op.DUP,
+      Op.PUSH_STR,
+      str_const(f, binding.imported),
+      Op.GET_PROP,
+      Op.DECL_VAR,
+      self:var_ref(binding.local_name),
+      Op.POP
+    )
+  end
+  emit(f, Op.POP)
+end
+
+function Compiler:parse_function_declaration(is_async)
+  local f = self.f
+  self:expect_kw('function')
+  local name = self:expect_ident()
+  add_var(f, name)
+  local child = new_func(f, name, {}, false)
+  child.is_async = is_async == true
+  self.f = child
+  self:expect_punc('(')
+  if not self:is_punc(')') then
+    self:parse_params(child)
+  end
+  self:expect_punc(')')
+  self:parse_body_statements()
+  self.f = f
+  local chunk = self:finish_function(child)
+  local idx = add_const(f, chunk)
+  f.hoisted[#f.hoisted + 1] = { name = name, const_idx = idx }
+  return name
+end
+
+function Compiler:parse_export()
+  local f = self.f
+  if not f.is_module or f.parent ~= nil then
+    self:fail('export is only valid at module top level')
+  end
+  self:advance()
+  if self:accept_kw('default') then
+    if self:is_kw('function') or self:async_function_ahead() then
+      local is_async = self:async_function_ahead()
+      if is_async then
+        self:advance()
+      end
+      self:emit_export_value('default', function()
+        self:parse_function_expr(is_async)
+      end)
+    elseif self:is_kw('class') then
+      self:emit_export_value('default', function()
+        self:parse_class(false)
+      end)
+    else
+      self:emit_export_value('default', function()
+        self:parse_assignment()
+      end)
+    end
+    self:accept_punc(';')
+    return
+  end
+  if self:is_kw('var') or self:is_kw('let') or self:is_kw('const') then
+    local names = self:parse_var_decl(false)
+    for _, name in ipairs(names) do
+      self:emit_export_name(name, name)
+    end
+    return
+  end
+  if self:is_kw('function') or self:async_function_ahead() then
+    local is_async = self:async_function_ahead()
+    if is_async then
+      self:advance()
+    end
+    local name = self:parse_function_declaration(is_async)
+    self:emit_export_name(name, name)
+    return
+  end
+  if self:is_kw('class') then
+    local name = self:parse_class(true)
+    if name then
+      self:emit_export_name(name, name)
+    end
+    return
+  end
+  if self:accept_punc('{') then
+    local bindings = {}
+    while not self:is_punc('}') and self.lx.type ~= 'eof' do
+      local local_name
+      if self.lx.type == 'ident' or self.lx.type == 'kw' then
+        local_name = self.lx.value
+        self:advance()
+      else
+        self:fail('expected export name')
+      end
+      local exported = local_name
+      if self:is_word('as') then
+        self:advance()
+        if self.lx.type == 'ident' or self.lx.type == 'kw' then
+          exported = self.lx.value
+          self:advance()
+        else
+          self:fail('expected export alias')
+        end
+      end
+      bindings[#bindings + 1] = { local_name = local_name, exported = exported }
+      if not self:accept_punc(',') then
+        break
+      end
+    end
+    self:expect_punc('}')
+    if self:is_word('from') then
+      self:advance()
+      if self.lx.type ~= 'str' then
+        self:fail('expected module specifier')
+      end
+      local spec = self.lx.value
+      self:advance()
+      self:emit_import(spec)
+      local tmp = self:temp_var()
+      emit(f, Op.SET_VAR, tmp, Op.POP)
+      for _, binding in ipairs(bindings) do
+        self:emit_export_value(binding.exported, function()
+          emit(f, Op.GET_VAR, tmp, Op.PUSH_STR, str_const(f, binding.local_name), Op.GET_PROP)
+        end)
+      end
+    else
+      for _, binding in ipairs(bindings) do
+        self:emit_export_name(binding.local_name, binding.exported)
+      end
+    end
+    self:accept_punc(';')
+    return
+  end
+  if self:accept_punc('*') then
+    self:expect_word('from')
+    if self.lx.type ~= 'str' then
+      self:fail('expected module specifier')
+    end
+    local spec = self.lx.value
+    self:advance()
+    self:emit_import(spec)
+    local tmp = self:temp_var()
+    emit(f, Op.SET_VAR, tmp, Op.POP)
+    emit(
+      f,
+      Op.GET_VAR,
+      str_const(f, '__module_export_all'),
+      Op.PUSH_UNDEF,
+      Op.GET_VAR,
+      tmp,
+      Op.CALL,
+      1,
+      Op.POP
+    )
+    self:accept_punc(';')
+    return
+  end
+  self:fail('invalid export declaration')
+end
+
+function Compiler:parse_arrow(is_async)
   local parent = self.f
   local child = new_func(parent, '', {}, false)
   child.is_arrow = true
+  child.is_async = is_async == true
   child.class_ctx = parent.class_ctx
   self.f = child
   if self.lx.type == 'ident' then
@@ -990,6 +1285,25 @@ end
 
 function Compiler:parse_unary()
   local f = self.f
+  if self:async_function_ahead() then
+    self:advance()
+    self:parse_function_expr(true)
+    return
+  end
+  if self:async_arrow_ahead() then
+    self:advance()
+    self:parse_arrow(true)
+    return
+  end
+  if self:is_kw('await') then
+    if not f.is_async then
+      self:fail('await is only valid in async functions')
+    end
+    self:advance()
+    self:parse_unary()
+    emit(f, Op.AWAIT)
+    return
+  end
   if self:accept_kw('typeof') then
     local c0, j0, p0, l0, t0, v0, fl0, ro0 = self:snapshot()
     if self.lx.type == 'ident' then
@@ -1204,7 +1518,7 @@ function Compiler:parse_new_expr()
   end
 end
 
-function Compiler:parse_function_expr()
+function Compiler:parse_function_expr(is_async)
   local f = self.f
   self:expect_kw('function')
   local name = ''
@@ -1213,6 +1527,7 @@ function Compiler:parse_function_expr()
     self:advance()
   end
   local child = new_func(f, name, {}, false)
+  child.is_async = is_async == true
   self.f = child
   self:expect_punc('(')
   if not self:is_punc(')') then
@@ -1516,24 +1831,18 @@ function Compiler:parse_statement()
     self:parse_block()
   elseif self:is_punc(';') then
     self:advance()
+  elseif self:is_word('import') and f.is_module then
+    self:parse_import()
+  elseif self:is_word('export') and f.is_module then
+    self:parse_export()
   elseif self:is_kw('var') or self:is_kw('let') or self:is_kw('const') then
     self:parse_var_decl(false)
-  elseif self:is_kw('function') then
-    self:advance()
-    local name = self:expect_ident()
-    add_var(f, name)
-    local child = new_func(f, name, {}, false)
-    self.f = child
-    self:expect_punc('(')
-    if not self:is_punc(')') then
-      self:parse_params(child)
+  elseif self:is_kw('function') or self:async_function_ahead() then
+    local is_async = self:async_function_ahead()
+    if is_async then
+      self:advance()
     end
-    self:expect_punc(')')
-    self:parse_body_statements()
-    self.f = f
-    local chunk = self:finish_function(child)
-    local idx = add_const(f, chunk)
-    f.hoisted[#f.hoisted + 1] = { name = name, const_idx = idx }
+    self:parse_function_declaration(is_async)
   elseif self:is_kw('class') then
     self:parse_class(true)
   elseif self:is_kw('if') then
@@ -1665,8 +1974,6 @@ function Compiler:parse_statement()
     self:accept_punc(';')
   elseif self:is_kw('with') then
     self:fail('with is not supported')
-  elseif self.lx.type == 'ident' and self.lx.value == 'async' then
-    self:fail('async/await is not supported')
   else
     self:parse_expression()
     emit(f, Op.POP)
@@ -2100,7 +2407,7 @@ function Compiler:parse_class(is_decl)
     emit(f, Op.POP)
   end
   if is_decl then
-    return
+    return name
   end
   emit(f, Op.GET_VAR, self:var_ref(cls_name))
   if expr_named then
@@ -2143,17 +2450,22 @@ function Compiler:finish_function(f)
     params = f.params,
     name = f.name,
     is_global = f.is_global,
+    is_module = f.is_module == true,
     is_arrow = f.is_arrow == true,
     is_class = f.is_class == true,
+    is_async = f.is_async == true,
+    imports = f.imports,
     length = f.length,
     rest_name = f.rest_name,
     rest_index = f.rest_index,
   }
 end
 
-function Compiler.compile(source)
+function Compiler.compile(source, opts)
+  opts = opts or {}
   local self = Compiler.new(source)
-  local root = new_func(nil, '<script>', {}, true)
+  local root = new_func(nil, opts.module and '<module>' or '<script>', {}, not opts.module)
+  root.is_module = opts.module == true
   root.loops = {}
   self.f = root
   self:advance()

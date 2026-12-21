@@ -14,6 +14,17 @@ book.redownload	Télécharger {name} à nouveau ?
 book.saved	{name} enregistré
 browser.address_title	Ouvrir une adresse ou rechercher
 browser.enter_text	Saisir du texte
+diag.cache	Cache HTTP
+diag.cache_cleared	Cache HTTP vidé
+diag.cache_value	{count} pages, {kb} Ko
+diag.cleared	Journaux effacés
+diag.export_failed	Impossible d’enregistrer les journaux
+diag.file	Fichier journal
+diag.images	Images d’exécution
+diag.images_value	{count} / {max} chargées
+diag.perf	Performances
+diag.perf_none	Aucune statistique
+diag.perf_value	Rendu {draw} µs, {frames} images
 diag.clear	Effacer les journaux
 diag.export	Exporter les journaux
 diag.exported	Journaux enregistrés dans {name}

@@ -293,3 +293,14 @@ local css_sel = parse([[
 check(has_text(css_sel, 'Selector target'), 'visible selector text kept')
 check(not has_text(css_sel, 'hidden descendant'), 'descendant selector hides text')
 check(not has_text(css_sel, 'hidden attribute'), 'attribute selector hides text')
+
+local progress_counts = {}
+local huge_text = string.rep('word ', 600)
+local progress_doc = parse('<main><p>' .. huge_text .. '</p></main>', nil, {
+  on_progress = function(layout)
+    progress_counts[#progress_counts + 1] = #layout.lines
+  end,
+})
+check(#progress_counts >= 2, 'long single text node reports progress more than once')
+check(progress_counts[1] < #progress_doc.lines, 'progress snapshots precede the final line count')
+check(progress_counts[#progress_counts] <= #progress_doc.lines, 'progress line counts are monotonic')

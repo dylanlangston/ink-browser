@@ -9,6 +9,7 @@ local Stream = dofile('src/stream.lua')
 local Image = dofile('src/image.lua')
 local Codec = dofile('src/image/codec.lua')
 local BMPWrite = dofile('src/image/bmp_write.lua')
+local Svg = dofile('src/image/svg.lua')
 local LOG = dofile('src/log.lua')
 
 local Images = {}
@@ -78,6 +79,31 @@ local function target_size(rec)
     h = 480
   end
   return math.min(480, math.ceil(w)), math.min(480, math.ceil(h))
+end
+
+local function svg_bmp(source, w, h)
+  local img = Svg.decode(source, { max_w = w or 256, max_h = h or 256 })
+  if not img then
+    return nil
+  end
+  local rows = {}
+  local pixels = img.pixels
+  for y = 0, img.h - 1 do
+    local row = {}
+    for x = 0, img.w - 1 do
+      local p = (y * img.w + x) * 4
+      local a = pixels:byte(p + 4) or 0
+      if a < 128 then
+        row[x + 1] = string.char(255)
+      else
+        local r, g, b = pixels:byte(p + 1) or 0, pixels:byte(p + 2) or 0, pixels:byte(p + 3) or 0
+        local lum = math.floor(0.299 * r + 0.587 * g + 0.114 * b + 0.5)
+        row[x + 1] = string.char(lum)
+      end
+    end
+    rows[y + 1] = table.concat(row)
+  end
+  return BMPWrite.gray(img.w, img.h, rows), img.w, img.h
 end
 
 local function decode_lua(src, fmt)
@@ -209,6 +235,10 @@ function Images.release()
   Images.cancel()
 end
 
+function Images.stats()
+  return { count = #live, max = Images.MAX_LOAD }
+end
+
 function Images.start()
   local doc = S.doc
   if not doc or not doc.images or #doc.images == 0 then
@@ -232,7 +262,15 @@ function Images.start()
       if rec.url:sub(1, 5):lower() == 'data:' then
         local bytes = decode_data_uri(rec.url)
         if bytes then
-          img = decode_native(bytes, tw, th)
+          local fmt = Image.format(bytes)
+          if fmt == 'svg' then
+            local bmp = svg_bmp(bytes, tw, th)
+            if bmp then
+              img = decode_native(bmp, tw, th)
+            end
+          else
+            img = decode_native(bytes, tw, th)
+          end
         end
       else
         local res = fetch_image(rec, temp)
@@ -252,6 +290,11 @@ function Images.start()
             local fmt = Image.format(head)
             if (fmt == 'jpeg' or fmt == 'png' or fmt == 'bmp') and size <= Images.MAX_NATIVE_BYTES then
               img = decode_native(read_file(temp, size), tw, th)
+            elseif fmt == 'svg' and size <= 262144 then
+              local bmp = svg_bmp(read_file(temp, size), tw, th)
+              if bmp then
+                img = decode_native(bmp, tw, th)
+              end
             elseif fmt == 'webp' or fmt == 'gif' then
               local src = Stream.bytes(S.ctx, temp)
               local bytes = decode_lua(src, fmt)
@@ -294,11 +337,14 @@ function Images.start()
         end
       end
       job = nil
+      LOG.debug('images', 'batch done ' .. tostring(loaded) .. ' loaded')
+      LOG.flush()
       invalidate()
     end
   end, {
     on_error = function(err)
       LOG.warn('images', 'task error ' .. tostring(err))
+      LOG.flush()
       remove(temp)
       if mygen == gen then
         job = nil

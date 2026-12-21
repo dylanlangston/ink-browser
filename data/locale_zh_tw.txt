@@ -14,6 +14,17 @@ book.redownload	重新下載 {name}？
 book.saved	已儲存 {name}
 browser.address_title	開啟網址或搜尋
 browser.enter_text	輸入文字
+diag.cache	HTTP 快取
+diag.cache_cleared	已清除 HTTP 快取
+diag.cache_value	{count} 頁，{kb} KB
+diag.cleared	已清除日誌
+diag.export_failed	無法儲存日誌
+diag.file	日誌檔案
+diag.images	執行時圖片
+diag.images_value	已載入 {count} / {max}
+diag.perf	效能
+diag.perf_none	無統計資料
+diag.perf_value	繪製 {draw} µs，{frames} 影格
 diag.clear	清除日誌
 diag.export	匯出日誌
 diag.exported	日誌已儲存至 {name}

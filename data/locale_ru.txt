@@ -14,6 +14,17 @@ book.redownload	Скачать {name} заново?
 book.saved	{name} сохранён
 browser.address_title	Открыть адрес или найти
 browser.enter_text	Введите текст
+diag.cache	HTTP-кэш
+diag.cache_cleared	HTTP-кэш очищен
+diag.cache_value	{count} страниц, {kb} КБ
+diag.cleared	Журнал очищен
+diag.export_failed	Не удалось сохранить журнал
+diag.file	Файл журнала
+diag.images	Изображения среды выполнения
+diag.images_value	Загружено {count} / {max}
+diag.perf	Производительность
+diag.perf_none	Нет статистики
+diag.perf_value	Отрисовка {draw} µs, {frames} кадров
 diag.clear	Очистить журнал
 diag.export	Экспорт журнала
 diag.exported	Журнал сохранён в {name}

@@ -17,6 +17,7 @@ local JSVM = dofile('src/js/vm.lua')
 local JSV = JSVM.V
 local Images = dofile('src/images.lua')
 local Downloads = dofile('src/downloads.lua')
+local Cache = dofile('src/http_cache.lua')
 local LOG = dofile('src/log.lua')
 local I18N = dofile('src/i18n.lua')
 local THEME = dofile('src/theme.lua')
@@ -35,7 +36,7 @@ Browser.MAX_SCRIPT_INSTRUCTIONS = 80000
 Browser.MAX_SCRIPT_STEPS = 1000000
 Browser.MAX_TIMER_RUNS = 400
 Browser.MAX_TIMER_FIRES = 160
-Browser.MAX_RERENDERS = 32
+Browser.MAX_RERENDERS = 128
 
 local job, gen, counter, render_counter = nil, 0, 0, 0
 local url_scroll_gen = 0
@@ -602,9 +603,222 @@ local function data_uri_source(src)
   return payload
 end
 
+local function run_chunk(page, chunk, label)
+  local state = JSVM.start(page.rt, chunk)
+  while not state.done do
+    if Async.cancelled() or page.gen ~= gen then
+      S.js_gate, S.js_debug = nil, nil
+      return false
+    end
+    if S.js_step then
+      S.js_debug = { steps = state.steps, page = page }
+      Async.await(function(resolve)
+        S.js_gate = resolve
+        return function()
+          if S.js_gate == resolve then
+            S.js_gate = nil
+          end
+        end
+      end)
+      if Async.cancelled() or page.gen ~= gen then
+        return false
+      end
+      JSVM.step(state, 1)
+      pcall(JSVM.drain_microtasks, page.rt)
+      invalidate()
+    else
+      JSVM.step(state, 2000)
+      pcall(JSVM.drain_microtasks, page.rt)
+      Async.yield()
+    end
+    if state.steps > Browser.MAX_SCRIPT_STEPS then
+      LOG.warn('js', 'step limit ' .. tostring(label))
+      break
+    end
+  end
+  S.js_gate, S.js_debug = nil, nil
+  if state.error then
+    LOG.warn('js', 'runtime error ' .. tostring(label) .. ' ' .. JSV.to_string(page.rt, state.error))
+  end
+  pcall(JSVM.drain_microtasks, page.rt)
+  return true
+end
+
 local function run_page_scripts(page)
   local scripts = DOM.script_nodes(page.dom)
   local ran, executed, total = false, 0, 0
+  local modules = {}
+  for _, node in ipairs(scripts) do
+    local attrs = node.attrs
+    local typ = tostring(attrs.type or ''):lower():gsub('%s+', '')
+    if typ == 'module' then
+      modules[#modules + 1] = node
+    end
+  end
+  local function module_runtime()
+    if page.modules then
+      return page.modules
+    end
+    local mod = {
+      registry = {},
+      loading = {},
+      executed = 0,
+      total = 0,
+      current_base = nil,
+      current_exports = nil,
+      tops = {},
+    }
+    mod.import_fn = JSV.native(page.rt, function(_, _, args)
+      local spec = JSV.to_string(page.rt, args[1] or '')
+      local base = mod.current_base or page.base
+      local target = URL.absolute(base, spec)
+      local entry = target and mod.registry[target] or nil
+      if not entry then
+        JSV.throw(page.rt, JSV.type_error(page.rt, 'Module not loaded: ' .. tostring(spec)))
+      end
+      return entry.exports or JSV.UNDEF
+    end, '__module_import', 1)
+    mod.export_fn = JSV.native(page.rt, function(_, _, args)
+      if mod.current_exports then
+        local name = JSV.to_string(page.rt, args[1] or '')
+        JSV.set(page.rt, mod.current_exports, name, args[2])
+      end
+      return JSV.UNDEF
+    end, '__module_export', 2)
+    mod.export_all_fn = JSV.native(page.rt, function(_, _, args)
+      local src = args[1]
+      if mod.current_exports and JSV.is_object(src) then
+        for _, key in ipairs(JSV.keys(page.rt, src)) do
+          if key ~= 'default' then
+            JSV.set(page.rt, mod.current_exports, key, JSV.get(page.rt, src, key))
+          end
+        end
+      end
+      return JSV.UNDEF
+    end, '__module_export_all', 1)
+    JSV.set(page.rt, page.rt.global, '__module_import', mod.import_fn)
+    JSV.set(page.rt, page.rt.global, '__module_export', mod.export_fn)
+    JSV.set(page.rt, page.rt.global, '__module_export_all', mod.export_all_fn)
+    page.modules = mod
+    return mod
+  end
+  local function resolve_module(base, spec)
+    if type(spec) ~= 'string' or spec == '' then
+      return nil
+    end
+    return URL.absolute(base or page.base, spec)
+  end
+  local load_module
+  local function ensure_module(page_ref, mod, node, index)
+    local attrs = node.attrs
+    local source, label, url
+    if attrs.src then
+      source = data_uri_source(attrs.src)
+      label = source and 'data:' or nil
+      if not source then
+        url = resolve_module(page.base, attrs.src)
+        if url then
+          source, label = fetch_script(url, page.base), url
+        end
+      end
+      if not url and source then
+        url = page.base .. '#module-' .. tostring(index)
+      end
+    else
+      source, label = DOM.text_of(node), page.base .. '#module-' .. tostring(index)
+      url = label
+    end
+    if not source then
+      return false
+    end
+    local base = attrs.src and url or page.base
+    return load_module(page_ref, mod, url or label, source, label or url or 'module', base)
+  end
+  load_module = function(page_ref, mod, url, source, label, base)
+    if mod.registry[url] then
+      return true
+    end
+    if mod.loading[url] then
+      return true
+    end
+    if executed >= Browser.MAX_SCRIPTS or total >= Browser.MAX_TOTAL_SCRIPT_BYTES then
+      LOG.debug('js', 'skip module ' .. tostring(label) .. ' script limit reached')
+      return false
+    end
+    source = source:gsub('^%s+', ''):gsub('%s+$', '')
+    if source == '' then
+      return false
+    end
+    if #source > Browser.MAX_SCRIPT_BYTES or total + #source > Browser.MAX_TOTAL_SCRIPT_BYTES then
+      LOG.debug('js', 'skip module ' .. tostring(label) .. ' ' .. #source .. ' bytes')
+      return false
+    end
+    mod.loading[url] = true
+    mod.executed = mod.executed + 1
+    executed = executed + 1
+    total = total + #source
+    local chunk, cerr =
+      JSVM.compile(source, { module = true, max_instructions = Browser.MAX_SCRIPT_INSTRUCTIONS })
+    if not chunk then
+      mod.loading[url] = nil
+      LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
+      return false
+    end
+    local entry = {
+      url = url,
+      base = base or url,
+      label = label or url,
+      chunk = chunk,
+      exports = JSV.new_object(page.rt, page.rt.Object_proto, 'Module'),
+      state = 'loading',
+    }
+    mod.registry[url] = entry
+    mod.tops[#mod.tops + 1] = url
+    for _, spec in ipairs(chunk.imports or {}) do
+      if Async.cancelled() or page.gen ~= gen then
+        mod.loading[url] = nil
+        return false
+      end
+      local dep_url = resolve_module(entry.base, spec)
+      if dep_url then
+        if not mod.registry[dep_url] then
+          local dep_source = fetch_script(dep_url, page.base)
+          if dep_source then
+            load_module(page_ref, mod, dep_url, dep_source, dep_url, dep_url)
+          end
+        end
+      else
+        LOG.warn('js', 'bad module import ' .. tostring(spec) .. ' in ' .. tostring(label))
+      end
+    end
+    mod.loading[url] = nil
+    return true
+  end
+  local evaluating = {}
+  local function eval_module(mod, url)
+    local entry = mod.registry[url]
+    if not entry or entry.state == 'done' then
+      return entry and entry.exports or nil
+    end
+    if evaluating[url] then
+      return entry.exports
+    end
+    evaluating[url] = true
+    entry.state = 'evaluating'
+    for _, spec in ipairs(entry.chunk.imports or {}) do
+      local dep_url = resolve_module(entry.base, spec)
+      if dep_url and mod.registry[dep_url] then
+        eval_module(mod, dep_url)
+      end
+    end
+    local prev_base, prev_exports = mod.current_base, mod.current_exports
+    mod.current_base, mod.current_exports = entry.base or url, entry.exports
+    run_chunk(page, entry.chunk, entry.label)
+    mod.current_base, mod.current_exports = prev_base, prev_exports
+    evaluating[url] = nil
+    entry.state = 'done'
+    return entry.exports
+  end
   for _, node in ipairs(scripts) do
     if Async.cancelled() or page.gen ~= gen then
       return ran
@@ -644,49 +858,27 @@ local function run_page_scripts(page)
             if not chunk then
               LOG.warn('js', 'compile error ' .. tostring(label) .. ' ' .. tostring(cerr))
             else
-              local state = JSVM.start(page.rt, chunk)
-              while not state.done do
-                if Async.cancelled() or page.gen ~= gen then
-                  S.js_gate, S.js_debug = nil, nil
-                  return ran
-                end
-                if S.js_step then
-                  S.js_debug = { steps = state.steps, page = page }
-                  Async.await(function(resolve)
-                    S.js_gate = resolve
-                    return function()
-                      if S.js_gate == resolve then
-                        S.js_gate = nil
-                      end
-                    end
-                  end)
-                  if Async.cancelled() or page.gen ~= gen then
-                    return ran
-                  end
-                  JSVM.step(state, 1)
-                  pcall(JSVM.drain_microtasks, page.rt)
-                  invalidate()
-                else
-                  JSVM.step(state, 2000)
-                  pcall(JSVM.drain_microtasks, page.rt)
-                  Async.yield()
-                end
-                if state.steps > Browser.MAX_SCRIPT_STEPS then
-                  LOG.warn('js', 'step limit ' .. tostring(label))
-                  break
-                end
-              end
-              S.js_gate, S.js_debug = nil, nil
-              if state.error then
-                LOG.warn(
-                  'js',
-                  'runtime error ' .. tostring(label) .. ' ' .. JSV.to_string(page.rt, state.error)
-                )
-              end
-              pcall(JSVM.drain_microtasks, page.rt)
+              run_chunk(page, chunk, label)
             end
           end
         end
+      end
+    end
+  end
+  if #modules > 0 then
+    local mod = module_runtime()
+    for i, node in ipairs(modules) do
+      if Async.cancelled() or page.gen ~= gen then
+        return ran
+      end
+      local ok = ensure_module(page, mod, node, i)
+      if ok then
+        ran = true
+      end
+    end
+    for _, url in ipairs(mod.tops) do
+      if mod.registry[url] and mod.registry[url].state ~= 'done' then
+        eval_module(mod, url)
       end
     end
   end
@@ -790,6 +982,7 @@ function Browser.load(url, opts)
       return
     end
     cancel_js()
+    S.doc = nil
     S.loading = false
     S.error = why
     S.error_url = target
@@ -949,11 +1142,46 @@ function Browser.load(url, opts)
       return
     end
     local layout = Layout.new(page_fonts, { width = S.width or 480 })
+    local progress_lines, progress_ms = 0, -1000
+    local function on_progress()
+      if Async.cancelled() or mygen ~= gen then
+        return
+      end
+      local n = #layout.lines
+      if n <= 0 then
+        return
+      end
+      local ms = 0
+      pcall(function()
+        ms = tonumber(S.ctx.clock:millis()) or 0
+      end)
+      if n == progress_lines then
+        return
+      end
+      if n - progress_lines < 6 and ms - progress_ms < 120 then
+        return
+      end
+      local first = progress_lines == 0
+      progress_lines, progress_ms = n, ms
+      local partial = layout:snapshot()
+      partial.url = base
+      partial.title = layout.title ~= '' and layout.title or S.title
+      S.doc = partial
+      S.base = base
+      S.url = base
+      S.title = partial.title ~= '' and partial.title or base
+      LOG.debug('page', 'progress ' .. tostring(n) .. ' lines')
+      if first then
+        LOG.flush()
+      end
+      invalidate()
+    end
     local doc = Parser.parse(S.ctx, temp, base, layout, {
       max_images = 12,
       adblock = Adblock.enabled(S.settings),
       adblock_settings = S.settings,
       charset = charset,
+      on_progress = on_progress,
     })
     if Async.cancelled() or mygen ~= gen then
       cleanup()
@@ -995,6 +1223,7 @@ function Browser.load(url, opts)
       cancel_js()
       if mygen == gen then
         job = nil
+        S.doc = nil
         S.loading = false
         S.error = 'crash'
         S.error_url = target
@@ -1286,6 +1515,7 @@ function Browser.open_diag()
   S.diag_open = true
   S.engines_open = false
   S.adblock_open = false
+  S.diag_notice = nil
   invalidate()
 end
 
@@ -1368,6 +1598,7 @@ function Browser.cycle_log()
   S.settings.log = LOG.next_level()
   LOG.set_level(S.settings.log)
   LOG.info('log', 'level ' .. S.settings.log)
+  LOG.flush()
   Settings.save(S.ctx, S.settings)
   invalidate()
 end
@@ -1375,14 +1606,54 @@ end
 function Browser.export_logs()
   local name = LOG.export()
   if name then
-    toast(T('diag.exported', { name = name }))
+    local message = T('diag.exported', { name = name })
+    S.diag_notice = message
+    toast(message)
+  else
+    local message = T('diag.export_failed')
+    S.diag_notice = message
+    toast(message)
   end
   invalidate()
 end
 
 function Browser.clear_logs()
   LOG.clear()
+  S.diag_notice = T('diag.cleared')
   invalidate()
+end
+
+function Browser.clear_http_cache()
+  Cache.clear(S.ctx)
+  S.diag_notice = T('diag.cache_cleared')
+  LOG.info('cache', 'cleared')
+  LOG.flush()
+  invalidate()
+end
+
+function Browser.diag_stats()
+  local cache = Cache.stats(S.ctx)
+  local images = Images.stats()
+  local perf = nil
+  if S.ctx and S.ctx.perf and S.ctx.perf.info then
+    local ok, info = pcall(function()
+      return S.ctx.perf:info()
+    end)
+    if ok and type(info) == 'table' then
+      perf = {
+        draw = tonumber(info.draw_us) or 0,
+        frames = tonumber(info.draw_frame) or 0,
+        images = tonumber(info.image_count) or 0,
+      }
+    end
+  end
+  return {
+    cache_count = cache.count,
+    cache_total = cache.total,
+    images = images.count,
+    images_max = images.max,
+    perf = perf,
+  }
 end
 
 function Browser.open_share()

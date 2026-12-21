@@ -61,6 +61,7 @@ function on_load(ctx)
   end)
   S.width, S.height = sw, sh
   LOG.info('app', 'started')
+  LOG.flush()
   Browser.start()
 end
 

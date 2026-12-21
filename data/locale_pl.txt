@@ -14,6 +14,17 @@ book.redownload	Pobrać ponownie {name}?
 book.saved	Zapisano {name}
 browser.address_title	Otwórz adres lub wyszukaj
 browser.enter_text	Wpisz tekst
+diag.cache	Pamięć podręczna HTTP
+diag.cache_cleared	Wyczyszczono pamięć podręczną HTTP
+diag.cache_value	{count} stron, {kb} KB
+diag.cleared	Dziennik wyczyszczony
+diag.export_failed	Nie można zapisać dziennika
+diag.file	Plik dziennika
+diag.images	Obrazy w czasie działania
+diag.images_value	Wczytano {count} / {max}
+diag.perf	Wydajność
+diag.perf_none	Brak statystyk
+diag.perf_value	Rysowanie {draw} µs, {frames} klatek
 diag.clear	Wyczyść dziennik
 diag.export	Eksportuj dziennik
 diag.exported	Dziennik zapisany w {name}

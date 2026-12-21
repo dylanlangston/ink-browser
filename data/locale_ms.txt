@@ -14,6 +14,17 @@ book.redownload	Muat turun semula {name}?
 book.saved	{name} disimpan
 browser.address_title	Buka alamat atau cari
 browser.enter_text	Masukkan teks
+diag.cache	Cache HTTP
+diag.cache_cleared	Cache HTTP dikosongkan
+diag.cache_value	{count} halaman, {kb} KB
+diag.cleared	Log dikosongkan
+diag.export_failed	Tidak dapat menyimpan log
+diag.file	Fail log
+diag.images	Imej masa jalan
+diag.images_value	{count} / {max} dimuatkan
+diag.perf	Prestasi
+diag.perf_none	Tiada statistik
+diag.perf_value	Lukis {draw} µs, {frames} bingkai
 diag.clear	Padam log
 diag.export	Eksport log
 diag.exported	Log disimpan ke {name}

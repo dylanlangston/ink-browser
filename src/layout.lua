@@ -412,6 +412,18 @@ function Layout:rule()
   self.pending_space = false
 end
 
+function Layout:snapshot()
+  return {
+    lines = self.lines,
+    images = self.images,
+    height = self.y,
+    width = self.inner,
+    title = self.title,
+    url = self.url,
+    partial = true,
+  }
+end
+
 function Layout:finish()
   if self.block then
     self:end_block()
