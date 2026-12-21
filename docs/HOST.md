@@ -8,11 +8,11 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 983,872 B package (773,260 B streamed code in 21
-  files: 210,528 B entry + 178,977 B lazy JS core + 117,139 B lazy CSS/SVG/rich
-  draw + 55,796 B lazy codec + 28,762 B lazy UI/QR + 23,303 B lazy JS extras +
+  package and the current 984,832 B package (774,223 B streamed code in 21
+  files: 210,464 B entry + 179,048 B lazy JS core + 117,346 B lazy CSS/SVG/rich
+  draw + 56,331 B lazy codec + 28,762 B lazy UI/QR + 23,303 B lazy JS extras +
   22,719 B lazy DOM traversal + 19,831 B lazy DOM forms + 19,605 B lazy web
-  APIs + 14,450 B lazy script host + 10,783 B lazy image loader/raster cache +
+  APIs + 14,557 B lazy script host + 10,890 B lazy image loader/raster cache +
   10,579 B lazy DOM selectors + 10,022 B lazy page store + 8,801 B lazy browser
   actions + 8,866 B lazy DOM events + 8,173 B lazy DOM document builder +
   5,639 B lazy English fallback + 5,308 B lazy downloads + 4,532 B lazy adblock
@@ -214,7 +214,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   entry from `history.txt` (falling back to the home page when history is
   empty). The omnibar tries the input as an
   `http(s)` URL first and otherwise queries the configured engine (DuckDuckGo
-  Lite, FrogFind or Wikipedia). The log level defaults to `info` to preserve
+  Lite by default, plus FrogFind, Wikipedia, Bing, Mojeek, Naver, Seznam and
+  Yahoo Japan). The log level defaults to `info` to preserve
   the app's previous startup logging; `LOG.set_level` is applied from the saved
   setting during startup.
 - **Localization and diagnostics:** locale catalogs live in `data/locale_*.txt`

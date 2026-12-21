@@ -299,6 +299,18 @@ code section; the host harness provides a sandboxed `require` bridge with
 optional `cache_requires` and `gc` modes to reproduce the device cache and heap
 budget during tests.
 
+The bytecode/storage experiment (`docs/EXPERIMENT_BYTECODE_ARENA.md`) also
+provides standalone, tested prototypes: packed JS bytecode encode/decode and
+metadata/instruction-cursor VMs (`src/js/bytecode*.lua`), a chunked SD arena and
+framed record store (`src/arena.lua`, `src/arena/chunks.lua`), and a
+current-firmware-only native-helper seam (`src/platform.lua`). Measurements show
+the packed format cuts cold bytecode storage from ~1.85 MB of Lua tables to
+~168 KB but direct packed dispatch in Lua is slower than the existing table VM,
+so these modules are kept as the storage/transfer and platform foundation rather
+than replacing the hot table VM. They are covered by `tests/` and `make bench`
+and are not loaded by the app bundle until the cold-cache/page-model integration
+uses them.
+
 ## Document model
 
 A document (`S.doc`) is:

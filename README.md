@@ -213,7 +213,7 @@ fixtures remain for deterministic unit/UI edge-case tests).
   **Save page** action re-fetches the current page URL as HTML.
 - **Settings**: a scrollable panel with a fixed **Done** footer keeps the home
   page, **Theme**, **Language**, **Search engine** submenu (DuckDuckGo Lite by
-  default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
+  default, plus FrogFind, Wikipedia, Bing, Mojeek, Naver, Seznam and
   Yahoo Japan), **Ad blocking** submenu, **On startup** (Home page or Last
   page; the last successfully opened history entry is restored, falling back
   to Home page when history is empty) and **Diagnostics** at the bottom of
@@ -362,6 +362,8 @@ make package   # dist/inkbrowser.xtapp
 make shots     # refresh screenshots/ from the demo fixtures
 make flows     # refresh animated GIF tours in screenshots/flows/
 make compliance # run the pinned HTML/CSS/JS feature scorecard (96/96 baseline)
+make bench     # packed bytecode heap/execution and storage-hierarchy benchmarks
+make audit-engines # live-audit every bundled search engine
 ```
 
 The UI tests drive the app through [tools/harness.py](tools/harness.py), a
