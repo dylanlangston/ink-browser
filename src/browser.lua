@@ -301,6 +301,14 @@ end
 
 local schedule_timer
 
+local function collect_gc()
+  pcall(function()
+    if S.ctx and S.ctx.gc then
+      S.ctx.gc:collect()
+    end
+  end)
+end
+
 local function schedule_rerender(page)
   if page.rerender_scheduled or page.rerenders >= Browser.MAX_RERENDERS or not page.ready then
     return
@@ -317,6 +325,7 @@ local function schedule_rerender(page)
     page.rerenders = page.rerenders + 1
     render_counter = render_counter + 1
     local rtmp = 'r' .. tostring(render_counter % 1000) .. '.tmp'
+    collect_gc()
     local ok, result = pcall(function()
       local html = DOM.serialize(page.dom)
       write_file(rtmp, html)
@@ -711,6 +720,7 @@ function Browser.load(url, opts)
   S.link_menu = nil
   invalidate()
   LOG.info('page', 'open ' .. target)
+  LOG.flush()
   counter = counter + 1
   local temp = 'p' .. tostring(counter % 1000) .. '.tmp'
   local function cleanup()
@@ -840,9 +850,11 @@ function Browser.load(url, opts)
         return
       end
       if ran then
+        collect_gc()
         write_file(temp, DOM.serialize(dom))
         page.dom.dirty = false
         charset = nil
+        collect_gc()
       else
         page.cancelled = true
         S.js_page = nil
@@ -914,6 +926,7 @@ function Browser.load(url, opts)
   end, {
     on_error = function(e)
       LOG.error('page', 'task error ' .. tostring(e))
+      LOG.flush()
       cleanup()
       cancel_js()
       if mygen == gen then
@@ -1023,6 +1036,8 @@ function Browser.stop()
   S.error = 'stopped'
   S.error_url = url
   S.download = nil
+  LOG.info('page', 'stopped ' .. tostring(url))
+  LOG.flush()
   invalidate()
 end
 
