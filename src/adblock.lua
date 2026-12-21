@@ -94,6 +94,14 @@ function Adblock.match(url, opts)
       return true
     end
   end
+  if
+    host == 'wikimedia.org'
+    or host:sub(-14) == '.wikimedia.org'
+    or host == 'wikipedia.org'
+    or host:sub(-14) == '.wikipedia.org'
+  then
+    return false
+  end
   return query_blocked(query)
 end
 

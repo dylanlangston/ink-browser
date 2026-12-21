@@ -14,6 +14,11 @@ Wikipedia portal) and Wikipedia article pages.
 
 <img src="screenshots/flows/00-demo.gif" width="320" alt="A tour: open the portal, follow a link, search, read and switch to dark mode">
 
+Screenshots and GIFs are generated from real captured Wikipedia portal, search
+and article pages plus the original Wikimedia logo and Safari/Chromium images
+in `fixtures/wikipedia-*` (the smaller synthetic fixtures remain for
+deterministic unit/UI edge-case tests).
+
 ## More screens
 
 |  |  |  |

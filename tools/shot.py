@@ -55,6 +55,7 @@ def main():
 
     dark = Host(ROOT, workdir(), net=router(routes()), dark=True)
     pump(dark)
+    dark.draw()
     dark.tap_label('English 7,275,000+ articles')
     pump(dark)
     shot(dark, '05-dark-mode.png')

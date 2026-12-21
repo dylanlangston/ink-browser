@@ -177,6 +177,7 @@ def demo_flow():
 
     dark = Host(ROOT, workdir(), net=router(routes()), dark=True)
     pump(dark)
+    dark.draw()
     dark.tap_label('English 7,275,000+ articles')
     pump(dark)
     snap('Dark mode', 'Follows your reader at night, and keeps images in their original tones.', dark)

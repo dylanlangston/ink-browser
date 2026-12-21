@@ -63,6 +63,13 @@ check(
   'first-party image allowed'
 )
 check(
+  not Adblock.match(
+    'https://thumb.wikimedia.org/wikipedia/commons/x.png?utm_source=en.wikipedia.org',
+    { page_url = 'https://en.wikipedia.org/wiki/Web_browser' }
+  ),
+  'wikimedia content images with utm params allowed'
+)
+check(
   not Adblock.match('https://example.org/assets/app.js', { page_url = page }),
   'first-party script allowed'
 )
