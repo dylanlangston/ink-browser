@@ -34,7 +34,7 @@ function on_load(ctx)
   LOG.set_level('info')
   S.hits, S.history, S.forward = {}, {}, {}
   S.scroll, S.doc, S.loading, S.error = 0, nil, false, nil
-  S.menu, S.js_step, S.js_page, S.js_gate, S.js_debug = false, false, nil, nil, nil
+  S.menu, S.download, S.js_step, S.js_page, S.js_gate, S.js_debug = false, nil, false, nil, nil, nil
   S.settings_open = false
   S.settings_engines = Settings.ENGINES
   S.settings = Settings.load(ctx)

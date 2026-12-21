@@ -12,6 +12,7 @@ local DOM = dofile('src/js/dom.lua')
 local JSVM = dofile('src/js/vm.lua')
 local JSV = JSVM.V
 local Images = dofile('src/images.lua')
+local Downloads = dofile('src/downloads.lua')
 local LOG = dofile('src/log.lua')
 
 local Browser = {}
@@ -83,6 +84,28 @@ local function max_scroll()
   return math.max(0, S.doc.height - (S.content_h or 736) + 16)
 end
 
+local function restore_view(previous, fallback_url)
+  S.doc = previous.doc
+  S.base = previous.base
+  S.url = previous.url
+  S.title = previous.title
+  S.scroll = previous.scroll
+  S.error = previous.error
+  S.error_url = previous.error_url
+  if previous.pushed then
+    table.remove(S.history)
+    if previous.dropped then
+      table.insert(S.history, 1, previous.dropped)
+    end
+  end
+  S.forward = previous.forward
+  if not previous.doc and not previous.error then
+    S.url = fallback_url
+  end
+  S.loading = false
+  S.loading_url = nil
+end
+
 local function edit_text(title, text, cb)
   if not S.ctx or not S.ctx.input or not S.ctx.input.text then
     return
@@ -122,6 +145,7 @@ function Browser.cancel()
     Async.cancel(job)
     job = nil
   end
+  Downloads.cancel()
   Images.cancel()
   cancel_js()
 end
@@ -469,21 +493,35 @@ function Browser.load(url, opts)
   if not target then
     return
   end
+  local previous = {
+    doc = S.doc,
+    base = S.base,
+    url = S.url,
+    title = S.title,
+    scroll = S.scroll,
+    error = S.error,
+    error_url = S.error_url,
+    pushed = false,
+    dropped = nil,
+    forward = S.forward,
+  }
   if opts.record ~= false and S.url ~= '' and S.url ~= target then
+    previous.pushed = true
+    if #S.history >= Browser.MAX_HISTORY then
+      previous.dropped = table.remove(S.history, 1)
+    end
     S.history[#S.history + 1] = {
       url = S.url,
       title = S.title or '',
       scroll = S.scroll or 0,
     }
-    if #S.history > Browser.MAX_HISTORY then
-      table.remove(S.history, 1)
-    end
     S.forward = {}
   end
   if job then
     Async.cancel(job)
     job = nil
   end
+  Downloads.cancel()
   gen = gen + 1
   local mygen = gen
   Images.cancel()
@@ -498,6 +536,7 @@ function Browser.load(url, opts)
   S.scroll = 0
   S.menu = false
   S.settings_open = false
+  S.download = nil
   invalidate()
   LOG.info('page', 'open ' .. target)
   counter = counter + 1
@@ -530,7 +569,12 @@ function Browser.load(url, opts)
         headers = req_headers,
         method = opts.method,
         body = opts.body,
-        save = { to = 'files', name = temp, keep = true, max_bytes = Browser.MAX_PAGE_BYTES },
+        save = {
+          to = 'files',
+          name = temp,
+          keep = true,
+          max_bytes = math.max(Browser.MAX_PAGE_BYTES, Downloads.MAX_BYTES),
+        },
         timeout_ms = 30000,
       }, function(body, err, resp_headers, nbytes, status, final_url)
         resolve({ body, err, resp_headers, nbytes, status, final_url })
@@ -541,21 +585,55 @@ function Browser.load(url, opts)
       return
     end
     local err, resp_headers, final_url = result[2], result[3], result[6]
-    if err then
-      return fail(err)
-    end
     local base = final_url or target
-    local ctype = (NET.header(resp_headers, 'content-type') or ''):lower()
-    if ctype:match('^image/') or ctype:find('pdf', 1, true) or ctype:find('octet%-stream', 1, true) then
-      return fail('not_html')
+    if err then
+      if err == 'too_large' and Downloads.should_save(resp_headers) then
+        restore_view(previous, base)
+        cleanup()
+        job = nil
+        S.download = { state = 'error', err = 'too_large' }
+        LOG.warn('download', 'too large ' .. base)
+        LOG.flush()
+        invalidate()
+        return
+      end
+      return fail(err)
     end
     local files = S.ctx.files
     local size = 0
     pcall(function()
       size = tonumber(files:size(temp) or 0)
     end)
+    if Downloads.should_save(resp_headers) then
+      S.download = { state = 'saving', name = Downloads.choose_name(resp_headers, base, {}) }
+      invalidate()
+      local name, saved = Downloads.save(S.ctx, temp, resp_headers, base, {})
+      if Async.cancelled() or mygen ~= gen then
+        cleanup()
+        return
+      end
+      cleanup()
+      restore_view(previous, base)
+      job = nil
+      if not name then
+        S.download = { state = 'error', err = saved }
+        LOG.warn('download', 'failed ' .. base .. ' ' .. tostring(saved))
+      else
+        S.download = { state = 'done', name = name, size = saved }
+        LOG.info('download', 'saved ' .. name .. ' ' .. tostring(saved))
+      end
+      LOG.flush()
+      invalidate()
+      if S.doc then
+        Images.start()
+      end
+      return
+    end
     if size == 0 then
       return fail('empty')
+    end
+    if size > Browser.MAX_PAGE_BYTES then
+      return fail('too_large')
     end
     local page = nil
     local ran = false
@@ -643,10 +721,16 @@ function Browser.home()
   Browser.load(home_url(), { record = true })
 end
 
-function Browser.follow(href)
-  if href and href ~= '' then
-    Browser.load(href, { record = true })
+function Browser.follow(href, download)
+  if not href or href == '' then
+    return
   end
+  if download ~= nil then
+    local target = URL.absolute(S.base or S.url or '', href) or href
+    Downloads.start(target, { suggested = download })
+    return
+  end
+  Browser.load(href, { record = true })
 end
 
 function Browser.back()
@@ -693,6 +777,7 @@ function Browser.stop()
   S.loading = false
   S.error = 'stopped'
   S.error_url = url
+  S.download = nil
   invalidate()
 end
 
@@ -765,6 +850,34 @@ end
 function Browser.page(direction)
   local step = math.max(120, (S.content_h or 736) - 80)
   Browser.scroll_by(direction * step)
+end
+
+function Browser.save_page()
+  if S.loading or S.settings_open or not S.doc or not S.url or S.url == '' then
+    return
+  end
+  S.menu = false
+  local opts = { default_ext = 'html' }
+  if S.title and S.title ~= '' then
+    opts.suggested = S.title
+  end
+  Downloads.start(S.url, opts)
+  invalidate()
+end
+
+function Browser.dismiss_download()
+  if S.download and S.download.state ~= 'saving' then
+    S.download = nil
+    invalidate()
+  end
+end
+
+function Browser.cancel_download()
+  if S.download and S.download.state == 'saving' then
+    Downloads.cancel()
+    S.download = { state = 'error', err = 'cancelled' }
+    invalidate()
+  end
 end
 
 function Browser.toggle_menu()

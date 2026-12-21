@@ -231,3 +231,22 @@ local adblock_off = parse(
 )
 eq(#adblock_off.images, 1, 'adblock off keeps ad image')
 check(has_text(adblock_off, 'Shown ad text'), 'adblock off keeps ad class text')
+local downloads = parse(
+  '<main><p><a href="/file.pdf" download="Report.pdf">Get file</a> '
+    .. '<a href="/plain">Plain</a> <a href="/bare" download>Bare</a></p></main>'
+)
+local dl_links = {}
+for _, line in ipairs(downloads.lines) do
+  for _, link in ipairs(line.links or {}) do
+    dl_links[#dl_links + 1] = link
+  end
+end
+eq(#dl_links, 3, 'download page links captured')
+eq(dl_links[1].download, 'Report.pdf', 'link download attribute value kept')
+eq(dl_links[2].download, nil, 'link without download attribute has none')
+eq(dl_links[3].download, '', 'bare download attribute is preserved')
+
+local dl_img = parse(
+  '<main><a href="/book.pdf" download="Book.pdf"><img src="/cover.png" width="200" height="100" alt="Cover"></a></main>'
+)
+eq(dl_img.images[1].download, 'Book.pdf', 'image link keeps download attribute')

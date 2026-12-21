@@ -15,6 +15,7 @@ local S = {
   height = 800,
   content_h = 736,
   menu = false,
+  download = nil,
   js_step = false,
   settings_open = false,
   settings = { home = 'https://m.wikipedia.com/', engine = 'ddg', adblock = true },

@@ -49,7 +49,7 @@ Wikipedia portal) and Wikipedia article pages.
   blocks. Linked stylesheets and full CSS layout are not implemented.
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
   URL pill with an in-pill stop/reload control, and a menu with
-  Home, Reload, Settings and a **Step JS** debug toggle. The address bar is an
+  Home, Reload, Save page, Settings and a **Step JS** debug toggle. The address bar is an
   omnibar: it opens a valid URL directly and falls back to the configured
   search engine for ordinary words. Tap links to follow them, drag or swipe to
   scroll, and use the host's back key or chevron for history.
@@ -59,6 +59,14 @@ Wikipedia portal) and Wikipedia article pages.
   fetched. Page navigation and ordinary first-party assets are not filtered.
   It is on by default, can be toggled in Settings, and needs no runtime list
   downloads.
+- **File downloads**: links with a `download` attribute and navigation or
+  form responses with `Content-Disposition: attachment` or a non-renderable
+  binary type (PDF, ZIP, octet-stream, images, audio/video, etc.) are saved in
+  the app files directory instead of showing an error. Filenames are taken from
+  Content-Disposition, the `download` attribute or the URL and sanitized; copies
+  stream in 32 KB chunks up to 8 MB, temp files are cleaned up, and a status
+  banner reports progress, success, failure or cancellation. The menu's
+  **Save page** action re-fetches the current page URL as HTML.
 - **Settings**: choose the home page, search engine (DuckDuckGo Lite by
   default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
   Yahoo Japan) and the **Adblock** toggle. Settings are saved in
@@ -105,6 +113,9 @@ Wikipedia portal) and Wikipedia article pages.
   It filters images and external scripts only (the JS subset has no
   `fetch`/XHR), uses class/id/attribute element hiding rather than a CSS
   selector engine, and does not download or auto-update filter lists.
+- Downloads stay in the app file sandbox (`/AppFiles/inkbrowser`), with no
+  public Downloads folder, history list or progress bar; Save page re-fetches
+  the URL rather than saving script-mutated DOM state.
 - No tabbed browsing; history stores URLs and scroll positions and refetches a
   page when going back.
 

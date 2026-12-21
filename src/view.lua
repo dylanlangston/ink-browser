@@ -3,6 +3,7 @@ local S = dofile('src/state.lua')
 local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
 local Icons = dofile('src/ui/icons.lua')
+local Name = dofile('src/download_name.lua')
 
 local View = {}
 View.TOP = 64
@@ -40,6 +41,38 @@ local function error_text(err)
     return 'Server returned HTTP ' .. code .. '.'
   end
   return 'Could not open this page (' .. tostring(err) .. ').'
+end
+
+local function download_error(err)
+  if err == 'too_large' then
+    return 'The file is too large.'
+  elseif err == 'network' then
+    return 'Network error. Check the connection.'
+  elseif err == 'auth' then
+    return 'The server needs a sign-in.'
+  elseif err == 'io_error' then
+    return 'Could not save the file.'
+  elseif err == 'too_many_redirects' then
+    return 'Too many redirects.'
+  elseif err == 'cancelled' or err == 'stopped' then
+    return 'Download cancelled.'
+  end
+  local code = tostring(err or ''):match('^http_(%d+)$')
+  if code then
+    return 'Server returned HTTP ' .. code .. '.'
+  end
+  return 'Could not download this file (' .. tostring(err) .. ').'
+end
+
+local function download_message(dl)
+  if dl.state == 'saving' then
+    return 'Downloading ' .. tostring(dl.name or 'file') .. '…'
+  elseif dl.state == 'done' then
+    return 'Saved ' .. tostring(dl.name or 'file') .. ' (' .. Name.size_text(dl.size) .. ')'
+  elseif dl.err == 'cancelled' then
+    return 'Download cancelled.'
+  end
+  return 'Download failed: ' .. download_error(dl.err)
 end
 
 local function chevron(g, x, cy, dir, enabled)
@@ -176,6 +209,14 @@ local function draw_menu(g, fonts)
       end,
     },
   }
+  if S.doc and not S.loading and not S.settings_open and S.url and S.url ~= '' then
+    table.insert(items, 3, {
+      label = 'Save page',
+      fn = function()
+        Browser.save_page()
+      end,
+    })
+  end
   local pw, row_h = 176, 42
   local px, py = S.w - pw - View.M, View.TOP + 4
   local ph = #items * row_h + 8
@@ -320,7 +361,7 @@ local function draw_content(g, fonts, doc)
               w = math.max(8, math.ceil(l.w)),
               h = line.h,
               action = function()
-                Browser.follow(l.href)
+                Browser.follow(l.href, l.download)
               end,
             }
           end
@@ -365,7 +406,7 @@ local function draw_content(g, fonts, doc)
             w = box.w,
             h = box.h,
             action = function()
-              Browser.follow(rec.href)
+              Browser.follow(rec.href, rec.download)
             end,
           }
         end
@@ -434,6 +475,43 @@ local function draw_center(g, fonts, title, subtitle, button_label, action)
   end
 end
 
+local function draw_download(g, fonts, dl)
+  if dl.state == 'saving' then
+    draw_center(g, fonts, 'Downloading…', dl.name or '', nil, nil)
+  elseif dl.state == 'done' then
+    draw_center(g, fonts, 'Download saved', (dl.name or '') .. '\n' .. Name.size_text(dl.size), nil, nil)
+  else
+    draw_center(g, fonts, 'Download failed', download_error(dl.err), nil, nil)
+  end
+end
+
+local function draw_notice(g, fonts)
+  local dl = S.download
+  if not dl then
+    return
+  end
+  local small = fonts.small
+  local h = 40
+  local y = S.h - h - 10 - ((S.js_gate and S.js_debug) and 36 or 0)
+  g:rect(View.M, y, S.w - 2 * View.M, h, { radius = 10, fill = true, color = 0 })
+  g:rect(View.M, y, S.w - 2 * View.M, h, { radius = 10, line_width = 2 })
+  local label = Text.short(small, download_message(dl), S.w - 2 * View.M - 24)
+  g:text(View.M + 12, y + math.floor((h - (small.line_height or 20)) / 2) + 1, label, opts_for(small))
+  S.hits[#S.hits + 1] = {
+    x = View.M,
+    y = y,
+    w = S.w - 2 * View.M,
+    h = h,
+    action = function()
+      if dl.state == 'saving' then
+        Browser.cancel_download()
+      else
+        Browser.dismiss_download()
+      end
+    end,
+  }
+end
+
 local function draw_step_overlay(g, fonts)
   if not (S.js_gate and S.js_debug) then
     return
@@ -458,11 +536,16 @@ function View.draw(g)
     draw_center(g, fonts, 'Could not open page', error_text(S.error), 'Retry', function()
       Browser.reload()
     end)
+  elseif S.download then
+    draw_download(g, fonts, S.download)
   else
     draw_center(g, fonts, 'Loading…', S.loading_url or S.url or '', nil, nil)
   end
   draw_top(g, fonts)
   draw_menu(g, fonts)
+  if S.download and (S.doc or S.error) then
+    draw_notice(g, fonts)
+  end
   draw_step_overlay(g, fonts)
 end
 

@@ -11,7 +11,11 @@ URL input / link
    ▼
 Browser.load ──► Net.get (redirects, busy retries, saved response)
    │
-   ▼  p_<n>.tmp (up to 2 MB)
+   ▼  p_<n>.tmp (up to 8 MB; pages still cap at 2 MB after classification)
+   │
+   ├─ if attachment or non-renderable content type:
+   │    Downloads.save ──► d_<n>.tmp copied in 32 KB chunks to a sanitized
+   │    name in ctx.files; temp and partial destinations cleaned on error/cancel
    │
    ├─ if HTML <= 256 KB and contains <script>:
    │    DOM.build ──► JSVM (bytecode compile + sliced execution)
@@ -51,6 +55,11 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   external-script fetches with a same-host exemption for listed hosts;
   `Adblock.hidden` skips matching HTML subtrees during parsing. Rules are
   bounded in code and memory, with no runtime downloads or caches.
+- **`src/downloads.lua`** runs explicit downloads (download-attribute links
+  and Save page), streams the saved temp response to a final file in 32 KB
+  chunks with cancellation cleanup, and owns download status state.
+  **`src/download_name.lua`** parses Content-Disposition, classifies content
+  types and validates/sanitizes filenames in pure Lua.
 - **`src/html/tokenizer.lua`** streams a saved HTML file and reports tag/text
   callbacks. It handles comments, raw-text elements (`script`, `style`,
   `title`, `svg`, `textarea`), quoted attributes and chunk boundaries. Only

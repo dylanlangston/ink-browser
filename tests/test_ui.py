@@ -113,6 +113,10 @@ def text_calls(host):
     return [c for c in host.calls() if c[0] == b'text']
 
 
+def sandbox_names(host):
+    return sorted(p.name for p in host.sandbox.iterdir() if p.name != 'browser.log')
+
+
 def swipe(host, dy=-500):
     host.fire('pointer', 'down', 240, 400)
     host.fire('pointer', 'up', 240, 400 + dy, 'swipe')
@@ -528,9 +532,189 @@ class BrowserTest(unittest.TestCase):
         pump(host)
         self.assertIn('Recovered page', host.texts())
 
-    def test_non_html_content_explains_itself(self):
-        host = boot(router({HOME: (200, jpeg(), {'content-type': 'image/jpeg'})}))
-        self.assertTrue(any('not a readable web page' in t for t in host.texts()), host.texts())
+    def test_non_html_content_downloads_instead_of_error(self):
+        data = jpeg()
+        host = boot(router({HOME: (200, data, {'content-type': 'image/jpeg'})}))
+        texts = host.texts()
+        self.assertIn('Download saved', texts)
+        self.assertIn('download.jpg', texts)
+        self.assertEqual((host.sandbox / 'download.jpg').read_bytes(), data)
+        self.assertEqual(sandbox_names(host), ['download.jpg'])
+
+    def test_download_attribute_saves_file_and_banner_dismisses(self):
+        requests = []
+        pdf = b'%PDF-1.4\n' + b'download body\n' * 200
+        page = (b'<html><head><title>Downloads</title></head><body><main>'
+                b'<p>Download page</p>'
+                b'<p><a href="/files/report.pdf" download="Q1 report.pdf">Get report</a></p>'
+                b'</main></body></html>')
+        host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/files/report.pdf': (
+                200, pdf, {'content-type': 'application/pdf'}),
+        }, requests))
+        tap_link(host, 'Get report')
+        pump(host)
+        texts = host.texts()
+        self.assertIn('Download page', texts)
+        self.assertTrue(any('Saved Q1_report.pdf' in t for t in texts), texts)
+        self.assertEqual((host.sandbox / 'Q1_report.pdf').read_bytes(), pdf)
+        self.assertEqual(sandbox_names(host), ['Q1_report.pdf'])
+        self.assertIn('https://m.wikipedia.com/files/report.pdf', requests)
+        host.tap_label('Saved Q1_report.pdf')
+        host.draw()
+        self.assertFalse(any('Saved Q1_report.pdf' in t for t in host.texts()), host.texts())
+
+    def test_navigation_attachment_and_binary_responses_save_instead_of_error(self):
+        page = (b'<html><head><title>Start page</title></head><body><main>'
+                b'<p>Start page content</p>'
+                b'<p><a href="/attachment">Attachment page</a></p>'
+                b'<p><a href="/archive">Zip archive</a></p>'
+                b'</main></body></html>')
+        attachment = b'<html><body><p>Downloaded markup</p></body></html>'
+        archive = b'PK\x03\x04' + b'zip payload' * 100
+        host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/attachment': (
+                200, attachment,
+                {'content-type': 'text/html', 'content-disposition': 'attachment; filename="../notes page.html"'}),
+            'https://m.wikipedia.com/archive': (
+                200, archive, {'content-type': 'application/zip'}),
+        }))
+        tap_link(host, 'Attachment page')
+        pump(host)
+        texts = host.texts()
+        self.assertIn('Start page content', texts)
+        self.assertFalse(any('Could not open' in t for t in texts), texts)
+        self.assertFalse(any('Downloaded markup' in t for t in texts), texts)
+        self.assertTrue(any('Saved notes_page.html' in t for t in texts), texts)
+        self.assertEqual((host.sandbox / 'notes_page.html').read_bytes(), attachment)
+        host.tap_label('Saved notes_page.html')
+        host.draw()
+        tap_link(host, 'Zip archive')
+        pump(host)
+        texts = host.texts()
+        self.assertIn('Start page content', texts)
+        self.assertTrue(any('Saved archive.zip' in t for t in texts), texts)
+        self.assertEqual((host.sandbox / 'archive.zip').read_bytes(), archive)
+        self.assertEqual(sandbox_names(host), ['archive.zip', 'notes_page.html'])
+
+    def test_form_post_attachment_saves_response(self):
+        posts = []
+        page = (b'<html><head><title>Form page</title></head><body><main>'
+                b'<p>Form page content</p>'
+                b'<form action="/export" method="post">'
+                b'<input name="q" placeholder="Query">'
+                b'</form></main></body></html>')
+        result = b'column,value\nalpha,1\n'
+
+        def export(url, headers, method='GET', payload=None):
+            posts.append((url, method, payload))
+            return 200, result, {
+                'content-type': 'text/csv',
+                'content-disposition': 'attachment; filename="result.csv"',
+            }
+
+        host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/export': export,
+        }))
+        host.tap_label('Query')
+        host.type_text('alpha')
+        pump(host)
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(posts[0][0], 'https://m.wikipedia.com/export')
+        self.assertEqual(posts[0][1], 'POST')
+        self.assertIn(b'q=alpha', posts[0][2])
+        texts = host.texts()
+        self.assertIn('Form page content', texts)
+        self.assertTrue(any('Saved result.csv' in t for t in texts), texts)
+        self.assertEqual((host.sandbox / 'result.csv').read_bytes(), result)
+
+    def test_download_url_filename_and_content_disposition_sanitized(self):
+        page = (b'<html><head><title>Names</title></head><body><main>'
+                b'<p><a href="/files/Guide%20One.pdf" download>Guide</a></p>'
+                b'<p><a href="/evil">Evil</a></p>'
+                b'</main></body></html>')
+        host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/files/Guide%20One.pdf': (
+                200, b'guide', {'content-type': 'application/pdf'}),
+            'https://m.wikipedia.com/evil': (
+                200, b'evil', {'content-type': 'application/zip',
+                               'content-disposition': 'attachment; filename="../../evil name.zip"'}),
+        }))
+        tap_link(host, 'Guide')
+        pump(host)
+        self.assertTrue(any('Saved Guide_One.pdf' in t for t in host.texts()), host.texts())
+        self.assertEqual((host.sandbox / 'Guide_One.pdf').read_bytes(), b'guide')
+        host.tap_label('Saved Guide_One.pdf')
+        host.draw()
+        tap_link(host, 'Evil')
+        pump(host)
+        self.assertTrue(any('Saved evil_name.zip' in t for t in host.texts()), host.texts())
+        self.assertEqual((host.sandbox / 'evil_name.zip').read_bytes(), b'evil')
+        self.assertEqual(sandbox_names(host), ['Guide_One.pdf', 'evil_name.zip'])
+        self.assertEqual(list(host.workdir.glob('*.zip')), [])
+
+    def test_download_size_cap_reports_error_and_cleans_temp(self):
+        page = (b'<html><head><title>Cap</title></head><body><main>'
+                b'<p>Cap page</p>'
+                b'<p><a href="/huge">Huge navigation</a></p>'
+                b'<p><a href="/huge" download="huge.bin">Huge download</a></p>'
+                b'</main></body></html>')
+        huge = b'x' * (8 * 1024 * 1024 + 1)
+        host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/huge': (
+                200, huge, {'content-type': 'application/octet-stream'}),
+        }))
+        tap_link(host, 'Huge navigation')
+        pump(host)
+        texts = host.texts()
+        self.assertIn('Cap page', texts)
+        self.assertTrue(any('too large' in t for t in texts), texts)
+        self.assertEqual(sandbox_names(host), [])
+        host.tap_label('Download failed')
+        host.draw()
+        tap_link(host, 'Huge download')
+        pump(host)
+        texts = host.texts()
+        self.assertIn('Cap page', texts)
+        self.assertTrue(any('too large' in t for t in texts), texts)
+        self.assertEqual(sandbox_names(host), [])
+
+    def test_download_cancel_removes_partial_file_and_temp(self):
+        page = (b'<html><head><title>Cancel</title></head><body><main>'
+                b'<p>Cancel page</p>'
+                b'<p><a href="/large.bin" download>Large file</a></p>'
+                b'</main></body></html>')
+        payload = b'a' * (3 * 1024 * 1024)
+        host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/large.bin': (
+                200, payload, {'content-type': 'application/octet-stream'}),
+        }))
+        tap_link(host, 'Large file')
+        host.draw()
+        self.assertTrue(any('Downloading' in t for t in host.texts()), host.texts())
+        host.tap_label('Downloading')
+        pump(host)
+        self.assertTrue(any('Download cancelled' in t for t in host.texts()), host.texts())
+        self.assertEqual(sandbox_names(host), [])
+
+    def test_save_page_menu_action_saves_current_html(self):
+        host = boot(router(portal_routes()))
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Save page' in t for t in host.texts()), host.texts())
+        host.tap_label('Save page')
+        pump(host)
+        texts = host.texts()
+        self.assertTrue(any('Saved Wikipedia.html' in t for t in texts), texts)
+        self.assertIn('Wikipedia', texts)
+        self.assertEqual((host.sandbox / 'Wikipedia.html').read_bytes(), fixture('portal.html'))
 
     def test_dark_host_keeps_images_original(self):
         host = boot(router(portal_routes()), dark=True)

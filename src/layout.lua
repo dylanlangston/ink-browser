@@ -125,17 +125,17 @@ function Layout:end_block()
   self.after_break = false
 end
 
-local function push_seg(self, text, href, width)
+local function push_seg(self, text, href, width, download)
   if text == '' then
     return
   end
   local segs = self.segs
   local last = segs[#segs]
-  if last and last.href == href then
+  if last and last.href == href and last.download == download then
     last.text = last.text .. text
     last.w = last.w + width
   else
-    segs[#segs + 1] = { text = text, href = href, w = width }
+    segs[#segs + 1] = { text = text, href = href, w = width, download = download }
   end
   self.width = self.width + width
 end
@@ -160,7 +160,7 @@ function Layout:flush_line()
     parts[i] = seg.text
     if seg.href then
       links = links or {}
-      links[#links + 1] = { x = at, w = seg.w, href = seg.href }
+      links[#links + 1] = { x = at, w = seg.w, href = seg.href, download = seg.download }
     end
     at = at + seg.w
   end
@@ -186,7 +186,7 @@ function Layout:flush_line()
   self.after_break = false
 end
 
-function Layout:add_token(token, href)
+function Layout:add_token(token, href, download)
   if token == '' then
     return
   end
@@ -215,14 +215,14 @@ function Layout:add_token(token, href)
     tw = self:measure(font_name, token)
   end
   if self.width + tw <= avail then
-    push_seg(self, trial, href, tw)
+    push_seg(self, trial, href, tw, download)
     return
   end
   local function emit(text, w)
     if text == '' then
       return
     end
-    push_seg(self, text, href, w)
+    push_seg(self, text, href, w, download)
   end
   local chunk, chunk_w = '', 0
   local function each_char(s)
@@ -258,7 +258,7 @@ function Layout:add_token(token, href)
   end
 end
 
-function Layout:add_text(text, href)
+function Layout:add_text(text, href, download)
   if type(text) ~= 'string' or text == '' then
     return
   end
@@ -271,7 +271,7 @@ function Layout:add_text(text, href)
       i = e + 1
     else
       local stop = ws and (ws - 1) or n
-      self:add_token(text:sub(i, stop), href)
+      self:add_token(text:sub(i, stop), href, download)
       i = stop + 1
     end
   end

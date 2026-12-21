@@ -13,6 +13,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   accept up to 256 KB per call. `ctx.files:folder(name)` only accepts the nine
   fixed public folders and does not affect this app (it stores pages and
   images in its app sandbox).
+- **File downloads:** responses are fetched to a temp saved file and streamed
+  to a sanitized filename in the `ctx.files` root (`/AppFiles/inkbrowser`) in
+  32 KB chunks, capped at 8 MB to match the host saved-file limit. The public
+  folders and host file-manager visibility of app files are not verified here.
 - **One network request at a time.** `ctx.net:request` returns `job, err`;
   while another request is in flight or aborting it returns `nil, 'busy'`.
   Response tables carry `ok`, `err` (`timeout`, `io_error`, `limit_exceeded`,

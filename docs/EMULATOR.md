@@ -66,9 +66,11 @@ On the Licorice 26121904 emulator with the network agent:
 
 The host's `ctx.input:text` keyboard has not been exercised through QEMU yet;
 address/form editing is covered by the host-stub UI suite. The built-in
-ad/tracker blocker and its Settings toggle have been verified in the Lua and
-host-stub suites, not separately on the QEMU firmware. Acid1 and Acid2 are
-visual CSS layout tests and are not supported by the text-first renderer.
+ad/tracker blocker and its Settings toggle, and file downloads (streamed
+copies, status banner, cancellation and Save page), have been verified in the
+Lua and host-stub suites but not separately on the QEMU firmware. Acid1 and
+Acid2 are visual CSS layout tests and are not supported by the text-first
+renderer.
 
 ## Browser emulator / site
 

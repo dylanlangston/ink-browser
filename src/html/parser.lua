@@ -247,7 +247,16 @@ function Parser.parse(ctx, filename, base, layout, opts)
   local in_main, after_main = not only_main, false
   local stack = {}
   local overflow = 0
-  local st = { hidden = 0, href = nil, align = 'left', font = nil, quote = 0, list = {}, transparent = false }
+  local st = {
+    hidden = 0,
+    href = nil,
+    download = nil,
+    align = 'left',
+    font = nil,
+    quote = 0,
+    list = {},
+    transparent = false,
+  }
   local parser = { base = base, block_depth = 0, title = '' }
   local form = nil
   local sel = nil
@@ -354,6 +363,9 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if entry.href_changed then
       st.href = entry.prev_href
     end
+    if entry.download_changed then
+      st.download = entry.prev_download
+    end
     if entry.align_changed then
       st.align = entry.prev_align
     end
@@ -456,7 +468,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
       return
     end
     ensure_block()
-    layout:add_text(text, st.href)
+    layout:add_text(text, st.href, st.download)
   end
 
   local function apply_style(entry, props)
@@ -522,6 +534,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
       w = w > 0 and w or nil,
       h = h > 0 and h or nil,
       href = st.href,
+      download = st.download,
       loading = true,
     }
     ensure_block()
@@ -549,7 +562,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if kind == 'submit' or kind == 'button' or kind == 'reset' or kind == 'image' then
       if attrs.value and attrs.value ~= '' then
         ensure_block()
-        layout:add_text(attrs.value, st.href)
+        layout:add_text(attrs.value, st.href, st.download)
       end
       return
     end
@@ -773,7 +786,10 @@ function Parser.parse(ctx, filename, base, layout, opts)
       if entry then
         entry.href_changed = true
         entry.prev_href = st.href
+        entry.download_changed = true
+        entry.prev_download = st.download
         st.href = attrs.href and URL.absolute(parser.base, attrs.href) or nil
+        st.download = attrs.download
       end
       return
     end

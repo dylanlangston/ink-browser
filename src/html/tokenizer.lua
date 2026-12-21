@@ -37,6 +37,7 @@ local KEEP_ATTRS = {
   id = true,
   style = true,
   href = true,
+  download = true,
   src = true,
   srcset = true,
   alt = true,

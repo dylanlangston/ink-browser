@@ -53,7 +53,7 @@ local saved_file = function(ctx, save, headers, status, done)
     pcall(function()
       reader:remove(save.name)
     end)
-    return done(nil, 'too_large')
+    return done(nil, 'too_large', headers, size, status)
   end
   if save.keep then
     return done(nil, nil, headers, size, status)
@@ -110,11 +110,11 @@ function Net.get(ctx, url, opts, cb)
     end
     if resp.ok == false then
       LOG.warn('net', 'failed ' .. target .. ' ' .. tostring(resp.err))
-      return done(nil, host_error(resp))
+      return done(nil, host_error(resp), resp.headers, resp.bytes, tonumber(resp.status))
     end
     if resp.err then
       LOG.warn('net', 'error ' .. target .. ' ' .. tostring(resp.err))
-      return done(nil, host_error(resp))
+      return done(nil, host_error(resp), resp.headers, resp.bytes, tonumber(resp.status))
     end
     local st = tonumber(resp.status) or 0
     local loc = st >= 300 and st < 400 and Net.header(resp.headers, 'location')
