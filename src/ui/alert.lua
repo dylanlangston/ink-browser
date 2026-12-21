@@ -16,6 +16,10 @@ end
 
 Alert.opts = opts_for
 
+local function T(key, vars)
+  return S.t and S.t(key, vars) or key
+end
+
 local function wrap_chars(font, s, width)
   local lines = {}
   local total = utf8.len(s)
@@ -74,8 +78,10 @@ function Alert.draw(g, fonts, options)
   local medium = fonts.medium
   local small = fonts.small
   local y = margin + pad + 2
-  local title = options.title or 'Alert'
-  g:text(x, y, Text.short(large, title, inner_w), opts_for(large))
+  local title = options.title or T('alert.title')
+  local title_shown = Text.short(large, title, inner_w)
+  local title_x = S.rtl and (x + inner_w - Text.width(large, title_shown)) or x
+  g:text(title_x, y, title_shown, opts_for(large))
   y = y + (large.line_height or 30) + 6
   local lines = {}
   if options.message and options.message ~= '' then
@@ -83,10 +89,11 @@ function Alert.draw(g, fonts, options)
   end
   local lh = small.line_height or 20
   for _, line in ipairs(lines) do
-    g:text(x, y, line, opts_for(small))
+    local line_x = S.rtl and (x + inner_w - Text.width(small, line)) or x
+    g:text(line_x, y, line, opts_for(small))
     y = y + lh + 4
   end
-  local button = options.button or 'Close'
+  local button = options.button or T('alert.close')
   local bh = 44
   local button_y = margin + card_h - pad - bh
   local body_top = y + 4

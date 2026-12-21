@@ -20,6 +20,9 @@ local cfg = Settings.load(ctx)
 eq(cfg.home, Settings.DEFAULT_HOME, 'default home')
 eq(cfg.engine, 'ddg', 'default engine is DuckDuckGo Lite')
 eq(cfg.adblock, true, 'adblock is on by default')
+eq(cfg.lang, 'auto', 'language defaults to auto')
+eq(cfg.theme, 'auto', 'theme defaults to auto')
+eq(cfg.log, 'info', 'log level defaults to info')
 check(Settings.adblock_enabled(cfg), 'adblock helper defaults on')
 eq(
   Settings.search_url(cfg, 'web browser'),
@@ -102,3 +105,27 @@ local bad_sites = Settings.load(ctx)
 check(bad_sites.sites['bad=host'] == nil, 'malformed site host ignored')
 eq(Settings.zoom_for(bad_sites, 'ok.example'), 100, 'invalid site zoom ignored')
 eq(Settings.desktop_for(bad_sites, 'ok.example'), false, 'invalid site desktop flag ignored')
+
+files[Settings.FILE] = ''
+local stored_prefs = Settings.default()
+eq(stored_prefs.lang, 'auto', 'default language is auto')
+eq(stored_prefs.theme, 'auto', 'default theme is auto')
+eq(stored_prefs.log, 'info', 'default log level is info')
+stored_prefs.lang = 'tr'
+stored_prefs.theme = 'dark'
+stored_prefs.log = 'debug'
+check(Settings.save(ctx, stored_prefs), 'save language theme and log')
+local text = files[Settings.FILE]
+check(text:find('lang=tr', 1, true) ~= nil, 'language written')
+check(text:find('theme=dark', 1, true) ~= nil, 'theme written')
+check(text:find('log=debug', 1, true) ~= nil, 'log level written')
+local restored_prefs = Settings.load(ctx)
+eq(restored_prefs.lang, 'tr', 'saved language restored')
+eq(restored_prefs.theme, 'dark', 'saved theme restored')
+eq(restored_prefs.log, 'debug', 'saved log level restored')
+
+files[Settings.FILE] = 'home=javascript:alert(1)\nlang=zzz\ntheme=neon\nlog=loud\n'
+local invalid_prefs = Settings.load(ctx)
+eq(invalid_prefs.lang, 'auto', 'invalid language ignored')
+eq(invalid_prefs.theme, 'auto', 'invalid theme ignored')
+eq(invalid_prefs.log, 'info', 'invalid log level ignored')

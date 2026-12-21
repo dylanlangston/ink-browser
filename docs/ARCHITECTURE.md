@@ -46,10 +46,16 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/browser.lua`** handles navigation, forward/back history, redirect
   final URLs, address editing, GET form submission, scrolling, page loading,
   external script downloads, JS timers/stepping, DOM re-renders, per-site
-  zoom/desktop toggles and link share actions.
-- **`src/settings.lua`** loads/saves app settings plus bounded per-host zoom
-  and desktop-site preferences. **`src/zoom.lua`** builds bounded scaled font
-  roles for 100/125/150% zoom, with a guarded fallback to built-in fonts.
+  zoom/desktop toggles, link share actions, language/theme cycling and
+  diagnostics actions.
+- **`src/settings.lua`** loads/saves app settings (`home`, `engine`, `adblock`,
+  `lang`, `theme`, `log`) plus bounded per-host zoom and desktop-site
+  preferences. **`src/zoom.lua`** builds bounded scaled font roles for
+  100/125/150% zoom, with a guarded fallback to built-in fonts.
+- **`src/i18n.lua`** and **`src/i18n_data/*.lua`** provide 24 locale catalogs,
+  automatic locale detection via `ctx.i18n.locale`, explicit language
+  override, English fallback, interpolation and the Arabic RTL flag;
+  **`src/theme.lua`** detects host dark mode and cycles auto/light/dark.
 - **`src/net.lua`** wraps `ctx.net:request`: one in-flight request, `busy`
   retry timer, manual redirect handling, per-host User-Agent selection (mobile
   by default, desktop override), saved-file size checks, error mapping and
@@ -90,8 +96,12 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   with stop/reload, menu dots), the menu/JS-step overlay, page
   content, links and forms, and registers hit regions. Page text uses
   `S.page_fonts` for zoom; link hit regions carry `link`/`href` for long-press
-  actions. **`src/ui/share.lua`** and **`src/ui/link_menu.lua`** render the QR
-  share alert (current page or link URL) and the link context menu.
+  actions. **`src/ui/settings.lua`** renders the scrollable settings panel with
+  a fixed Done footer; **`src/ui/diag.lua`** renders Diagnostics with log level,
+  export, clear, line count and Back. **`src/ui/share.lua`** and
+  **`src/ui/link_menu.lua`** render the QR share alert (current page or link
+  URL) and the link context menu. **`src/log.lua`** provides level-filtered
+  ring-buffered logging with batched `browser.log` writes, export and clear.
 - **Foundation modules**: `src/async.lua` (cooperative sliced tasks),
   `src/stream.lua` (64 KB-safe file I/O), `src/guard.lua`, `src/log.lua`,
   `src/ui/text.lua`, `src/ui/canvas.lua`, and `src/image/*` codecs.

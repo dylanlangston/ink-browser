@@ -78,11 +78,25 @@ Wikipedia portal) and Wikipedia article pages.
   stream in 32 KB chunks up to 8 MB, temp files are cleaned up, and a status
   banner reports progress, success, failure or cancellation. The menu's
   **Save page** action re-fetches the current page URL as HTML.
-- **Settings**: choose the home page, search engine (DuckDuckGo Lite by
-  default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
-  Yahoo Japan) and the **Adblock** toggle. Settings, including per-host zoom
-  and desktop-site preferences, are saved in
+- **Settings**: a scrollable panel with a fixed **Done** footer keeps the home
+  page, search engine (DuckDuckGo Lite by default, plus FrogFind, Wikipedia,
+  Bing, Yandex, Baidu, Naver, Seznam and Yahoo Japan), **Adblock** toggle,
+  **Theme**, **Language** and **Diagnostics** reachable on the 480x800 screen.
+  Settings, including per-host zoom and desktop-site preferences, are saved in
   `/AppFiles/inkbrowser/settings.cfg` and restored on the next launch.
+- **Localization and RTL**: all interface text comes from bundled locale
+  catalogs (English fallback, interpolation, automatic locale from
+  `ctx.i18n.locale` or an explicit **Language** setting). Arabic mirrors the
+  menu, settings, diagnostics, center and notice layouts; changing the language
+  rebuilds the active catalog and RTL state immediately.
+- **Theme**: **Theme** cycles auto → light → dark (`auto` follows the host's
+  light/dark display setting). Explicit light/dark overrides the host with the
+  same canvas inversion used by OPDS Browser while images keep their original
+  pixels. The choice is saved as `theme` in `settings.cfg`.
+- **Diagnostics**: Settings → **Diagnostics** shows the current log level and
+  line count, cycles the log level (`off`/`error`/`warn`/`info`/`debug`/
+  `verbose`, default `info`), exports the in-memory log to `browser.log` with a
+  guard-host toast, and clears the log buffer and file.
 - **Images and unsupported content**: images show a bordered placeholder with
   their alt text while loading (and an unavailable state if decoding or fetching
   fails). Unsupported embeds such as `iframe`, `object`, `embed`, `video`,
@@ -97,8 +111,9 @@ Wikipedia portal) and Wikipedia article pages.
 - **Images**: JPEG/PNG/BMP through the host decoder when small; GIF/WebP via
   the Lua codecs. Images are loaded in the background, capped per page and
   released on navigation to stay inside the host's 8-image limit.
-- **E-ink friendly**: follows the host light/dark display setting, uses large
-  touch targets and keeps work sliced so the watchdog can run.
+- **E-ink friendly**: follows the host light/dark display setting by default
+  with optional theme override, uses large touch targets and keeps work sliced
+  so the watchdog can run.
 
 ## Not in this baseline
 

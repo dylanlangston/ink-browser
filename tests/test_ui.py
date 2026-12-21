@@ -118,9 +118,12 @@ def article_routes(extra=None):
     return routes
 
 
-def boot(net, dark=False):
+def boot(net, dark=False, locale='en', settings=None):
     work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-browser-'))
-    host = Host(ROOT, work, net=net, dark=dark)
+    if settings is not None:
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings)
+    host = Host(ROOT, work, net=net, dark=dark, locale=locale)
     pump(host)
     return host
 
@@ -141,6 +144,10 @@ def text_calls(host):
 
 def sandbox_names(host):
     return sorted(p.name for p in host.sandbox.iterdir() if p.name != 'browser.log')
+
+
+def settings_cfg(theme='auto', lang='auto', log='info'):
+    return f'home={HOME}\nengine=ddg\nadblock=on\nlang={lang}\ntheme={theme}\nlog={log}\n'
 
 
 def swipe(host, dy=-500):
@@ -1277,6 +1284,253 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertNotIn('https://doubleclick.net/ad.png', requests)
         self.assertNotIn('https://googlesyndication.com/ad.js', requests)
         self.assertNotIn('Ad class text', host2.texts())
+
+    def test_settings_scrolling_reveals_all_engines_and_new_fields(self):
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-settings-scroll-'))
+        requests = []
+        host = Host(ROOT, work, net=router(portal_routes(), requests))
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Settings')
+        host.draw()
+        texts = host.texts()
+        for label in ('Home page', 'Theme', 'Language', 'Diagnostics', 'DuckDuckGo Lite'):
+            self.assertTrue(any(label in t for t in texts), (label, texts))
+        scroll_until(host, 'Yahoo Japan')
+        host.tap_label('Yahoo Japan')
+        host.draw()
+        self.assertIn('engine=yahoojp', (host.sandbox / 'settings.cfg').read_text())
+        swipe(host, 500)
+        host.draw()
+        self.assertTrue(any('Home page' in t for t in host.texts()), host.texts())
+        host.tap_label('Done')
+        host.draw()
+        self.assertIsNone(host.pending_input)
+
+    def test_theme_setting_cycles_persists_and_overrides_host(self):
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-theme-'))
+        routes = portal_routes()
+        host = Host(ROOT, work, net=router(routes))
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Settings')
+        host.draw()
+        host.tap_label('Theme')
+        host.draw()
+        self.assertTrue(any('Light' in t for t in host.texts()), host.texts())
+        self.assertIn('theme=light', (host.sandbox / 'settings.cfg').read_text())
+        host.tap_label('Theme')
+        host.draw()
+        self.assertTrue(any('Dark' in t for t in host.texts()), host.texts())
+        self.assertIn('theme=dark', (host.sandbox / 'settings.cfg').read_text())
+        fills = [
+            c for c in kinds(host, 'rect')
+            if c[5] is not None and tget(c[5], 'fill', False)
+            and int(c[3]) >= host.width and int(c[4]) >= host.height
+        ]
+        self.assertTrue(any(int(tget(c[5], 'color', -1)) == 15 for c in fills), 'dark override inverts frame')
+        path = Path(tempfile.mkdtemp(dir=TMP)) / 'theme-dark.png'
+        host.screenshot(path)
+        self.assertEqual(Image.open(path).getpixel((5, 5)), 0, 'dark theme on a light host paints dark')
+        host.tap_label('Theme')
+        host.draw()
+        self.assertIn('theme=auto', (host.sandbox / 'settings.cfg').read_text())
+        path = Path(tempfile.mkdtemp(dir=TMP)) / 'theme-auto.png'
+        host.screenshot(path)
+        self.assertEqual(Image.open(path).getpixel((5, 5)), 255, 'auto follows the light host')
+        host.tap_label('Theme')
+        host.draw()
+        self.assertIn('theme=light', (host.sandbox / 'settings.cfg').read_text())
+        host2 = Host(ROOT, work, net=router(routes))
+        pump(host2)
+        path = Path(tempfile.mkdtemp(dir=TMP)) / 'theme-light.png'
+        host2.screenshot(path)
+        self.assertEqual(Image.open(path).getpixel((5, 5)), 255, 'saved light theme restored')
+
+    def test_theme_override_light_on_dark_host_and_dark_on_light_host(self):
+        host = boot(router(portal_routes()), settings=settings_cfg(theme='dark'))
+        fills = [
+            c for c in kinds(host, 'rect')
+            if c[5] is not None and tget(c[5], 'fill', False)
+            and int(c[3]) >= host.width and int(c[4]) >= host.height
+        ]
+        self.assertTrue(any(int(tget(c[5], 'color', -1)) == 15 for c in fills), 'dark paints explicit ink')
+        path = Path(tempfile.mkdtemp(dir=TMP)) / 'force-dark.png'
+        host.screenshot(path)
+        self.assertEqual(Image.open(path).getpixel((5, 5)), 0, 'dark theme on a light host is black')
+        host = boot(router(portal_routes()), dark=True, settings=settings_cfg(theme='light'))
+        path = Path(tempfile.mkdtemp(dir=TMP)) / 'force-light.png'
+        host.screenshot(path)
+        self.assertEqual(Image.open(path).getpixel((5, 5)), 255, 'light theme wins over a dark host')
+        images = kinds(host, 'image')
+        self.assertTrue(images and images[0][4][b'invert'], 'images still ask the dark host not to invert')
+        host = boot(router(portal_routes()), dark=True, settings=settings_cfg(theme='auto'))
+        images = kinds(host, 'image')
+        self.assertTrue(images and images[0][4][b'invert'], 'auto dark images stay original')
+        path = Path(tempfile.mkdtemp(dir=TMP)) / 'auto-dark.png'
+        host.screenshot(path)
+        self.assertEqual(Image.open(path).getpixel((5, 5)), 0, 'auto follows a dark host')
+
+    def test_language_auto_locale_override_rtl_and_persistence(self):
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-i18n-'))
+        routes = portal_routes()
+        host = Host(ROOT, work, net=router(routes), locale='ar')
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('الإعدادات' in t for t in host.texts()), host.texts())
+        share_pos = host.find_text('Share')
+        self.assertIsNotNone(share_pos)
+        self.assertLess(share_pos[0], host.width / 2, 'RTL menu sits on the left')
+        host.tap_label('الإعدادات')
+        host.draw()
+        texts = host.texts()
+        for label in ('اللغة', 'السمة', 'التشخيص', 'Search engine'):
+            self.assertTrue(any(label in t for t in texts), (label, texts))
+        title_pos = None
+        for c in text_calls(host):
+            if c[3].decode('utf-8') == 'الإعدادات':
+                title_pos = (int(c[1]), int(c[2]))
+                break
+        self.assertIsNotNone(title_pos)
+        self.assertGreater(title_pos[0], host.width / 2, 'RTL settings title is right aligned')
+        host.tap_label('اللغة')
+        host.draw()
+        texts = host.texts()
+        self.assertIn('Settings', texts)
+        self.assertFalse(any('الإعدادات' in t for t in texts), texts)
+        self.assertIn('lang=en', (host.sandbox / 'settings.cfg').read_text())
+        title_pos = host.find_text('Settings')
+        self.assertIsNotNone(title_pos)
+        self.assertLess(title_pos[0], 100, 'LTR title is left aligned after switching')
+        host2 = Host(ROOT, work, net=router(routes), locale='ar')
+        pump(host2)
+        host2.tap(*MENU)
+        host2.draw()
+        self.assertTrue(any('Settings' in t for t in host2.texts()), host2.texts())
+        self.assertFalse(any('الإعدادات' in t for t in host2.texts()), host2.texts())
+
+    def test_turkish_locale_and_rtl_center_notice(self):
+        host = boot(router(portal_routes()), locale='tr')
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Ayarlar' in t for t in host.texts()), host.texts())
+        host.tap_label('Ayarlar')
+        host.draw()
+        texts = host.texts()
+        for label in ('Ayarlar', 'Dil', 'Tema', 'Tanılama'):
+            self.assertTrue(any(label in t for t in texts), (label, texts))
+        host.tap_label('Tanılama')
+        host.draw()
+        self.assertTrue(any('Tanılama' in t for t in host.texts()), host.texts())
+        self.assertTrue(any('Günlük düzeyi' in t for t in host.texts()), host.texts())
+        host.tap_label('Geri')
+        host.draw()
+        self.assertTrue(any('Ayarlar' in t for t in host.texts()), host.texts())
+
+        error_host = boot(router({HOME: (500, b'boom', {})}), locale='ar')
+        width = error_host.width
+        for c in text_calls(error_host):
+            if c[3].decode('utf-8') == 'Could not open page':
+                self.assertGreater(int(c[1]), width / 3, 'RTL center title is right aligned')
+                break
+        else:
+            raise AssertionError(error_host.texts())
+
+        page = (b'<html><head><title>RTL notice</title></head><body><main>'
+                b'<p><a href="/file.pdf" download>Get file</a></p></main></body></html>')
+        notice_host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/file.pdf': (200, b'%PDF-1.4 payload', {'content-type': 'application/pdf'}),
+        }), locale='ar')
+        tap_link(notice_host, 'Get file')
+        pump(notice_host)
+        for c in text_calls(notice_host):
+            s = c[3].decode('utf-8')
+            if s.startswith('Saved file.pdf'):
+                self.assertGreater(int(c[1]), notice_host.width / 3, 'RTL notice text is right aligned')
+                break
+        else:
+            raise AssertionError(notice_host.texts())
+
+    def test_diagnostics_log_cycle_export_clear_and_navigation(self):
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-diag-'))
+        routes = portal_routes()
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = Host(ROOT, work, net=router(routes))
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Settings')
+        host.draw()
+        host.tap_label('Diagnostics')
+        host.draw()
+        texts = host.texts()
+        self.assertIn('Diagnostics', texts)
+        self.assertIn('Log level', texts)
+        self.assertIn('DEBUG', texts)
+        self.assertTrue(any(t.startswith('Lines: ') for t in texts), texts)
+        line_label = next(t for t in texts if t.startswith('Lines: '))
+        count = int(line_label.split(': ')[1])
+        self.assertGreater(count, 0)
+        for c in text_calls(host):
+            s = c[3].decode('utf-8')
+            self.assertGreaterEqual(int(c[1]), 0)
+            if s in ('Log level', 'Export logs', 'Clear logs', 'DEBUG'):
+                self.assertLess(int(c[2]), host.height - 80, 'diagnostics rows fit above the footer')
+        host.tap_label('Log level')
+        host.draw()
+        self.assertIn('VERBOSE', host.texts())
+        self.assertIn('log=verbose', (host.sandbox / 'settings.cfg').read_text())
+        host.tap_label('Log level')
+        host.draw()
+        self.assertIn('OFF', host.texts())
+        self.assertIn('log=off', (host.sandbox / 'settings.cfg').read_text())
+        host.tap_label('Export logs')
+        host.draw()
+        logfile = host.sandbox / 'browser.log'
+        self.assertTrue(logfile.exists())
+        log_text = logfile.read_text()
+        self.assertIn('app: started', log_text)
+        self.assertIn('page: open', log_text)
+        self.assertTrue(any('Logs saved to browser.log' in t for t in host.toasts), host.toasts)
+        self.assertTrue(any(t.startswith('Lines: ') and not t.startswith('Lines: 0') for t in host.texts()), host.texts())
+        host.tap_label('Clear logs')
+        host.draw()
+        self.assertFalse(logfile.exists())
+        self.assertTrue(any('Lines: 0' in t for t in host.texts()), host.texts())
+        host.tap_label('Back')
+        host.draw()
+        self.assertTrue(any('Home page' in t for t in host.texts()), host.texts())
+        host.tap_label('Diagnostics')
+        host.draw()
+        host.key('back')
+        self.assertTrue(any('Home page' in t for t in host.texts()), host.texts())
+        host.key('back')
+        self.assertTrue(any('Wikipedia' in t for t in host.texts()), host.texts())
+
+    def test_diagnostics_default_log_level_and_off_setting(self):
+        host = boot(router(portal_routes()))
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Settings')
+        host.draw()
+        host.tap_label('Diagnostics')
+        host.draw()
+        self.assertIn('INFO', host.texts())
+        self.assertTrue(any(t.startswith('Lines: ') and not t.startswith('Lines: 0') for t in host.texts()), host.texts())
+        off = boot(router(portal_routes()), settings=settings_cfg(log='off'))
+        off.tap(*MENU)
+        off.draw()
+        off.tap_label('Settings')
+        off.draw()
+        off.tap_label('Diagnostics')
+        off.draw()
+        self.assertIn('OFF', off.texts())
+        self.assertTrue(any('Lines: 0' in t for t in off.texts()), off.texts())
 
     def test_acid3_executes_scripts(self):
         host = boot(router({

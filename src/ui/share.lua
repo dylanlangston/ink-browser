@@ -5,6 +5,10 @@ local Text = dofile('src/ui/text.lua')
 
 local Share = {}
 
+local function T(key, vars)
+  return S.t and S.t(key, vars) or key
+end
+
 local function draw_grid(g, qr, x, y, w, h)
   local total = qr.size + 8
   local scale = math.floor(math.min(w / total, h / total))
@@ -42,15 +46,15 @@ local function share_body(qr, caption)
     local small = fonts.small
     local lh = small.line_height or 20
     if qr then
-      caption = caption or 'Scan with a phone to open this page.'
+      caption = caption or T('share.caption_page')
       local cw = Text.width(small, caption)
       g:text(x + math.floor((w - cw) / 2), y, caption, Alert.opts(small))
       draw_grid(g, qr, x, y + lh + 6, w, h - lh - 6)
       return
     end
-    local message = 'There is no page URL to share.'
+    local message = T('share.no_url')
     if S.share and S.share.err == 'too_long' then
-      message = 'This URL is too long to show as a QR code.'
+      message = T('share.too_long')
     end
     local mw = Text.width(small, message)
     g:text(x + math.floor((w - mw) / 2), y + 8, message, Alert.opts(small))
@@ -62,11 +66,13 @@ function Share.draw(g, fonts)
   if not share then
     return
   end
+  local title = share.title_key and T(share.title_key) or share.title or T('share.title')
+  local caption = share.caption_key and T(share.caption_key) or share.caption
   Alert.draw(g, fonts, {
-    title = share.title or 'Share',
-    message = share.url ~= '' and share.url or 'No page open',
-    button = 'Close',
-    body = share_body(share.qr, share.caption),
+    title = title,
+    message = share.url ~= '' and share.url or T('share.no_page_open'),
+    button = T('alert.close'),
+    body = share_body(share.qr, caption),
     on_close = function()
       Browser.close_share()
     end,

@@ -3,19 +3,12 @@ local S = dofile('src/state.lua')
 local Async = dofile('src/async.lua')
 local LOG = dofile('src/log.lua')
 local GUARD = dofile('src/guard.lua')
+local I18N = dofile('src/i18n.lua')
+local THEME = dofile('src/theme.lua')
 local Canvas = dofile('src/ui/canvas.lua')
 local View = dofile('src/view.lua')
 local Browser = dofile('src/browser.lua')
 local Settings = dofile('src/settings.lua')
-
-local function host_dark(ctx)
-  local dark = false
-  pcall(function()
-    local d = ctx.device:display()
-    dark = d and d.dark == true
-  end)
-  return dark
-end
 
 local function hit(hits, x, y, field)
   for i = #(hits or {}), 1, -1 do
@@ -31,17 +24,23 @@ function on_load(ctx)
   S.ctx, S.fonts = ctx, ctx.fonts
   Async.bind(ctx)
   LOG.init(ctx)
-  LOG.set_level('info')
   S.hits, S.history, S.forward = {}, {}, {}
   S.scroll, S.doc, S.loading, S.error = 0, nil, false, nil
   S.menu, S.download, S.js_step, S.js_page, S.js_gate, S.js_debug = false, nil, false, nil, nil, nil
   S.settings_open = false
+  S.diag_open = false
+  S.settings_scroll = 0
+  S.settings_scroll_max = 0
   S.share = nil
   S.link_menu = nil
   S.page_fonts = nil
   S.zoom = 100
   S.settings_engines = Settings.ENGINES
   S.settings = Settings.load(ctx)
+  local locale = I18N.locale_of(ctx)
+  S.t = I18N.new({ setting = S.settings.lang, locale = locale })
+  S.rtl = I18N.rtl_of(S.settings.lang ~= 'auto' and S.settings.lang or locale)
+  LOG.set_level(S.settings.log)
   local sw, sh = 480, 800
   pcall(function()
     if ctx.screen then
@@ -70,10 +69,16 @@ local function draw(ctx, g)
   S.inset = inset
   S.w = w - inset.left - inset.right
   S.h = h - inset.top - inset.bottom
-  local dark = host_dark(ctx)
-  S.dark = dark
-  g:clear(0)
-  local canvas = Canvas.proxy(g, false, inset, dark)
+  local system_dark = THEME.detect(ctx) == 'dark'
+  local want_dark = THEME.resolve(ctx, S.settings.theme) == 'dark'
+  local invert = want_dark ~= system_dark
+  S.dark = want_dark
+  if invert then
+    g:rect(0, 0, w, h, { fill = true, color = 15 })
+  else
+    g:clear(0)
+  end
+  local canvas = Canvas.proxy(g, invert, inset, system_dark)
   View.draw(canvas)
 end
 

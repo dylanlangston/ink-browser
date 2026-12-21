@@ -53,11 +53,20 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   bounded DOM, write a temporary HTML file, and re-enter the normal parser
   synchronously from the timer callback.
 - **Settings:** stored in `settings.cfg` under the app's `ctx.files`
-  directory (`home`, `engine`, `adblock=on|off`, and bounded per-host
-  `site=<host> zoom=<100|125|150> desktop=on` lines), loaded on start so
-  changes survive a relaunch or cold boot. The omnibar tries the input as an
+  directory (`home`, `engine`, `adblock=on|off`, `lang=auto|<locale>`,
+  `theme=auto|light|dark`, `log=off|error|warn|info|debug|verbose`, and bounded
+  per-host `site=<host> zoom=<100|125|150> desktop=on` lines), loaded on start
+  so changes survive a relaunch or cold boot. The omnibar tries the input as an
   `http(s)` URL first and otherwise queries the configured engine (DuckDuckGo
-  Lite, FrogFind or Wikipedia).
+  Lite, FrogFind or Wikipedia). The log level defaults to `info` to preserve
+  the app's previous startup logging; `LOG.set_level` is applied from the saved
+  setting during startup.
+- **Localization and diagnostics:** locale catalogs live in `src/i18n_data/`
+  and are selected from `ctx.i18n.locale` when the saved language is `auto`.
+  Diagnostics can export the ring buffer to `browser.log` in `ctx.files` and
+  calls `ctx.dialog:toast` (pcall-guarded) for export feedback when the host
+  provides it; on-device toast behavior has not been verified. Settings and
+  diagnostics rows fit 480x800 with a scrollable settings panel.
 - **Ad blocking:** bundled static rule tables (bounded host suffixes, path and
   query patterns, and ad class/id/attribute names) are matched in-process
   with no downloads or caches. Images and external scripts are filtered
@@ -67,6 +76,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   `video`, `audio`, `canvas`, `math`) are skipped for layout but show a terse
   labelled placeholder; images show alt-text placeholders while loading and an
   unavailable state if fetching or decoding fails.
-- **Dark mode:** `ctx.device:display().dark` follows the host; images are drawn
-  with `invert = true` through `Canvas.proxy` so they keep their original
-  pixels while chrome/background follow the host.
+- **Dark mode:** `theme=auto` follows `ctx.device:display().dark` (with
+  `ctx.screen.dark` / `ctx.display.dark` fallbacks). Explicit `light`/`dark`
+  overrides the host via full-frame inversion and `Canvas.proxy`; images are
+  drawn with `invert = true` through `Canvas.proxy` so they keep their original
+  pixels while chrome/background follow the resolved theme.

@@ -250,3 +250,27 @@ local dl_img = parse(
   '<main><a href="/book.pdf" download="Book.pdf"><img src="/cover.png" width="200" height="100" alt="Cover"></a></main>'
 )
 eq(dl_img.images[1].download, 'Book.pdf', 'image link keeps download attribute')
+
+local localized = parse([[
+<main>
+<p>Localized fallbacks</p>
+<iframe src="ad"></iframe>
+<textarea></textarea>
+<input type="text">
+</main>
+]])
+local placeholder_rec, labels = nil, {}
+for _, line in ipairs(localized.lines) do
+  if line.kind == 'placeholder' then
+    placeholder_rec = line.rec
+  elseif line.kind == 'field' then
+    labels[#labels + 1] = line.field.label_key
+    eq(line.field.label, nil, 'unlabeled field has no literal label')
+  end
+end
+check(placeholder_rec ~= nil, 'unsupported embed still has a placeholder')
+eq(placeholder_rec.key, 'placeholder.iframe', 'placeholder stores catalog key')
+eq(placeholder_rec.text, 'Embedded frame not supported', 'placeholder keeps english fallback')
+eq(placeholder_rec.source, 'ad', 'placeholder keeps source')
+eq(labels[1], 'form.text', 'textarea uses form.text fallback key')
+eq(labels[2], 'form.search', 'text input uses form.search fallback key')

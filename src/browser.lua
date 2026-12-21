@@ -16,6 +16,8 @@ local JSV = JSVM.V
 local Images = dofile('src/images.lua')
 local Downloads = dofile('src/downloads.lua')
 local LOG = dofile('src/log.lua')
+local I18N = dofile('src/i18n.lua')
+local THEME = dofile('src/theme.lua')
 
 local Browser = {}
 
@@ -37,6 +39,18 @@ local job, gen, counter, render_counter = nil, 0, 0, 0
 local function invalidate()
   if S.ctx then
     pcall(S.ctx.invalidate, S.ctx)
+  end
+end
+
+local function T(key, vars)
+  return S.t and S.t(key, vars) or key
+end
+
+local function toast(msg)
+  if S.ctx and S.ctx.dialog and S.ctx.dialog.toast then
+    pcall(function()
+      S.ctx.dialog:toast(msg)
+    end)
   end
 end
 
@@ -552,6 +566,8 @@ function Browser.load(url, opts)
   S.scroll = 0
   S.menu = false
   S.settings_open = false
+  S.diag_open = false
+  S.settings_scroll = 0
   S.download = nil
   S.share = nil
   S.link_menu = nil
@@ -766,6 +782,14 @@ function Browser.back()
     Browser.close_link_menu()
     return true
   end
+  if S.diag_open then
+    Browser.close_diag()
+    return true
+  end
+  if S.settings_open then
+    Browser.close_settings()
+    return true
+  end
   if #S.history == 0 then
     return false
   end
@@ -825,7 +849,7 @@ end
 
 function Browser.edit_url()
   local current = S.loading and S.loading_url or S.url
-  edit_text('Open address or search', current, function(value)
+  edit_text(T('browser.address_title'), current, function(value)
     local next_url = URL.normalize_input(value, function(query)
       return Settings.search_url(S.settings, query)
     end)
@@ -864,7 +888,7 @@ function Browser.submit_form(field, value)
 end
 
 function Browser.edit_field(field)
-  edit_text(field.label or 'Enter text', field.value or '', function(value)
+  edit_text(field.label or T(field.label_key or 'browser.enter_text'), field.value or '', function(value)
     if URL.trim(value) ~= '' then
       Browser.submit_form(field, value)
     end
@@ -981,6 +1005,73 @@ end
 function Browser.open_settings()
   S.menu = false
   S.settings_open = true
+  S.diag_open = false
+  S.settings_scroll = 0
+  invalidate()
+end
+
+function Browser.open_diag()
+  S.settings_open = true
+  S.diag_open = true
+  invalidate()
+end
+
+function Browser.close_diag()
+  if S.diag_open then
+    S.diag_open = false
+    invalidate()
+  end
+end
+
+function Browser.scroll_settings(delta)
+  local limit = S.settings_scroll_max or 0
+  S.settings_scroll = math.max(0, math.min(limit, (S.settings_scroll or 0) + delta))
+  invalidate()
+end
+
+function Browser.cycle_theme()
+  S.settings = S.settings or Settings.default()
+  S.settings.theme = THEME.next(S.settings.theme)
+  Settings.save(S.ctx, S.settings)
+  invalidate()
+end
+
+function Browser.cycle_language()
+  S.settings = S.settings or Settings.default()
+  local list = I18N.languages
+  local at = 1
+  for i, entry in ipairs(list) do
+    if entry[1] == S.settings.lang then
+      at = i
+    end
+  end
+  S.settings.lang = list[at % #list + 1][1]
+  Settings.save(S.ctx, S.settings)
+  local locale = I18N.locale_of(S.ctx)
+  S.t = I18N.new({ setting = S.settings.lang, locale = locale })
+  S.rtl = I18N.rtl_of(S.settings.lang ~= 'auto' and S.settings.lang or locale)
+  invalidate()
+end
+
+function Browser.cycle_log()
+  S.settings = S.settings or Settings.default()
+  S.settings.log = LOG.next_level()
+  LOG.set_level(S.settings.log)
+  LOG.info('log', 'level ' .. S.settings.log)
+  Settings.save(S.ctx, S.settings)
+  invalidate()
+end
+
+function Browser.export_logs()
+  local name = LOG.export()
+  if name then
+    toast(T('diag.exported', { name = name }))
+  end
+  invalidate()
+end
+
+function Browser.clear_logs()
+  LOG.clear()
   invalidate()
 end
 
@@ -1031,8 +1122,8 @@ function Browser.open_link_share(href)
     url = href,
     qr = qr,
     err = err,
-    title = 'Share link',
-    caption = 'Scan with a phone to open this link.',
+    title_key = 'share.link_title',
+    caption_key = 'share.caption_link',
   }
   invalidate()
 end
@@ -1040,6 +1131,7 @@ end
 function Browser.close_settings()
   if S.settings_open then
     S.settings_open = false
+    S.diag_open = false
     invalidate()
   end
 end
@@ -1057,7 +1149,7 @@ end
 
 function Browser.edit_home()
   local current = (S.settings and S.settings.home) or Settings.DEFAULT_HOME
-  edit_text('Home page', current, function(value)
+  edit_text(T('settings.home'), current, function(value)
     if URL.trim(value) == '' then
       Browser.set_home(Settings.DEFAULT_HOME)
       return

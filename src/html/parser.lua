@@ -14,13 +14,13 @@ local MAX_IMAGES = 16
 local MAX_PRE = 16384
 local MAX_STYLE = 65536
 local UNSUPPORTED = {
-  iframe = 'Embedded frame not supported',
-  object = 'Embedded object not supported',
-  embed = 'Embedded object not supported',
-  video = 'Video not supported',
-  audio = 'Audio not supported',
-  canvas = 'Canvas not supported',
-  math = 'Math not supported',
+  iframe = { key = 'placeholder.iframe', text = 'Embedded frame not supported' },
+  object = { key = 'placeholder.object', text = 'Embedded object not supported' },
+  embed = { key = 'placeholder.object', text = 'Embedded object not supported' },
+  video = { key = 'placeholder.video', text = 'Video not supported' },
+  audio = { key = 'placeholder.audio', text = 'Audio not supported' },
+  canvas = { key = 'placeholder.canvas', text = 'Canvas not supported' },
+  math = { key = 'placeholder.math', text = 'Math not supported' },
 }
 local SKIP_TAGS = {
   script = true,
@@ -541,11 +541,13 @@ function Parser.parse(ctx, filename, base, layout, opts)
     layout:image(rec)
   end
 
-  local function add_field(attrs, fallback)
+  local function add_field(attrs, fallback_key)
     ensure_block()
+    local label = attrs.placeholder or attrs['aria-label'] or attrs.name
     layout:field({
       name = attrs.name,
-      label = attrs.placeholder or attrs['aria-label'] or attrs.name or fallback,
+      label = label,
+      label_key = label == nil and fallback_key or nil,
       value = attrs.value or '',
       form = form,
     })
@@ -572,7 +574,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if not TEXT_INPUTS[kind] then
       return
     end
-    add_field(attrs, 'Search')
+    add_field(attrs, 'form.search')
   end
 
   function handlers.open(tag, attrs, selfclose)
@@ -705,7 +707,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     end
     if tag == 'textarea' then
       if attrs.hidden == nil and not display_hidden and not adblock_hidden then
-        add_field(attrs, 'Text')
+        add_field(attrs, 'form.text')
       end
       local entry = push(tag, { hidden_added = true })
       if entry then
@@ -714,13 +716,10 @@ function Parser.parse(ctx, filename, base, layout, opts)
       return
     end
     if UNSUPPORTED[tag] and attrs.hidden == nil and not display_hidden and not adblock_hidden then
-      local label = UNSUPPORTED[tag]
+      local item = UNSUPPORTED[tag]
       local source = attrs.src or attrs.data
-      if source and source ~= '' then
-        label = label .. ': ' .. source
-      end
       ensure_block()
-      layout:placeholder(label)
+      layout:placeholder(item.text, item.key, source)
     end
     if VOID[tag] then
       return

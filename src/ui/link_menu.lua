@@ -15,6 +15,14 @@ local function opts_for(font)
   return options
 end
 
+local function T(key, vars)
+  return S.t and S.t(key, vars) or key
+end
+
+local function text_x(font, s, x, w)
+  return S.rtl and (x + w - Text.width(font, s)) or x
+end
+
 function LinkMenu.draw(g, fonts)
   local menu = S.link_menu
   if not menu then
@@ -43,13 +51,16 @@ function LinkMenu.draw(g, fonts)
   g:rect(x, y, card_w, card_h, { radius = 12, fill = true, color = 0 })
   g:rect(x, y, card_w, card_h, { radius = 12, line_width = 2 })
   local ty = y + 12
-  g:text(x + 14, ty, 'Link', opts_for(medium))
+  local label = T('link.title')
+  g:text(text_x(medium, label, x + 14, card_w - 28), ty, label, opts_for(medium))
   ty = ty + title_lh + 4
-  g:text(x + 14, ty, Text.short(small, menu.href or '', card_w - 28), opts_for(small))
+  local href = Text.short(small, menu.href or '', card_w - 28)
+  g:text(text_x(small, href, x + 14, card_w - 28), ty, href, opts_for(small))
   local rule_y = ty + sub_lh + 8
   g:line(x + 10, rule_y, x + card_w - 10, rule_y, { line_width = 1 })
   local share_y = rule_y + 4
-  g:text(x + 14, share_y + 10, 'Share link as QR', opts_for(medium))
+  local share_label = T('link.share_qr')
+  g:text(text_x(medium, share_label, x + 14, card_w - 28), share_y + 10, share_label, opts_for(medium))
   S.hits[#S.hits + 1] = {
     x = x,
     y = share_y,
@@ -61,7 +72,8 @@ function LinkMenu.draw(g, fonts)
   }
   local cancel_y = share_y + row_h
   g:line(x + 10, cancel_y, x + card_w - 10, cancel_y, { line_width = 1 })
-  g:text(x + 14, cancel_y + 10, 'Cancel', opts_for(medium))
+  local cancel_label = T('alert.cancel')
+  g:text(text_x(medium, cancel_label, x + 14, card_w - 28), cancel_y + 10, cancel_label, opts_for(medium))
   S.hits[#S.hits + 1] = {
     x = x,
     y = cancel_y,

@@ -1,10 +1,15 @@
 local URL = dofile('src/url.lua')
+local I18N = dofile('src/i18n.lua')
+local LOG = dofile('src/log.lua')
 
 local Settings = {}
 
 Settings.FILE = 'settings.cfg'
 Settings.DEFAULT_HOME = 'https://m.wikipedia.com/'
 Settings.DEFAULT_ENGINE = 'ddg'
+Settings.DEFAULT_LANG = 'auto'
+Settings.DEFAULT_THEME = 'auto'
+Settings.DEFAULT_LOG = 'info'
 Settings.DEFAULT_ZOOM = 100
 Settings.ZOOMS = { 100, 125, 150 }
 Settings.ENGINES = {
@@ -21,6 +26,23 @@ Settings.ENGINES = {
 
 local MAX_SITES = 32
 local MAX_FILE_BYTES = 4096
+
+local function valid_language(value)
+  for _, entry in ipairs(I18N.languages) do
+    if entry[1] == value then
+      return true
+    end
+  end
+  return false
+end
+
+local function valid_theme(value)
+  return value == 'auto' or value == 'light' or value == 'dark'
+end
+
+local function valid_log(value)
+  return type(value) == 'string' and LOG.RANK[value] ~= nil
+end
 
 function Settings.engine_by_id(id)
   for _, engine in ipairs(Settings.ENGINES) do
@@ -116,7 +138,15 @@ function Settings.set_desktop(cfg, host, on)
 end
 
 function Settings.default()
-  return { home = Settings.DEFAULT_HOME, engine = Settings.DEFAULT_ENGINE, adblock = true, sites = {} }
+  return {
+    home = Settings.DEFAULT_HOME,
+    engine = Settings.DEFAULT_ENGINE,
+    adblock = true,
+    lang = Settings.DEFAULT_LANG,
+    theme = Settings.DEFAULT_THEME,
+    log = Settings.DEFAULT_LOG,
+    sites = {},
+  }
 end
 
 function Settings.adblock_enabled(cfg)
@@ -185,6 +215,18 @@ function Settings.load(ctx)
         elseif value == 'off' or value == 'false' or value == '0' then
           cfg.adblock = false
         end
+      elseif key == 'lang' then
+        if valid_language(value) then
+          cfg.lang = value
+        end
+      elseif key == 'theme' then
+        if valid_theme(value) then
+          cfg.theme = value
+        end
+      elseif key == 'log' then
+        if valid_log(value) then
+          cfg.log = value
+        end
       elseif key == 'site' then
         parse_site(cfg, value)
       end
@@ -200,10 +242,16 @@ function Settings.save(ctx, cfg)
   local home = URL.normalize_url(cfg.home) or Settings.DEFAULT_HOME
   local engine = Settings.engine_by_id(cfg.engine) and cfg.engine or Settings.DEFAULT_ENGINE
   local adblock = Settings.adblock_enabled(cfg)
+  local lang = valid_language(cfg.lang) and cfg.lang or Settings.DEFAULT_LANG
+  local theme = valid_theme(cfg.theme) and cfg.theme or Settings.DEFAULT_THEME
+  local log = valid_log(cfg.log) and cfg.log or Settings.DEFAULT_LOG
   local lines = {
     'home=' .. home,
     'engine=' .. engine,
     'adblock=' .. (adblock and 'on' or 'off'),
+    'lang=' .. lang,
+    'theme=' .. theme,
+    'log=' .. log,
   }
   local size = 0
   for _, line in ipairs(lines) do

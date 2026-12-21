@@ -6,6 +6,8 @@ local Icons = dofile('src/ui/icons.lua')
 local Name = dofile('src/download_name.lua')
 local Share = dofile('src/ui/share.lua')
 local LinkMenu = dofile('src/ui/link_menu.lua')
+local SettingsPanel = dofile('src/ui/settings.lua')
+local Diag = dofile('src/ui/diag.lua')
 
 local View = {}
 View.TOP = 64
@@ -22,59 +24,66 @@ local function opts_for(font)
   return o
 end
 
+local function T(key, vars)
+  return S.t and S.t(key, vars) or key
+end
+
 local function error_text(err)
   if err == 'network' or err == 'too_many_redirects' then
-    return 'Network error. Check the address and connection.'
+    return T('view.error_network')
   elseif err == 'too_large' then
-    return 'This page is too large to open.'
+    return T('view.error_too_large')
   elseif err == 'empty' then
-    return 'No readable text was found on this page.'
+    return T('view.error_empty')
   elseif err == 'not_html' then
-    return 'This address is not a readable web page.'
+    return T('view.error_not_html')
   elseif err == 'auth' then
-    return 'The server needs a sign-in.'
+    return T('view.error_auth')
   elseif err == 'io_error' then
-    return 'Could not read the downloaded page.'
+    return T('view.error_io')
   elseif err == 'stopped' then
-    return 'Loading stopped.'
+    return T('view.error_stopped')
   end
   local code = tostring(err or ''):match('^http_(%d+)$')
   if code then
-    return 'Server returned HTTP ' .. code .. '.'
+    return T('view.error_http', { code = code })
   end
-  return 'Could not open this page (' .. tostring(err) .. ').'
+  return T('view.error_other', { err = tostring(err) })
 end
 
 local function download_error(err)
   if err == 'too_large' then
-    return 'The file is too large.'
+    return T('download.error_too_large')
   elseif err == 'network' then
-    return 'Network error. Check the connection.'
+    return T('download.error_network')
   elseif err == 'auth' then
-    return 'The server needs a sign-in.'
+    return T('download.error_auth')
   elseif err == 'io_error' then
-    return 'Could not save the file.'
+    return T('download.error_io')
   elseif err == 'too_many_redirects' then
-    return 'Too many redirects.'
+    return T('download.error_redirects')
   elseif err == 'cancelled' or err == 'stopped' then
-    return 'Download cancelled.'
+    return T('download.error_cancelled')
   end
   local code = tostring(err or ''):match('^http_(%d+)$')
   if code then
-    return 'Server returned HTTP ' .. code .. '.'
+    return T('download.error_http', { code = code })
   end
-  return 'Could not download this file (' .. tostring(err) .. ').'
+  return T('download.error_other', { err = tostring(err) })
 end
 
 local function download_message(dl)
   if dl.state == 'saving' then
-    return 'Downloading ' .. tostring(dl.name or 'file') .. '…'
+    return T('download.progress', { name = tostring(dl.name or T('download.file')) })
   elseif dl.state == 'done' then
-    return 'Saved ' .. tostring(dl.name or 'file') .. ' (' .. Name.size_text(dl.size) .. ')'
+    return T('download.done', {
+      name = tostring(dl.name or T('download.file')),
+      size = Name.size_text(dl.size),
+    })
   elseif dl.err == 'cancelled' then
-    return 'Download cancelled.'
+    return T('download.error_cancelled')
   end
-  return 'Download failed: ' .. download_error(dl.err)
+  return T('download.failed_status', { error = download_error(dl.err) })
 end
 
 local function chevron(g, x, cy, dir, enabled)
@@ -183,37 +192,37 @@ local function draw_menu(g, fonts)
   }
   local items = {
     {
-      label = 'Home',
+      label = T('menu.home'),
       fn = function()
         Browser.home()
       end,
     },
     {
-      label = 'Reload',
+      label = T('menu.reload'),
       fn = function()
         Browser.reload()
       end,
     },
     {
-      label = 'Zoom: ' .. tostring(Browser.current_zoom()) .. '%',
+      label = T('menu.zoom', { percent = tostring(Browser.current_zoom()) }),
       fn = function()
         Browser.cycle_zoom()
       end,
     },
     {
-      label = Browser.desktop_enabled() and 'Desktop site: on' or 'Desktop site: off',
+      label = Browser.desktop_enabled() and T('menu.desktop_on') or T('menu.desktop_off'),
       fn = function()
         Browser.toggle_desktop()
       end,
     },
     {
-      label = 'Share',
+      label = T('menu.share'),
       fn = function()
         Browser.open_share()
       end,
     },
     {
-      label = S.settings_open and 'Close settings' or 'Settings',
+      label = S.settings_open and T('menu.close_settings') or T('home.settings'),
       fn = function()
         if S.settings_open then
           Browser.close_settings()
@@ -223,7 +232,7 @@ local function draw_menu(g, fonts)
       end,
     },
     {
-      label = S.js_step and 'Step JS: on' or 'Step JS: off',
+      label = S.js_step and T('menu.step_on') or T('menu.step_off'),
       fn = function()
         Browser.toggle_js_step()
       end,
@@ -231,21 +240,30 @@ local function draw_menu(g, fonts)
   }
   if S.doc and not S.loading and not S.settings_open and S.url and S.url ~= '' then
     table.insert(items, 3, {
-      label = 'Save page',
+      label = T('menu.save_page'),
       fn = function()
         Browser.save_page()
       end,
     })
   end
-  local pw, row_h = 208, 42
-  local px, py = S.w - pw - View.M, View.TOP + 4
+  local small = fonts.small
+  local row_h, max_w = 42, 208
+  for _, item in ipairs(items) do
+    local width = Text.width(small, item.label) + 32
+    if width > max_w then
+      max_w = width
+    end
+  end
+  local pw = math.min(S.w - 2 * View.M, max_w)
+  local px, py = S.rtl and View.M or (S.w - pw - View.M), View.TOP + 4
   local ph = #items * row_h + 8
   g:rect(px, py, pw, ph, { radius = 8, fill = true, color = 0 })
   g:rect(px, py, pw, ph, { radius = 8, line_width = 2 })
-  local small = fonts.small
   for i, item in ipairs(items) do
     local y = py + 4 + (i - 1) * row_h
-    g:text(px + 16, y + 10, item.label, opts_for(small))
+    local label = Text.short(small, item.label, pw - 32)
+    local tx = S.rtl and (px + pw - 16 - Text.width(small, label)) or (px + 16)
+    g:text(tx, y + 10, label, opts_for(small))
     if i < #items then
       g:line(px + 10, y + row_h, px + pw - 10, y + row_h, { line_width = 1 })
     end
@@ -257,84 +275,6 @@ local function draw_menu(g, fonts)
       action = item.fn,
     }
   end
-end
-
-local function draw_settings(g, fonts)
-  local small = fonts.small
-  local medium = fonts.medium
-  local large = fonts.large or medium
-  local left = View.M
-  local tw = S.w - 2 * View.M
-  local y = View.TOP + 20
-  g:text(left, y, 'Settings', opts_for(large))
-  y = y + 46
-  g:text(left, y, 'Home page', opts_for(small))
-  y = y + 26
-  local home_h = 44
-  g:rect(left, y, tw, home_h, { radius = 10, line_width = 2 })
-  local home = (S.settings and S.settings.home) or 'https://m.wikipedia.com/'
-  g:text(left + 14, y + 10, Text.short(small, home, tw - 28), opts_for(small))
-  S.hits[#S.hits + 1] = {
-    x = left,
-    y = y,
-    w = tw,
-    h = home_h,
-    action = function()
-      Browser.edit_home()
-    end,
-  }
-  y = y + home_h + 10
-  g:text(left, y, 'Tap to change; leave blank to reset.', opts_for(small))
-  y = y + 36
-  local adblock_on = not (S.settings and S.settings.adblock == false)
-  local toggle_h = 40
-  g:rect(left, y, tw, toggle_h, { radius = 10, line_width = 2 })
-  g:text(left + 14, y + 8, adblock_on and '• Adblock: on' or '  Adblock: off', opts_for(medium))
-  S.hits[#S.hits + 1] = {
-    x = left,
-    y = y,
-    w = tw,
-    h = toggle_h,
-    action = function()
-      Browser.toggle_adblock()
-    end,
-  }
-  y = y + toggle_h + 10
-  g:text(left, y, 'Search engine', opts_for(small))
-  y = y + 26
-  local engines = S.settings_engines or {}
-  local selected = (S.settings and S.settings.engine) or 'ddg'
-  local row_h, gap = 40, 3
-  for _, engine in ipairs(engines) do
-    local active = engine.id == selected
-    g:rect(left, y, tw, row_h, { radius = 10, line_width = active and 3 or 1 })
-    local label = (active and '• ' or '  ') .. engine.label
-    g:text(left + 14, y + 10, label, opts_for(medium))
-    S.hits[#S.hits + 1] = {
-      x = left,
-      y = y,
-      w = tw,
-      h = row_h,
-      action = function()
-        Browser.set_engine(engine.id)
-      end,
-    }
-    y = y + row_h + gap
-  end
-  local bw, bh = 160, 44
-  local bx, by = math.floor((S.w - bw) / 2), math.min(y + 18, S.h - 76)
-  g:rect(bx, by, bw, bh, { radius = 10, line_width = 2 })
-  local lw = Text.width(medium, 'Done')
-  g:text(bx + math.floor((bw - lw) / 2), by + 9, 'Done', opts_for(medium))
-  S.hits[#S.hits + 1] = {
-    x = bx,
-    y = by,
-    w = bw,
-    h = bh,
-    action = function()
-      Browser.close_settings()
-    end,
-  }
 end
 
 local function draw_content(g, fonts, doc)
@@ -405,11 +345,11 @@ local function draw_content(g, fonts, doc)
         elseif box then
           g:rect(box.x, by, box.w, box.h, { radius = 4, line_width = 1 })
           local small = page_fonts.small or fonts.small
-          local label = rec.alt ~= '' and rec.alt or 'Image'
+          local label = rec.alt ~= '' and rec.alt or T('view.image')
           if rec.failed then
-            label = label .. ' (image unavailable)'
+            label = label .. ' ' .. T('view.image_unavailable')
           elseif rec.loading then
-            label = label .. ' (loading…)'
+            label = label .. ' ' .. T('view.image_loading')
           end
           local wrapped = Text.wrap(small, label, math.max(40, box.w - 20))
           local lh = small.line_height or 20
@@ -441,7 +381,7 @@ local function draw_content(g, fonts, doc)
         local by = top + box.y - scroll
         g:rect(box.x, by, box.w, box.h, { radius = 8, line_width = 2 })
         local small = page_fonts.small or fonts.small
-        local label = Text.short(small, field.label or 'Search', box.w - 24)
+        local label = Text.short(small, field.label or T(field.label_key or 'form.search'), box.w - 24)
         g:text(
           box.x + 12,
           by + math.floor((box.h - (small.line_height or 20)) / 2) + 1,
@@ -462,7 +402,11 @@ local function draw_content(g, fonts, doc)
         local box = rec.box
         g:rect(box.x, sy, box.w, box.h, { radius = 6, line_width = 1 })
         local small = page_fonts.small or fonts.small
-        local label = Text.short(small, rec.text or 'Content not supported', box.w - 24)
+        local text = rec.key and T(rec.key) or rec.text or T('placeholder.generic')
+        if rec.source and rec.source ~= '' then
+          text = text .. ': ' .. rec.source
+        end
+        local label = Text.short(small, text, box.w - 24)
         local tw = Text.width(small, label)
         g:text(
           box.x + math.floor((box.w - tw) / 2),
@@ -482,11 +426,14 @@ local function draw_center(g, fonts, title, subtitle, button_label, action)
   local small = fonts.small
   local tw = S.w - 2 * View.M
   local y = View.TOP + 100
-  g:text(View.M, y, Text.short(large, title, tw), opts_for(large))
+  local title_shown = Text.short(large, title, tw)
+  local title_x = S.rtl and (S.w - View.M - Text.width(large, title_shown)) or View.M
+  g:text(title_x, y, title_shown, opts_for(large))
   y = y + 48
   for line in tostring(subtitle or ''):gmatch('[^\n]+') do
     for _, wrapped in ipairs(Text.wrap(small, line, tw)) do
-      g:text(View.M, y, wrapped, opts_for(small))
+      local line_x = S.rtl and (S.w - View.M - Text.width(small, wrapped)) or View.M
+      g:text(line_x, y, wrapped, opts_for(small))
       y = y + 24
     end
   end
@@ -502,11 +449,18 @@ end
 
 local function draw_download(g, fonts, dl)
   if dl.state == 'saving' then
-    draw_center(g, fonts, 'Downloading…', dl.name or '', nil, nil)
+    draw_center(g, fonts, T('download.title_saving'), dl.name or '', nil, nil)
   elseif dl.state == 'done' then
-    draw_center(g, fonts, 'Download saved', (dl.name or '') .. '\n' .. Name.size_text(dl.size), nil, nil)
+    draw_center(
+      g,
+      fonts,
+      T('download.title_done'),
+      (dl.name or '') .. '\n' .. Name.size_text(dl.size),
+      nil,
+      nil
+    )
   else
-    draw_center(g, fonts, 'Download failed', download_error(dl.err), nil, nil)
+    draw_center(g, fonts, T('download.title_failed'), download_error(dl.err), nil, nil)
   end
 end
 
@@ -521,7 +475,8 @@ local function draw_notice(g, fonts)
   g:rect(View.M, y, S.w - 2 * View.M, h, { radius = 10, fill = true, color = 0 })
   g:rect(View.M, y, S.w - 2 * View.M, h, { radius = 10, line_width = 2 })
   local label = Text.short(small, download_message(dl), S.w - 2 * View.M - 24)
-  g:text(View.M + 12, y + math.floor((h - (small.line_height or 20)) / 2) + 1, label, opts_for(small))
+  local tx = S.rtl and (S.w - View.M - 12 - Text.width(small, label)) or (View.M + 12)
+  g:text(tx, y + math.floor((h - (small.line_height or 20)) / 2) + 1, label, opts_for(small))
   S.hits[#S.hits + 1] = {
     x = View.M,
     y = y,
@@ -545,8 +500,9 @@ local function draw_step_overlay(g, fonts)
   g:rect(0, y, S.w, 36, { fill = true, color = 0 })
   g:line(0, y, S.w, y, { line_width = 1 })
   local small = fonts.small
-  local label = 'JS step ' .. tostring(S.js_debug.steps or 0) .. ' — tap to step'
-  g:text(View.M, y + 8, label, opts_for(small))
+  local label = T('view.js_step', { steps = tostring(S.js_debug.steps or 0) })
+  local tx = S.rtl and (S.w - View.M - Text.width(small, label)) or View.M
+  g:text(tx, y + 8, label, opts_for(small))
 end
 
 function View.draw(g)
@@ -558,21 +514,25 @@ function View.draw(g)
     return
   end
   if S.settings_open then
-    draw_settings(g, fonts)
+    if S.diag_open then
+      Diag.draw(g, fonts, View.TOP, View.M)
+    else
+      SettingsPanel.draw(g, fonts, View.TOP, View.M)
+    end
   elseif S.doc then
     draw_content(g, fonts, S.doc)
   elseif S.error then
-    draw_center(g, fonts, 'Could not open page', error_text(S.error), 'Retry', function()
+    draw_center(g, fonts, T('view.could_not_open'), error_text(S.error), T('view.retry'), function()
       Browser.reload()
     end)
   elseif S.download then
     draw_download(g, fonts, S.download)
   else
-    draw_center(g, fonts, 'Loading…', S.loading_url or S.url or '', nil, nil)
+    draw_center(g, fonts, T('nav.loading'), S.loading_url or S.url or '', nil, nil)
   end
   draw_top(g, fonts)
   draw_menu(g, fonts)
-  if S.download and (S.doc or S.error) then
+  if S.download and (S.doc or S.error) and not S.settings_open then
     draw_notice(g, fonts)
   end
   draw_step_overlay(g, fonts)
