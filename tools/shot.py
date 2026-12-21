@@ -175,9 +175,9 @@ def main():
     localized.tap_label('Settings')
     localized.draw()
     for _ in range(8):
-        localized.tap(240, 372)
+        localized.tap(240, 320)
     for _ in range(2):
-        localized.tap(240, 312)
+        localized.tap(240, 260)
     shot(localized, '16-settings-fr-dark.png')
 
 

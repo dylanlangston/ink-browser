@@ -26,7 +26,7 @@ fixtures remain for deterministic unit/UI edge-case tests).
 | <img src="screenshots/03-article-history.png" width="160" alt="Article features and links"><br>Long articles | <img src="screenshots/05-dark-mode.png" width="160" alt="Dark mode"><br>Dark mode | <img src="screenshots/06-acid3.png" width="160" alt="Acid3 test page running in Ink Browser"><br>Acid3 |
 | <img src="screenshots/07-javascript.png" width="160" alt="A scripted page changed by inline and external JavaScript"><br>Scripted page | <img src="screenshots/08-menu.png" width="160" alt="Open browser menu with Home, Reload and Step JS"><br>Menu | <img src="screenshots/09-menu-step-js-on.png" width="160" alt="Menu with Step JS enabled"><br>Step JS enabled |
 | <img src="screenshots/10-js-step.png" width="160" alt="JavaScript single-step overlay"><br>JS stepping | <img src="screenshots/11-hackernews.png" width="160" alt="Hacker News front page"><br>Hacker News | <img src="screenshots/12-duckduckgo.png" width="160" alt="DuckDuckGo Lite search results"><br>DuckDuckGo Lite |
-| <img src="screenshots/13-settings.png" width="160" alt="Settings view with home page, adblock, theme, language and diagnostics"><br>Settings | <img src="screenshots/14-settings-engines.png" width="160" alt="Search engine submenu in Settings"><br>Search engine | <img src="screenshots/15-diagnostics.png" width="160" alt="Diagnostics view with log level, export and clear controls"><br>Diagnostics |
+| <img src="screenshots/13-settings.png" width="160" alt="Settings view with home page, adblock, theme, language and diagnostics"><br>Settings | <img src="screenshots/14-settings-engines.png" width="160" alt="Search engine submenu in Settings"><br>Search engine | <img src="screenshots/15-diagnostics.png" width="160" alt="Diagnostics view with log level, log path, HTTP cache, runtime images and performance rows"><br>Diagnostics |
 | <img src="screenshots/16-settings-fr-dark.png" width="160" alt="French localized settings in the dark theme override"><br>Localized + dark override | <img src="screenshots/17-desktop-site.png" width="160" alt="Wikipedia desktop Monobook skin loaded via Request desktop site"><br>Desktop site | <img src="screenshots/18-desktop-site-menu.png" width="160" alt="Menu showing Desktop site enabled"><br>Desktop site enabled |
 | <img src="screenshots/14-acid1.png" width="160" alt="Acid1 CSS1 box, float and clear test rendered in monochrome"><br>Acid1 CSS1 test | <img src="screenshots/17-acid2.png" width="160" alt="Acid2 CSS2.1 smiley face test rendered in monochrome with Hello World text"><br>Acid2 CSS2.1 test | |
 
@@ -43,8 +43,10 @@ fixtures remain for deterministic unit/UI edge-case tests).
   decoding (`UTF-8`, header and `<meta>` charset sniffing).
 - **A streaming HTML reader**: tags become a bounded, positioned line layout as
   they are tokenized. `<main>` is preferred when a page has one, with a
-  full-body fallback. Pages with inline scripts use a bounded DOM bridge and
-  serialize back to the same layout path.
+  full-body fallback. Long reads publish throttled partial layouts as
+  `page: progress` debug markers, so the first lines paint before the full
+  page has finished parsing. Pages with inline scripts use a bounded DOM
+  bridge and serialize back to the same layout path.
 - **A JavaScript subset and DOM**: a fast Lua bytecode compiler and resumable
   VM supports closures, prototypes, arrays, objects, strings, JSON, classes and
   inheritance, arrow functions, `let`/`const`, template literals, spread/rest,
@@ -52,11 +54,14 @@ fixtures remain for deterministic unit/UI edge-case tests).
   captures, optional chaining, nullish coalescing, errors, `try`/`catch` and a
   broad bounded DOM API (selectors, attributes, events, forms, tables,
   traversal/`Range`, `classList`, `dataset`, `StorageEvent`, canvas 2D context
-  and video element methods). Inline scripts and same-page external
+  and video element methods), `async`/`await` in async functions and an ES
+  module subset (`<script type="module">`, static default/named/namespace
+  imports and default/named/re-export declarations with dependency loading
+  from the page or saved files). Inline scripts and same-page external
   `<script src>` files are downloaded and run in order, with timers, event
   listeners, `fetch`/`XMLHttpRequest` and `document.write`; DOM changes
-  re-render the page. Script size, instruction and timer caps keep runaway
-  scripts inside the heap and watchdog budget.
+  re-render the page. Script size, instruction, timer and 128 re-render caps
+  keep runaway scripts inside the heap and watchdog budget.
 - **CSS1/CSS2 layout for Acid1 and Acid2**: pages up to 128 KB whose
   `<style>` block (or `float`/`position` inline style) uses CSS box layout
   switch to a rich renderer: selectors (tag/class/id/attribute presence and
@@ -81,6 +86,14 @@ fixtures remain for deterministic unit/UI edge-case tests).
   (`display`, `visibility`, `font-size`, `text-align`, `white-space`,
   validated `color`). Linked stylesheets are not fetched; the Acid2 appendix
   stylesheet uses an inline `data:text/css` URI.
+- **Flex, grid and masonry layout**: the rich CSS renderer supports
+  `display: flex`/`inline-flex` (row/column and reverse directions, wrap,
+  `flex`/grow/shrink/basis, `order`, `gap`, justify/align items/content/self),
+  `display: grid`/`inline-grid` (`fr`, fixed and auto tracks, `minmax()`,
+  `repeat()`, explicit row/column placement and spans, auto rows and gaps) and
+  `display: masonry` / masonry track templates (balanced placement into the
+  shortest column). Track counts, placements and item counts are bounded and
+  unsupported values fall back to normal block flow.
 - **Web platform state**: origin-scoped `localStorage`/`sessionStorage` with
   persistence and `StorageEvent` notifications, `document.cookie` parsing and
   request headers, async `fetch`/`XMLHttpRequest` over the host network API,
@@ -156,10 +169,15 @@ fixtures remain for deterministic unit/UI edge-case tests).
   light/dark display setting). Explicit light/dark overrides the host with the
   same canvas inversion used by OPDS Browser while images keep their original
   pixels. The choice is saved as `theme` in `settings.cfg`.
-- **Diagnostics**: Settings → **Diagnostics** shows the current log level and
-  line count, cycles the log level (`off`/`error`/`warn`/`info`/`debug`/
-  `verbose`, default `info`), exports the in-memory log to `browser.log` with a
-  guard-host toast, and clears the log buffer and file.
+- **Diagnostics**: Settings → **Diagnostics** shows the current log level,
+  line count, full log path (`/AppFiles/inkbrowser/browser.log`), HTTP cache
+  entries/size (tap to clear), runtime image count, and host `ctx.perf:info()`
+  draw/frame statistics when available. It cycles the log level
+  (`off`/`error`/`warn`/`info`/`debug`/`verbose`, default `info`), exports the
+  in-memory log to browser.log with an in-app notice and guard-host toast,
+  reports export failure, and clears the log buffer and file. Lifecycle
+  markers flush immediately; ordinary lines batch up to 16 lines/4 KB, and a
+  failed flush keeps its pending text for retry.
 - **Images and unsupported content**: images show a bordered placeholder with
   their alt text while loading (and an unavailable state if decoding or fetching
   fails). Data-URI images decode through the native image decoder without a
@@ -174,8 +192,12 @@ fixtures remain for deterministic unit/UI edge-case tests).
   returned HTTP 403 from this network.
 - **Images**: JPEG/PNG/BMP through the host decoder up to 512 KB input,
   decoded at the layout box size (capped at 480 px); GIF/WebP via the Lua
-  codecs. Images are loaded in the background, capped per page and released on
-  navigation to stay inside the host's 8-image limit.
+  codecs. SVG images from network URLs or `data:image/svg+xml` are rasterized
+  by a bounded Lua painter supporting basic shapes, paths, transforms,
+  `fill`/`stroke`, opacity and viewBox scaling before native/BMP decoding;
+  text, gradients, filters and CSS styling inside SVG are not painted. Images
+  are loaded in the background, capped per page and released on navigation to
+  stay inside the host's 8-image limit.
 - **E-ink friendly**: follows the host light/dark display setting by default
   with optional theme override, uses large touch targets and keeps work sliced
   so the watchdog can run. Matching OPDS Browser conventions, the top bar and
@@ -186,26 +208,30 @@ fixtures remain for deterministic unit/UI edge-case tests).
 ## Not in this baseline
 
 - **JavaScript is a practical subset, not a complete browser engine.** It
-  supports the modern syntax and DOM/Web APIs listed above, but ES modules,
-  async/await and some newer syntax are rejected (scripts that fail to compile
-  are skipped and logged). SVG/canvas exist as namespace/context DOM APIs
-  rather than a painted SVG/canvas renderer, and external scripts are limited
-  to 192 KB each / 12 scripts / 200 KB total per page; DOM re-renders are
-  capped at 32.
+  supports the modern syntax and DOM/Web APIs listed above, including
+  `async`/`await` inside async functions and a static ES module subset
+  (`<script type="module">`, imports/exports and dependency loading).
+  Dynamic `import()` and top-level `await` are rejected, and some newer syntax
+  still fails to compile (scripts are skipped and logged). SVG images are
+  rasterized, but inline `<svg>` DOM nodes and canvas remain namespace/context
+  APIs rather than live painted elements; external scripts are limited to
+  192 KB each / 12 scripts / 200 KB total per page; DOM re-renders are capped
+  at 128.
 - **Acid3 runs** with the built-in suite and currently scores **61/100** in the
-  host test harness and **42/100** on the XTOS 26121904 firmware under QEMU
-  (the screenshot in [screenshots/06-acid3.png](screenshots/06-acid3.png) is
-  refreshed by the screenshot pipeline). It needs the remaining
-  DOM/CSSOM/SVG/RegExp and layout features above to go higher; the score is
-  shown honestly rather than hidden.
+  host test harness and **60/100** on the XTOS 26121904 firmware under QEMU
+  with the 128-re-render cap (41 re-renders; the screenshot in
+  [screenshots/06-acid3.png](screenshots/06-acid3.png) is refreshed by the
+  screenshot pipeline). It needs the remaining DOM/CSSOM/SVG/RegExp and layout
+  features above to go higher; the score is shown honestly rather than hidden.
 - **Rich CSS layout is a focused CSS1/CSS2.1 engine, not a full browser.**
   Linked stylesheets are not fetched (data-URI CSS links are); backgrounds are
   decoded from PNG data URIs, with repeated/transparent tiles approximated as
   monochrome fills/patterns and no external background downloads; table
   layout covers the row/cell/anonymous-cell cases used by Acid2 rather than
   full spanning and column-width algorithms; inline replaced objects support
-  PNG data URIs. There is no flex/grid, SVG, CSS3 selector/media engine,
-  multi-column or full vertical-align/line-box model.
+  PNG data URIs. Flex, grid and masonry are bounded subsets (see above); there
+  is no CSS3 media-query/multi-column engine or full vertical-align/line-box
+  model.
 - **Rich CSS layout is monochrome and fit-to-width**: CSS colour is mapped to
   1-bit paper, ink or ordered-dither patterns by luminance; host fonts are
   mapped to `small`/`medium`/`large` and cannot scale below 17 px, so visible

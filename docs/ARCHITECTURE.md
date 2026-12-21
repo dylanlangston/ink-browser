@@ -19,16 +19,16 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    │
    ├─ if HTML <= 256 KB and contains <script>:
    │    DOM.build ──► JSVM (bytecode compile + sliced execution)
-   │       ├─ inline scripts + adblock-filtered external scripts
-   │       ├─ modern JS subset + DOM APIs, events, forms, tables, traversal
+   │       ├─ inline scripts, modules + adblock-filtered external scripts
+   │       ├─ modern JS subset, async/await, modules + DOM APIs/events/forms
    │       ├─ WebState storage/cookies/cache/charset + fetch/XHR
    │       └─ mutated DOM serialized back to HTML
    │
    ├─ else if HTML <= 128 KB and a <style> block uses CSS box/table/
-   │    position rules:
+   │    position/flex/grid rules:
    │    DOM.build ──► CSSLayout.build
    │       ├─ CSS style tree (cascade, shorthands, units, error recovery)
-   │       ├─ CSS2 box/table/position/float layout, PNG data-URI images
+   │       ├─ CSS2 box/table/position/float + flex/grid/masonry layout
    │       └─ monochrome ops, shrink-to-fit scale, link/radio/object ops
    │
    ▼
@@ -37,12 +37,13 @@ Parser.parse (streaming fallback)
    ├─ Tokenizer.run: streaming tokens in 32 KB buffers
    ├─ Adblock.match / Adblock.hidden: skip ad images and ad containers
    ├─ CSS.decls: shared selector engine + small stylesheet cascade
-   └─ Layout: wrap words into positioned lines, link spans, image boxes
+   ├─ Layout: wrap words into positioned lines, link spans, image boxes
+   └─ on_progress: throttled partial snapshots while long pages parse
    │
    ▼
 S.doc ──► View.draw (content, then minimal top bar / menu)
    │
-   └─► Images.start: background downloads/decodes, bounded to 6 images
+   └─► Images.start: background downloads/decodes (incl. SVG), cap 6
 ```
 
 ## Modules
@@ -52,10 +53,12 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/state.lua`** is the single `S` table: current document, history, URL,
   loading/error state, scroll offset, hit regions.
 - **`src/browser.lua`** handles navigation, forward/back history, redirect
-  final URLs, address editing, GET form submission, scrolling, page loading,
-  external script downloads, JS timers/stepping, DOM re-renders, per-site
-  zoom/desktop toggles, link share actions, language/theme cycling and
-  diagnostics actions.
+  final URLs, address editing, GET form submission, scrolling, page loading
+  (including progressive partial-layout publication), external script and
+  ES-module downloads, async VM execution, JS timers/stepping, DOM
+  re-renders, per-site zoom/desktop toggles, link share actions,
+  language/theme cycling and diagnostics actions (log export/clear, HTTP
+  cache clear and stats).
 - **`src/settings.lua`** loads/saves app settings (`home`, `engine`, `adblock`,
   `adblock_url`, bounded `adblock_blacklist`/`adblock_whitelist` entries,
   `lang`, `theme`, `log`) plus bounded per-host zoom and desktop-site
@@ -114,10 +117,14 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   selector parsing/matching (including attribute presence/values, escaped
   attribute values, combinators and `:before`/`:after`), and the
   stylesheet/UA cascade into a computed style tree.
-- **`src/css_image.lua`** is a bounded pure-Lua PNG decoder for data-URI
-  images (zlib inflate, filters, Adam7 interlace, tRNS alpha), used by
-  background and inline `img`/`object` rendering without consuming host
-  runtime-image slots.
+- **`src/css_image.lua`** is a bounded pure-Lua PNG/SVG decoder for data-URI
+  images (PNG zlib inflate, filters, Adam7 interlace, tRNS alpha; SVG via
+  `src/image/svg.lua`), used by background and inline `img`/`object`
+  rendering without consuming host runtime-image slots.
+- **`src/image/svg.lua`** rasterizes a bounded SVG subset (rect/circle/ellipse/
+  line/polyline/polygon/path, transforms, viewBox, fill/stroke/opacity and
+  nested inheritance) to RGBA pixels; text, gradients, filters, CSS styling
+  and external SVG resources are ignored.
 - **`src/css_inline.lua`**, **`src/css_box.lua`**, **`src/css_paint.lua`**
   and **`src/css_layout.lua`** build the box tree, calculate content-box
   margins, padding, borders and fixed/percentage dimensions, collapse margins
@@ -126,7 +133,11 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   absolute and fixed boxes with z-index paint phases, wrap styled inline runs
   and replaced inline objects/images, and emit bounded draw ops (fills,
   ordered-dither patterns, border polygons, tiled backgrounds, text, link,
-  control and fixed-position ops).
+  control and fixed-position ops). **`src/css_flex.lua`** and
+  **`src/css_grid.lua`** implement the flex, grid and masonry dispatch used by
+  `css_box.lua`; **`src/css_style.lua`** defaults and **`src/css_values.lua`**
+  validates/expands the supporting properties (`flex*`, `order`, `gap`,
+  `grid-*`, alignment).
 - **`src/html/parser.lua`** turns tokens into layout calls. It prefers content
   inside `<main>` when present, skips hidden/skipped subtrees, resolves links
   and images (including bounded data-URI images), captures forms (`hidden`,
@@ -137,13 +148,16 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   reserve fixed boxes so loading does not reflow text.
 - **`src/images.lua`** downloads image URLs sequentially (or decodes data
   URIs locally), decodes JPEG/PNG/BMP up to 512 KB input natively at the layout
-  box size (capped at 480 px), and handles WebP/GIF with the Lua codecs; it
-  tracks live images and releases them on navigation.
+  box size (capped at 480 px), handles WebP/GIF with the Lua codecs and
+  rasterizes SVG through `src/image/svg.lua` into a grayscale BMP for the
+  native decoder; it tracks live images, logs/flushes each batch and releases
+  them on navigation.
 - **`src/js/*`** is the Lua JavaScript subset: an optimized byte-scanning
   `lexer.lua`, `compiler.lua` (single-pass bytecode compiler), `values.lua`
   (value/object/operator model), `builtins.lua`/`builtins_extra.lua` (modern
   syntax/builtins, Promise, Map/Set, regex), `vm.lua` (batched resumable stack
-  VM with call frames and catch handlers), `dom.lua` with
+  VM with call frames and catch handlers, async/await coroutine-like
+  Promise driving and module import/export bytecode), `dom.lua` with
   `dom_selectors/attrs/events/forms/tables/traversal.lua` (bounded DOM
   builder/serializer and JS DOM bridge including computed styles and canvas/video
   APIs), plus `web_codec`/`web_storage`/`cookies`/`http_cache`/`charset` and the
@@ -153,11 +167,14 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   content, links and forms, and registers hit regions. Page text uses
   `S.page_fonts` for zoom; link hit regions carry `link`/`href` for long-press
   actions. **`src/ui/settings.lua`** renders the scrollable settings panel with
-  a fixed Done footer; **`src/ui/diag.lua`** renders Diagnostics with log level,
-  export, clear, line count and Back. **`src/ui/share.lua`** and
-  **`src/ui/link_menu.lua`** render the QR share alert (current page or link
-  URL) and the link context menu. **`src/log.lua`** provides level-filtered
-  ring-buffered logging with batched `browser.log` writes, export and clear.
+  a fixed Done footer; **`src/ui/diag.lua`** renders Diagnostics with log
+  level, export/line count, clear, log file path, HTTP cache stats/clear,
+  runtime image count, host performance stats, in-app export/clear notice and
+  Back. **`src/ui/share.lua`** and **`src/ui/link_menu.lua`** render the QR
+  share alert (current page or link URL) and the link context menu.
+  **`src/log.lua`** provides level-filtered ring-buffered logging with batched
+  `browser.log` writes, immediate lifecycle flushes, pending-line retry after
+  a failed flush, path reporting, export and clear.
 - **Foundation modules**: `src/async.lua` (cooperative sliced tasks),
   `src/stream.lua` (64 KB-safe file I/O), `src/guard.lua`, `src/log.lua`,
   `src/ui/text.lua`, `src/ui/canvas.lua`, and `src/image/*` codecs.
@@ -222,6 +239,19 @@ renderer.
   Acid2 2×2 tiles as a solid yellow fill), while no-repeat/partial-repeat
   backgrounds become `bgtile` ops that respect repeat, fixed/scroll
   attachment and resolved position.
+- **Flex, grid and masonry:** `display: flex/inline-flex` supports row/column
+  and reverse directions, wrapping, `flex`/grow/shrink/basis, order, gaps and
+  justify/align content/items/self. `display: grid/inline-grid` supports
+  fixed/auto/fr/`minmax()`/`repeat()` column tracks, explicit row/column
+  placement or spans (bounded to 16 columns/64 rows), auto rows and gaps.
+  `display: masonry` or a masonry grid track template packs ordered items into
+  the shortest column. Unsupported values fall back to block flow.
+- **SVG images:** network and data-URI SVG images are rasterized by the
+  bounded Lua painter (up to 128 shapes, 65,536 pixels, 384 px side; 256 KB
+  input) with basic geometric elements, paths, transforms, inheritance and
+  fill/stroke/opacity; alpha-composited RGBA pixels are luminance-mapped to
+  monochrome. Text, gradients, filters, CSS and external resources are not
+  painted. SVG elements in the DOM still act as namespace/context APIs.
 - **Monochrome mapping:** colours are converted to luminance and an ink
   density from 0 to 100. Density ≤ 4 paints an explicit paper fill (`color=0`,
   needed for Acid1's white body over its blue canvas); density ≥ 96 paints
@@ -247,25 +277,31 @@ renderer.
 - If the document contains a `<main>` element, only that subtree is laid out
   (title/base/CSS still come from the full document). Otherwise the whole body
   is rendered.
-- Network images that are SVG, tiny placeholders or smaller than 48×48 icons
-  are skipped so the 6-image per-page budget goes to content; data-URI images
-  bypass the network budget and skip only the 2 px placeholder filter.
+- Network images smaller than 48×48 icons are skipped so the 6-image per-page
+  budget goes to content; SVG network/data-URI images are kept when their
+  decoded bounds are usable. Data-URI images bypass the network budget and
+  skip only the 2 px placeholder filter.
 - CSS is evaluated in a prescan so styles that appear after `<main>` (common
   in server-rendered portals) still apply to elements earlier in the document.
 - Pages with scripts use the DOM path only up to 256 KB; larger pages keep the
   fast streaming path. Script caps: 192 KB per script, 12 scripts and 200 KB
   total per page, 80k bytecode instructions compiled, 1M VM steps per script,
-  400 timer callbacks and 32 DOM re-renders. DOM pages use the bounded
+  400 timer callbacks and 128 DOM re-renders. DOM pages use the bounded
   builder (3500 nodes, 128 KB text) and support storage/cookies/cache/charset
   plus fetch/XHR through the same sliced task and re-render lifecycle.
+  Streaming pages emit throttled `on_progress` snapshots (at least 6 new lines
+  or 120 ms) while parsing so `S.doc` paints partial content before
+  `page: ready`.
 - Rich CSS layout uses the bounded DOM builder (3500 nodes, 128 KB text) and
   caps stylesheets at 192 rules / 64 KB, declarations at 96 per block, boxes
   at 4096, floats and positioned boxes at 256, lines at 4096, PNG data-URI
   decode at 8192 pixels / 256 KB inflated and draw ops at 8000. It does not
   fetch linked stylesheets or external background images; tables cover the
   Acid2 row/cell/anonymous-cell cases rather than full column-spanning table
-  algorithms; inline replaced images are PNG data URIs; flex/grid, SVG and
-  CSS3 media/selector features are not implemented.
+  algorithms; inline replaced images are PNG data URIs; flex/grid/masonry and
+  SVG painting use the bounded subsets above; CSS3 media queries and full
+  selector coverage are not implemented. Progressive snapshots are capped by
+  the same layout limits and only run on the streaming path.
 - Acid1 (`http://acid1.acidtests.org/`, W3C test5526c) is covered by
   `fixtures/acid1.html`, geometry assertions in `tests/test_css_layout.lua`
   and the end-to-end test in `tests/test_ui.py`. Acid2
@@ -276,5 +312,6 @@ renderer.
   executed in document order, after adblock filtering; syntax/runtime errors
   are logged and skipped.
 - The Acid3 suite executes and currently scores 61/100 in the host harness
-  (42/100 on the XTOS 26121904 QEMU firmware); the remaining DOM/CSSOM/SVG and
-  layout surface is documented in the README.
+  (60/100 on the XTOS 26121904 QEMU firmware with the 128-re-render cap,
+  41 re-renders); the remaining DOM/CSSOM/SVG and layout surface is documented
+  in the README.

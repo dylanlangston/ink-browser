@@ -72,14 +72,30 @@ On the Licorice 26121904 emulator with the network agent:
 - Acid1 fetched from a local HTTP server through slirp's `10.0.2.2` gateway
   renders its 74 rich CSS ops on the firmware (screenshot verified). Acid2
   renders 667 rich ops and the CSS2.1 smiley face on the firmware (scrolled
-  screenshot verified). Acid3 runs on the device firmware, settles after 32
-  DOM re-renders at **42/100** with no visible FAIL and no memory errors after
-  adding guarded `ctx.gc:collect()` calls around serialization/re-renders.
-- The page-lifecycle log markers (`page: open`, `page: ready`, `page: settled`)
-  are emitted and flushed to `browser.log`; the QEMU test driver polls those
-  markers for synchronization instead of relying on fixed sleeps. A 639 KB
-  streamed code-section package (803 KB package with DATA) launched and rendered
-  the Acid suite on the same firmware.
+  screenshot verified). With the raised 128-re-render cap, Acid3 settles after
+  41 DOM re-renders at **60/100** with no visible FAIL and no memory errors
+  after guarded `ctx.gc:collect()` calls around serialization/re-renders (host
+  harness 61/100).
+- The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
+  `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
+  driver polls those markers for synchronization instead of relying on fixed
+  sleeps. The current 863,616 B package (688,902 B single-file streamed code
+  section + 172,376 B DATA) launched and rendered the suite on the same
+  firmware.
+- Progressive rendering was verified on the firmware with a 242-line local
+  page: the first `page: progress` marker flushed before `page: ready`, the
+  log recorded 40 throttled progress snapshots over roughly one second, and
+  the final page settled at 242 lines with no errors. Flex, grid and masonry
+  layout rendered in the rich CSS path (94 paint ops) with the flex row, grid
+  cells and masonry columns visible in the captured screenshot. A module +
+  async/await + SVG page ran 2 scripts (353 bytes) without compile/runtime
+  errors, painted both a network SVG and a `data:image/svg+xml` image through
+  the Lua rasterizer, and showed `MODULE ASYNC 42 42` in the screenshot.
+- Diagnostics on QEMU showed the log level, line count, full log path
+  `/AppFiles/inkbrowser/browser.log`, HTTP cache count/size, runtime image
+  count and live `ctx.perf:info()` draw/frame figures. Tapping Export logs
+  wrote `browser.log` and displayed the in-app notice (plus the host toast);
+  tapping Clear logs reset the buffer to zero lines and removed the file.
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot

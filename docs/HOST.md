@@ -51,7 +51,11 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   512 KB and decodes at the layout box size with `max_w`/`max_h`, capped at
   480 px). GIF and WebP are decoded by the bundled Lua codecs to BMP/PNG and
   then decoded natively; lossless WebP (VP8L) is not supported. Data-URI images
-  are decoded locally through the same native path without network I/O.
+  are decoded locally through the same native path without network I/O. SVG
+  images (network or data URI, up to 256 KB) are rasterized by the bounded Lua
+  painter in `src/image/svg.lua` to a grayscale BMP and then handed to the
+  native decoder; basic shapes, paths, transforms and fills/strokes are
+  painted, while SVG text, gradients, filters and CSS are ignored.
 - **Fonts:** `ctx.fonts.small/medium/large` have `measure(text)` and
   `line_height`. Layout measures words during parsing inside sliced async
   tasks; drawing is synchronous. Per-site zoom builds scaled font sizes through
@@ -60,24 +64,34 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   verified on device. The rich CSS path maps CSS font sizes to these three
   fonts and floors line boxes to host `line_height`.
 - **Rich CSS layout:** selected for <= 128 KB pages with CSS box/float/table/
-  position/background properties; bounded at 192 rules, 96 declarations per
-  block, 3500 DOM nodes, 4096 boxes, 4096 lines, PNG data-URI decode at 8192
-  pixels / 256 KB inflated and 8000 draw ops. Fixed content wider than 480 px is
-  uniformly shrunk to fit; colours and decoded image pixels become paper/ink
-  fills or ordered-dither patterns for the 1-bit display without consuming the
-  8 runtime-image host slots. The streaming text path shares the same selector
-  engine for tag/class/id, attribute and combinator selectors; script DOM
-  computed styles resolve inline and stylesheet values for width/height,
-  float, position and other declarations, and expose bounded canvas 2D/video
-  element APIs.
+  position/background/flex/grid properties; bounded at 192 rules, 96
+  declarations per block, 3500 DOM nodes, 4096 boxes, 4096 lines, PNG data-URI
+  decode at 8192 pixels / 256 KB inflated and 8000 draw ops. Fixed content
+  wider than 480 px is uniformly shrunk to fit; colours and decoded image
+  pixels become paper/ink fills or ordered-dither patterns for the 1-bit
+  display without consuming the 8 runtime-image host slots. Flex layout
+  supports row/column and reverse directions, wrap, grow/shrink/basis, order,
+  gap and justify/align properties; grid supports fixed/auto/fr/minmax/repeat
+  tracks and bounded explicit placement with spans; masonry packs items into
+  the shortest column. The streaming text path shares the same selector engine
+  for tag/class/id, attribute and combinator selectors; script DOM computed
+  styles resolve inline and stylesheet values for width/height, float,
+  position, flex/grid and other declarations, and expose bounded canvas
+  2D/video element APIs. Streaming pages publish throttled partial layout
+  snapshots (at least 6 new lines or 120 ms) through `Parser.parse`'s
+  `on_progress` callback and `Layout:snapshot`, flushing the first
+  `page: progress` debug marker so long pages paint before `page: ready`.
 - **Watchdog/budget:** long work is sliced through `Async` checkpoints
   (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
   parsing, image decoding and JS VM execution can yield. The JS layer adds
   explicit caps: DOM pages up to 256 KB, scripts up to 192 KB each, 12 scripts /
   200 KB total per page, 80k compiled instructions, 1M VM steps per script, 400
-  timer callbacks and 32 DOM re-renders. Timer-driven re-renders serialize the
-  bounded DOM, write a temporary HTML file, and re-enter the normal parser
-  synchronously from the timer callback. `fetch`/XHR responses are scheduled
+  timer callbacks and 128 DOM re-renders. Timer-driven re-renders serialize
+  the bounded DOM, write a temporary HTML file, and re-enter the normal parser
+  synchronously from the timer callback. ES modules up to the same script
+  limits support static default/named/namespace imports and default/named/
+  re-export declarations; async functions use Promise-driven await and the
+  128-render cap leaves Acid3 at 41 renders. `fetch`/XHR responses are scheduled
   through the page task queue; Web Storage, cookies, HTTP cache and charset
   decoding share the same `ctx.files` sandbox.
 - **Settings:** stored in `settings.cfg` (max 48 KB, read in one bounded call)
@@ -103,11 +117,19 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   and capped at 32 KB. Settings row icons are loaded from bounded
   `data/icons.tsv` package data (`Icons.MAX_BYTES` 32 KB, 32 icons, 32×32
   glyphs) with an empty-map fallback when unavailable.
-  Diagnostics can export the ring buffer to `browser.log` in `ctx.files` and
-  calls `ctx.dialog:toast` (pcall-guarded) for export feedback when the host
-  provides it; on-device toast behavior has not been verified. Settings,
-  Ad blocking, Search engine and diagnostics rows fit 480x800 with scrollable
-  panels; Diagnostics sits at the bottom of the main Settings list.
+  Diagnostics shows the log level, line count, the full log path
+  (`ctx.files.path .. '/browser.log'`, `/AppFiles/inkbrowser/browser.log` on
+  device), HTTP cache entries/size with tap-to-clear, runtime image count and
+  optional `ctx.perf:info()` draw/frame statistics. It exports the ring buffer
+  to `browser.log` in `ctx.files` with an in-app notice plus a pcall-guarded
+  `ctx.dialog:toast` when available, reports export failure, and clears the
+  log buffer and file. Lifecycle markers flush immediately; ordinary lines
+  batch up to 16 lines/4 KB, and a failed flush/export retains pending text
+  for retry. Image batches flush their debug summary when done. Verified on
+  QEMU: Diagnostics rendered the path, cache/images/perf rows, export wrote
+  `browser.log`, the in-app notice appeared, and clear removed the file.
+  Settings, Ad blocking, Search engine and diagnostics rows fit 480x800 with
+  scrollable panels; Diagnostics sits at the bottom of the main Settings list.
 - **Ad blocking:** the bundled fallback rules live in package DATA
   `data/adblock.tsv` (73 host suffixes, 30 path patterns, 26 query keys plus
   `utm_*`, 24 classes, 14 ids and 5 data attributes) and are loaded through
