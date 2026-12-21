@@ -32,7 +32,7 @@ Browser.HOME = 'https://m.wikipedia.com/'
 Browser.MAX_PAGE_BYTES = 8 * 1024 * 1024
 Browser.MAX_RICH_BYTES = 512 * 1024
 Browser.MAX_HISTORY = 50
-Browser.MAX_JS_PAGE_BYTES = 524288
+Browser.MAX_JS_PAGE_BYTES = 196608
 Browser.MAX_SCRIPT_BYTES = 196608
 Browser.MAX_TOTAL_SCRIPT_BYTES = 204800
 Browser.MAX_SCRIPTS = 12
@@ -96,6 +96,28 @@ local function invalidate()
   end
 end
 
+local function clamp_progress(value)
+  local n = tonumber(value) or 0
+  if n ~= n then
+    n = 0
+  end
+  if n < 0 then
+    return 0
+  elseif n > 100 then
+    return 100
+  end
+  return math.floor(n)
+end
+
+local function advance_progress(value)
+  local next_progress = clamp_progress(value)
+  local current = clamp_progress(S.load_progress)
+  if next_progress > current then
+    S.load_progress = next_progress
+    invalidate()
+  end
+end
+
 local loading_anim_gen = 0
 
 local function stop_loading_anim()
@@ -112,6 +134,10 @@ local function start_loading_anim()
       return
     end
     S.loading_frame = ((S.loading_frame or 0) + 1) % 3
+    local current = clamp_progress(S.load_progress)
+    if current < 90 then
+      S.load_progress = math.min(90, current + math.max(1, math.floor((95 - current) * 0.08)))
+    end
     invalidate()
     pcall(S.ctx.after, S.ctx, 260, tick)
   end
@@ -236,6 +262,10 @@ local function desktop_mode(url)
   return url ~= nil and Settings.desktop_for(S.settings, URL.host(url))
 end
 
+local function text_only_mode(url)
+  return url ~= nil and Settings.text_only_for(S.settings, URL.host(url))
+end
+
 local function layout_width(url)
   if desktop_mode(url) then
     return math.max(Browser.DESKTOP_WIDTH, S.width or 480)
@@ -339,6 +369,7 @@ local function restore_view(previous, fallback_url)
   stop_loading_anim()
   S.loading = false
   S.loading_url = nil
+  S.load_progress = 0
 end
 
 local function edit_text(title, text, cb)
@@ -391,12 +422,12 @@ function Browser.cancel()
 end
 
 local function has_scripts(filename)
-  local reader = Stream.reader(S.ctx, filename, { chunk = 32768 })
+  local reader = Stream.reader(S.ctx, filename, { chunk = 8192 })
   local tail = ''
   local seen = 0
   while seen < 65536 do
     Async.checkpoint()
-    local chunk = reader:read(math.min(32768, 65536 - seen))
+    local chunk = reader:read(math.min(8192, 65536 - seen))
     if not chunk then
       return false
     end
@@ -426,42 +457,48 @@ local function has_css_prop(text, name)
   end
 end
 
+local RICH_PROPS = {
+  'background',
+  'border',
+  'margin',
+  'padding',
+  'width',
+  'height',
+  'line-height',
+  'clear',
+}
+
 local function needs_rich_layout(filename)
-  local reader = Stream.reader(S.ctx, filename, { chunk = 32768 })
-  local parts, total = {}, 0
+  local reader = Stream.reader(S.ctx, filename, { chunk = 8192 })
+  local tail, total = '', 0
+  local has_style_block, has_style_attr = false, false
   while total < 131072 do
     Async.checkpoint()
-    local chunk = reader:read(32768)
+    local chunk = reader:read(math.min(8192, 131072 - total))
     if not chunk then
       break
     end
-    parts[#parts + 1] = chunk
     total = total + #chunk
-  end
-  local text = table.concat(parts):lower()
-  local has_style_block = text:find('<style', 1, true) ~= nil
-  if not has_style_block and not text:find('style=', 1, true) then
-    return false
-  end
-  if has_css_prop(text, 'float') or has_css_prop(text, 'position') then
-    return true
-  end
-  if not has_style_block then
-    return false
-  end
-  for _, prop in ipairs({
-    'background',
-    'border',
-    'margin',
-    'padding',
-    'width',
-    'height',
-    'line-height',
-    'clear',
-  }) do
-    if has_css_prop(text, prop) then
-      return true
+    local window = (tail .. chunk):lower()
+    if not has_style_block and window:find('<style', 1, true) then
+      has_style_block = true
     end
+    if not has_style_attr and window:find('style=', 1, true) then
+      has_style_attr = true
+    end
+    if has_style_block or has_style_attr then
+      if has_css_prop(window, 'float') or has_css_prop(window, 'position') then
+        return true
+      end
+      if has_style_block then
+        for _, prop in ipairs(RICH_PROPS) do
+          if has_css_prop(window, prop) then
+            return true
+          end
+        end
+      end
+    end
+    tail = window:sub(-128)
   end
   return false
 end
@@ -1122,6 +1159,9 @@ function Browser.load(url, opts)
     dropped = nil,
     forward = S.forward,
   }
+  if opts.reload then
+    previous.doc = nil
+  end
   if opts.record ~= false and S.url ~= '' and S.url ~= target then
     previous.pushed = true
     if #S.history >= Browser.MAX_HISTORY then
@@ -1152,6 +1192,7 @@ function Browser.load(url, opts)
   S.url = target
   S.title = ''
   S.loading = true
+  S.load_progress = 0
   start_loading_anim()
   S.error = nil
   S.error_url = nil
@@ -1199,6 +1240,7 @@ function Browser.load(url, opts)
     S.error = why
     S.error_url = target
     S.title = ''
+    S.load_progress = 0
     LOG.warn('page', 'failed ' .. target .. ' ' .. tostring(why))
     LOG.flush()
     invalidate()
@@ -1282,6 +1324,9 @@ function Browser.load(url, opts)
     if size > Browser.MAX_PAGE_BYTES then
       return fail('too_large')
     end
+    previous.doc = nil
+    collect_gc()
+    advance_progress(30)
     local zoom = Settings.zoom_for(S.settings, URL.host(base))
     local page_fonts = Zoom.fonts(S.ctx, zoom)
     S.zoom = zoom
@@ -1295,13 +1340,21 @@ function Browser.load(url, opts)
         charset = Charset.sniff(head)
       end)
     end
+    local text_only = text_only_mode(base)
     local stylesheets = nil
-    if size <= Browser.MAX_RICH_BYTES then
-      stylesheets = fetch_stylesheets(temp, base)
+    if size <= Browser.MAX_RICH_BYTES and not text_only then
+      local sheets_ok, sheets = pcall(fetch_stylesheets, temp, base)
+      if not sheets_ok then
+        collect_gc()
+        LOG.warn('css', 'stylesheet fetch failed: ' .. tostring(sheets))
+        sheets = nil
+      end
+      stylesheets = sheets
       if Async.cancelled() or mygen ~= gen then
         return cleanup()
       end
     end
+    advance_progress(35)
     local function release_page()
       if page then
         page.cancelled = true
@@ -1318,7 +1371,9 @@ function Browser.load(url, opts)
       S.js_gate = nil
       S.js_debug = nil
     end
-    local scripts = not S.js_off and size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp)
+    local scripts_present = not S.js_off and not text_only and has_scripts(temp)
+    local scripts = scripts_present and size <= Browser.MAX_JS_PAGE_BYTES
+    local script_failed = false
     if scripts then
       local function run_scripts()
         local Doc = Lazy.doc()
@@ -1387,6 +1442,7 @@ function Browser.load(url, opts)
         release_page()
         ran = false
         scripts = false
+        script_failed = true
         collect_gc()
         LOG.warn('js', 'script path failed: ' .. tostring(script_result))
       elseif Async.cancelled() or mygen ~= gen then
@@ -1398,7 +1454,15 @@ function Browser.load(url, opts)
         LOG.debug('js', 'script module unavailable')
       end
     end
-    if not scripts and size <= Browser.MAX_RICH_BYTES and needs_rich_layout(temp) then
+    advance_progress(45)
+    if
+      not scripts
+      and not script_failed
+      and not text_only
+      and not (scripts_present and size > Browser.MAX_JS_PAGE_BYTES)
+      and size <= Browser.MAX_RICH_BYTES
+      and needs_rich_layout(temp)
+    then
       local rich, rich_err = nil, nil
       local ok, failure = pcall(function()
         local Doc = Lazy.doc()
@@ -1436,11 +1500,13 @@ function Browser.load(url, opts)
       end
       if rich then
         cleanup()
+        advance_progress(90)
         S.doc = rich
         S.base = base
         S.url = base
         rich.url = base
         S.title = rich.title ~= '' and rich.title or base
+        S.load_progress = 100
         stop_loading_anim()
         S.loading = false
         S.error = nil
@@ -1484,6 +1550,7 @@ function Browser.load(url, opts)
       if first then
         collect_gc()
       end
+      advance_progress(math.min(88, 38 + math.floor(n / 6)))
       local partial = layout:snapshot()
       partial.url = base
       partial.title = layout.title ~= '' and layout.title or S.title
@@ -1501,8 +1568,9 @@ function Browser.load(url, opts)
     if ran and page then
       progress_cb = nil
     end
-    local doc = Parser.parse(S.ctx, temp, base, layout, {
-      max_images = 12,
+    local parsed_ok, doc = pcall(Parser.parse, S.ctx, temp, base, layout, {
+      max_images = text_only and 0 or 12,
+      text_only = text_only,
       adblock = Adblock.enabled(S.settings),
       adblock_settings = S.settings,
       charset = charset,
@@ -1515,6 +1583,17 @@ function Browser.load(url, opts)
       return
     end
     cleanup()
+    if not parsed_ok then
+      collect_gc()
+      LOG.warn('page', 'parse failed: ' .. tostring(doc))
+      if #layout.lines == 0 then
+        return fail('crash')
+      end
+      doc = layout:snapshot()
+      doc.title = layout.title ~= '' and layout.title or base
+      doc.url = base
+      doc.partial = true
+    end
     if #doc.lines == 0 then
       return fail('empty')
     end
@@ -1522,6 +1601,7 @@ function Browser.load(url, opts)
     S.base = base
     S.url = base
     S.title = doc.title ~= '' and doc.title or base
+    S.load_progress = 100
     stop_loading_anim()
     S.loading = false
     S.error = nil
@@ -1556,6 +1636,7 @@ function Browser.load(url, opts)
         S.doc = nil
         stop_loading_anim()
         S.loading = false
+        S.load_progress = 0
         S.error = 'crash'
         S.error_url = target
         invalidate()
@@ -1680,6 +1761,7 @@ function Browser.stop()
   local url = S.loading_url or S.url
   Browser.cancel()
   S.loading = false
+  S.load_progress = 0
   S.error = 'stopped'
   S.error_url = url
   S.download = nil
@@ -1694,7 +1776,12 @@ function Browser.reload()
     url = S.error_url
   end
   if url and url ~= '' then
-    Browser.load(url, { record = false, restore = S.scroll or 0, restore_x = S.scroll_x or 0 })
+    Browser.load(url, {
+      record = false,
+      reload = true,
+      restore = S.scroll or 0,
+      restore_x = S.scroll_x or 0,
+    })
   end
 end
 
@@ -1823,17 +1910,19 @@ function Browser.close_menu()
   end
 end
 
-function Browser.toggle_js_step()
-  local was_off = S.js_off == true
+function Browser.js_mode()
   if S.js_off then
-    S.js_off = false
-    S.js_step = false
+    return 'off'
   elseif S.js_step then
-    S.js_step = false
-    S.js_off = true
-  else
-    S.js_step = true
+    return 'step'
   end
+  return 'on'
+end
+
+function Browser.set_js_mode(mode)
+  local was_off = S.js_off == true
+  S.js_off = mode == 'off'
+  S.js_step = mode == 'step'
   S.menu = false
   if was_off ~= (S.js_off == true) then
     local url = (S.loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
@@ -1848,6 +1937,17 @@ function Browser.toggle_js_step()
   invalidate()
 end
 
+function Browser.toggle_js_step()
+  local mode = Browser.js_mode()
+  if mode == 'on' then
+    Browser.set_js_mode('step')
+  elseif mode == 'step' then
+    Browser.set_js_mode('off')
+  else
+    Browser.set_js_mode('on')
+  end
+end
+
 local function current_url()
   return (S.loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
 end
@@ -1860,8 +1960,16 @@ function Browser.current_zoom()
   return Settings.zoom_for(S.settings, Browser.current_host())
 end
 
+function Browser.site_mode()
+  return Settings.mode_for(S.settings, Browser.current_host())
+end
+
 function Browser.desktop_enabled()
-  return Settings.desktop_for(S.settings, Browser.current_host())
+  return Browser.site_mode() == 'desktop'
+end
+
+function Browser.text_only_enabled()
+  return Browser.site_mode() == 'text'
 end
 
 function Browser.cycle_zoom()
@@ -1880,20 +1988,23 @@ function Browser.cycle_zoom()
   invalidate()
 end
 
-function Browser.toggle_desktop()
+function Browser.set_site_mode(mode)
   local host = Browser.current_host()
   if not host then
     return
   end
   S.settings = S.settings or Settings.default()
-  local enabled = not Settings.desktop_for(S.settings, host)
-  if not Settings.set_desktop(S.settings, host, enabled) then
+  if not Settings.set_mode(S.settings, host, mode) then
     return
   end
   Settings.save(S.ctx, S.settings)
   S.menu = false
   Browser.reload()
   invalidate()
+end
+
+function Browser.toggle_desktop()
+  Browser.set_site_mode(Browser.site_mode() == 'desktop' and 'mobile' or 'desktop')
 end
 
 function Browser.open_settings()

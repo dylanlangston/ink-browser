@@ -136,12 +136,12 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 953,168 B package (745,471 B streamed code in 14 files:
-  245,189 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG + 55,796 B
+  sleeps. The current 960,528 B package (749,914 B streamed code in 14 files:
+  249,632 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG + 55,796 B
   lazy codec + 28,762 B lazy UI/QR + 23,823 B lazy JS extras + 22,719 B lazy
   DOM traversal + 19,831 B lazy DOM forms + 19,757 B lazy web APIs + 10,579 B
   lazy DOM selectors + 8,866 B lazy DOM events + 8,364 B lazy DOM document
-  builder + 3,860 B lazy DOM tables + 3,387 B lazy DOM attrs, plus 205,373 B
+  builder + 3,860 B lazy DOM tables + 3,387 B lazy DOM attrs, plus 208,275 B
   DATA) launched and rendered the suite on the same firmware.
   The failures from real-device logs were reproduced locally: a single-file
   precursor hit `not enough memory` on the captured 122 KB Wikipedia portal
@@ -166,11 +166,15 @@ On the Licorice 26121904 emulator with the network agent:
 - Side buttons (`x4emu press left` / `press right`) scrolled the 242-line
   progressive page down and back to the top in captured screenshots; the left
   button maps to up and the right button to down on the firmware.
-- Toggling **Desktop site** on the firmware reloaded the same progressive page
-  at the 1024px virtual desktop viewport (162 lines instead of 242); the top
-  screenshot showed wide clipped lines and a horizontal swipe panned to the
-  right half of each line. The refreshed `17-desktop-site.png` and
-  `18-desktop-site-menu.png` screenshots show the wide desktop layout.
+- Toggling **Desktop** in the Mobile / Desktop / Text only display control on
+  the firmware reloaded the same progressive page at the 1024px virtual desktop
+  viewport (162 lines instead of 242); the top screenshot showed wide clipped
+  lines and a horizontal swipe panned to the right half of each line. The
+  existing `17-desktop-site.png` and `18-desktop-site-menu.png` screenshots
+  show the wide desktop layout; the menu now renders both the display and JS
+  toggles as 3-position segmented controls with the active segment outlined.
+  Text only mode, the omnibar progress track/fill and segmented toggle hit
+  states are covered by the host-stub UI suite rather than a firmware run.
 - Diagnostics on QEMU showed the log level, line count, full log path
   `/AppFiles/inkbrowser/browser.log`, HTTP cache count/size, runtime image
   count and live `ctx.perf:info()` draw/frame figures. Tapping Export logs
@@ -190,12 +194,17 @@ On the Licorice 26121904 emulator with the network agent:
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
   With linked CSS enabled and idle scripted DOM released before streaming
-  layout, the refreshed 953,168 B package ran the live HN script, laid out the
-  118-line front page and the 1,859-line comments thread (`news.css`, 7,456
-  bytes) without OOM, with lazy module deferral, local DOM bridges, compact line
-  records and GC around script compile/run keeping the scripted thread within
-  heap. DuckDuckGo Lite fetched its external stylesheet and rendered 106-line
-  results and a 148-line Next Page submit flow with selected filter labels. Mobile
+  layout, the refreshed 960,528 B package ran the live HN front page (119
+  lines), reloaded it twice (119 lines each) and opened `item?id=50991352`
+  (2,329 lines) then reloaded that thread (2,379 lines) without OOM or task
+  errors; large scripted pages over 192 KB skip scripts and rich CSS, the
+  reload path releases the previous document before fetching/parsing, and
+  lazy module deferral, local DOM bridges, compact line records and GC around
+  script compile/run keep the scripted page within heap. `https://en.wikipedia.com/`
+  redirected to `https://en.wikipedia.org/wiki/Main_Page` and laid out 350
+  lines with `page: ready` and `page: settled`, without OOM. DuckDuckGo Lite
+  fetched its external stylesheet and rendered 106-line results and a 148-line
+  Next Page submit flow with selected filter labels. Mobile
   captures also verify the Hacker News orange header band via HTML `bgcolor`
   halftone shading with paper backdrop plates behind its text and DuckDuckGo
   `Search`/`Next Page >` controls rendered as rounded buttons (Search beside

@@ -65,16 +65,21 @@ link.title	Σύνδεσμος
 menu.add_bookmark	Προσθήκη σελιδοδείκτη
 menu.bookmarks	Σελιδοδείκτες
 menu.close_settings	Κλείσιμο ρυθμίσεων
+menu.desktop	Υπολογιστής
 menu.desktop_off	Ιστότοπος υπολογιστή: ανενεργό
 menu.desktop_on	Ιστότοπος υπολογιστή: ενεργό
 menu.history	Ιστορικό
 menu.home	Αρχική
 menu.js_off	JS ανενεργό
+menu.js_on	JS ενεργό
+menu.js_step	JS βήμα
+menu.mobile	Κινητό
 menu.reload	Επαναφόρτωση
 menu.save_page	Αποθήκευση σελίδας
 menu.share	Κοινοποίηση
 menu.step_off	Βήμα JS: ανενεργό
 menu.step_on	Βήμα JS: ενεργό
+menu.text_only	Μόνο κείμενο
 menu.zoom	Ζουμ: {percent}%
 nav.auth	Λάθος όνομα χρήστη ή κωδικός
 nav.back	Πίσω

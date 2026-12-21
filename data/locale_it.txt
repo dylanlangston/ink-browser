@@ -65,16 +65,21 @@ link.title	Collegamento
 menu.add_bookmark	Aggiungi segnalibro
 menu.bookmarks	Segnalibri
 menu.close_settings	Chiudi impostazioni
+menu.desktop	Desktop
 menu.desktop_off	Sito desktop: disattivato
 menu.desktop_on	Sito desktop: attivato
 menu.history	Cronologia
 menu.home	Pagina iniziale
 menu.js_off	JS disattivato
+menu.js_on	JS attivo
+menu.js_step	JS passo
+menu.mobile	Mobile
 menu.reload	Ricarica
 menu.save_page	Salva pagina
 menu.share	Condividi
 menu.step_off	Passo JS: disattivato
 menu.step_on	Passo JS: attivato
+menu.text_only	Solo testo
 menu.zoom	Zoom: {percent}%
 nav.auth	Nome utente o password errati
 nav.back	Indietro

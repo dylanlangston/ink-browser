@@ -8,12 +8,12 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 953,168 B package (745,471 B streamed code in 14
-  files: 245,189 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG +
+  package and the current 960,528 B package (749,914 B streamed code in 14
+  files: 249,632 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG +
   55,796 B lazy codec + 28,762 B lazy UI/QR + 23,823 B lazy JS extras +
   22,719/19,831/10,579/8,866/3,860/3,387 B on-demand DOM
   traversal/forms/selectors/events/tables/attrs + 19,757 B lazy web APIs +
-  8,364 B lazy DOM document builder; plus 205,373 B DATA) launched and ran in
+  8,364 B lazy DOM document builder; plus 208,275 B DATA) launched and ran in
   QEMU on XTOS Licorice 26121904; the bundle still has to fit the Lua heap and
   per-file streamed limit. Keeping CSS/SVG, JS/DOM, codec and UI code lazy, and
   deferring Web APIs, extra JS builtins and optional DOM libraries until used,
@@ -43,11 +43,15 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **User-Agent:** requests identify as a lightweight mobile Opera Mini/Presto
   browser so sites that still do user-agent negotiation serve simpler HTML.
   `Net.USER_AGENT` can be overridden per request with `opts.user_agent`, or per
-  redirect host with `opts.user_agent_for`. Per-site **Desktop site** uses
+  redirect host with `opts.user_agent_for`. Per-site display mode is
+  **Mobile** (default), **Desktop**, or **Text only**. **Desktop** uses
   `Net.DESKTOP_USER_AGENT` for the host's page, image, script and download
   requests and lays the page out in a 1024px virtual desktop viewport (rich
   CSS overflow up to 2048px stays at full scale) with horizontal and vertical
-  drag/swipe panning.
+  drag/swipe panning. **Text only** is a performance mode: linked stylesheets,
+  scripts, CSS prescans/formatting, rich layout and images are skipped while
+  headings, paragraphs, links, lists, forms and submit controls still render;
+  it also avoids loading the lazy JS/DOM/Web modules.
 - **One network request at a time.** `ctx.net:request` returns `job, err`;
   while another request is in flight or aborting it returns `nil, 'busy'`.
   Response tables carry `ok`, `err` (`timeout`, `io_error`, `limit_exceeded`,
@@ -95,18 +99,23 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   dynamic text under the 8-live-image and 1024-command limits, so missing
   glyphs fall back to the host built-in face (visible tofu).
 - **Rich CSS layout:** selected for <= 512 KB pages with CSS box/float/table/
-  position/background/flex/grid properties; bounded at 192 rules, 96
-  declarations per block, 3500 DOM nodes, 4096 boxes, 4096 lines, PNG data-URI
-  decode at 8192 pixels / 256 KB inflated and 8000 draw ops. Fixed content
-  wider than 480 px is uniformly shrunk to fit on mobile pages; in desktop
-  mode content up to 2048 px keeps scale 1 and pans horizontally instead.
-  Linked stylesheets are fetched for pages up to 512 KB (up to 4 sheets,
-  128 KB each, 256 KB total) and applied in document order with width/height/
+  position/background/flex/grid properties, except in Text-only mode and for
+  pages with scripts over the 192 KB scripted-page cap (those stream without
+  scripts or rich CSS); bounded at 192 rules, 96 declarations per block, 3500
+  DOM nodes, 4096 boxes, 4096 lines, PNG data-URI decode at 8192 pixels /
+  256 KB inflated and 8000 draw ops. Fixed content wider than 480 px is
+  uniformly shrunk to fit on mobile pages; in desktop mode content up to
+  2048 px keeps scale 1 and pans horizontally instead. Linked stylesheets are
+  fetched for pages up to 512 KB (up to 4 sheets, 128 KB each, 256 KB total)
+  outside Text-only mode, and applied in document order with width/height/
   orientation/device-pixel-ratio media-query matching; the streaming CSS path
   also applies linked sheets, media rules, `display: block`,
   `text-decoration`, relative `pt`/`%` font sizes and selected `<option>`
   labels, HTML/CSS row backgrounds as grouped halftone runs with contrasting
-  text backdrop plates, and submit controls as rounded buttons.
+  text backdrop plates, and submit controls as rounded buttons. Script and
+  rich-CSS detection scan saved files in bounded 8 KB chunks (64 KB script
+  window, 128 KB rich-CSS window), and external stylesheet link scanning reads
+  at most the first 32 KB of a page.
   Colours and decoded image pixels become paper/ink fills or ordered-dither
   patterns for the 1-bit display without consuming the 8 runtime-image host
   slots. Colours use linear sRGB/WCAG contrast, snap 4-bit palette colours to
@@ -125,14 +134,21 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   cap 64 per page) through `Parser.parse`'s `on_progress` callback and
   `Layout:snapshot`, flushing the
   first `page: progress` debug marker so long pages paint before
-  `page: ready` without OOM on large documents. A 260 ms `ctx.after` timer
-  cycles animated dots on the loading screen and a three-dot pill over partial
-  snapshots, stopping on ready, failure, cancellation or leave.
+  `page: ready` without OOM on large documents. `S.load_progress` tracks
+  staged completion (0..100, with network/stylesheets/scripts/parser stages)
+  and the omnibar draws a progress track with a thickening fill while loading,
+  advancing to 90 via the animation timer and 100 on ready. A 260 ms
+  `ctx.after` timer cycles animated dots on the loading screen and a three-dot
+  pill over partial snapshots, stopping on ready, failure, cancellation or
+  leave. Reloading passes `reload=true` and clears the previous document
+  before the response arrives and before parsing, so old layout records are
+  not retained during the new page's script and layout work.
 - **Watchdog/budget:** long work is sliced through `Async` checkpoints
   (`ctx.after` scheduling, `ctx.budget:extend()`, longtask feed/stop) so HTML
   parsing, image decoding and JS VM execution can yield. The JS layer adds
-  explicit caps: DOM pages up to 512 KB, scripts up to 192 KB each, 12 scripts /
-  200 KB total per page, 80k compiled instructions, 1M VM steps per script, 400
+  explicit caps: scripted DOM pages up to 192 KB (larger scripted pages skip
+  JS and rich CSS and stream), scripts up to 192 KB each, 12 scripts / 200 KB
+  total per page, 80k compiled instructions, 1M VM steps per script, 400
   timer callbacks and 256 DOM re-renders. Timer-driven re-renders serialize
   the bounded DOM, write a temporary HTML file, and re-enter the normal parser
   synchronously from the timer callback. ES modules up to the same script
@@ -149,8 +165,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   repeated `adblock_blacklist=<entry>` / `adblock_whitelist=<entry>` lines at
   most 32 entries and 512 bytes each, up to 8
   `custom_engine=<id>\t<name>\t<url-with-{query}-or-%s>` lines, and bounded
-  per-host `site=<host> zoom=<100|125|150> desktop=on` lines), loaded on start
-  so
+  per-host `site=<host> [zoom=<100|125|150>] [desktop=on|mode=text]` lines;
+  legacy `desktop=on` entries load as Desktop and `mode=text` loads as Text
+  only), loaded on start so
   changes survive a relaunch or cold boot. `startup=last` reopens the newest
   entry from `history.txt` (falling back to the home page when history is
   empty). The omnibar tries the input as an

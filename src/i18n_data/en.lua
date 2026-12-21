@@ -153,6 +153,11 @@ return {
     step_on = 'Step JS: on',
     step_off = 'Step JS: off',
     js_off = 'JS off',
+    js_on = 'JS on',
+    js_step = 'JS step',
+    mobile = 'Mobile',
+    desktop = 'Desktop',
+    text_only = 'Text only',
   },
   browser = {
     address_title = 'Open address or search',

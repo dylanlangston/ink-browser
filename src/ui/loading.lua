@@ -25,6 +25,24 @@ function Loading.label(base, frame)
   return s .. Loading.dots(frame)
 end
 
+function Loading.progress(value)
+  local n = tonumber(value) or 0
+  if n ~= n then
+    return 0
+  end
+  if n < 0 then
+    return 0
+  elseif n > 100 then
+    return 100
+  end
+  return math.floor(n + 0.5)
+end
+
+function Loading.bar_width(track_w, value)
+  local width = math.max(0, math.floor(tonumber(track_w) or 0))
+  return math.floor(width * Loading.progress(value) / 100 + 0.5)
+end
+
 function Loading.draw_pill(g, fonts, frame)
   local small = fonts.small or fonts.medium
   local w, h = 68, 30

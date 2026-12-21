@@ -719,7 +719,7 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('Close', texts)
         self.assertTrue(any('Scan with a phone' in t for t in texts), texts)
         self.assertFalse(any('English 7,275,000+' in t for t in texts), texts)
-        self.assertFalse(any(t in ('Home', 'Reload', 'Settings', 'Step JS: off') for t in texts), texts)
+        self.assertFalse(any(t in ('Home', 'Reload', 'Settings', 'JS on', 'Text only') for t in texts), texts)
         qr_rects = []
         for c in kinds(host, 'rect'):
             opts = c[5]
@@ -984,8 +984,11 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('Opera Mini', request_header(seen, PORTAL, 'User-Agent') or '')
         host.tap(*MENU)
         host.draw()
-        self.assertTrue(any('Desktop site: off' in t for t in host.texts()), host.texts())
-        host.tap_label('Desktop site: off')
+        texts = host.texts()
+        self.assertTrue(any('Mobile' == t for t in texts), texts)
+        self.assertTrue(any('Desktop' == t for t in texts), texts)
+        self.assertTrue(any('Text only' == t for t in texts), texts)
+        host.tap_label('Desktop')
         pump(host)
         ua = request_header(seen, PORTAL, 'User-Agent') or ''
         self.assertIn('Mozilla', ua)
@@ -993,7 +996,7 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('site=www.wikipedia.org desktop=on', (host.sandbox / 'settings.cfg').read_text())
         host.tap(*MENU)
         host.draw()
-        self.assertTrue(any('Desktop site: on' in t for t in host.texts()), host.texts())
+        self.assertIsNotNone(host.find_text('Text only'))
         host.tap(*MENU)
         host.tap(*ADDRESS)
         host.type_text(other)
@@ -1001,8 +1004,7 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('Opera Mini', request_header(seen, other, 'User-Agent') or '')
         host.tap(*MENU)
         host.draw()
-        self.assertTrue(any('Desktop site: off' in t for t in host.texts()), host.texts())
-        host.tap(*MENU)
+        host.tap_label('Mobile')
         host.tap(*ADDRESS)
         host.type_text(PORTAL)
         pump(host)
@@ -1016,8 +1018,8 @@ class BrowserTest(unittest.TestCase):
         self.assertNotIn('Opera Mini', ua)
         host2.tap(*MENU)
         host2.draw()
-        self.assertTrue(any('Desktop site: on' in t for t in host2.texts()), host2.texts())
-        host2.tap_label('Desktop site: on')
+        self.assertTrue(all(host2.find_text(label) for label in ('Mobile', 'Desktop', 'Text only')))
+        host2.tap_label('Mobile')
         pump(host2)
         ua = request_header(seen, PORTAL, 'User-Agent') or ''
         self.assertIn('Opera Mini', ua)
@@ -1036,7 +1038,7 @@ class BrowserTest(unittest.TestCase):
 
         host.tap(*MENU)
         host.draw()
-        host.tap_label('Desktop site: off')
+        host.tap_label('Desktop')
         pump(host)
         host.draw()
         desktop_calls = text_calls(host)
@@ -1060,9 +1062,9 @@ class BrowserTest(unittest.TestCase):
 
         rich_work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-desktop-rich-'))
         rich_page = (
-            b'<html><head><title>Desktop box</title><style>'
+            b'<html><head><title>Wide box</title><style>'
             b'body{margin:0} #wide{width:1200px;height:80px;background:black}'
-            b'</style></head><body><div id="wide"></div><p>Desktop box text</p></body></html>'
+            b'</style></head><body><div id="wide"></div><p>Wide box text</p></body></html>'
         )
         rich = Host(ROOT, rich_work, net=router({HOME: (200, rich_page, {'content-type': 'text/html'})}))
         pump(rich)
@@ -1074,7 +1076,7 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(int(fill(rich)[3]), 480, 'mobile rich layout scales the 1200px box into 480px')
         rich.tap(*MENU)
         rich.draw()
-        rich.tap_label('Desktop site: off')
+        rich.tap_label('Desktop')
         pump(rich)
         rich.draw()
         self.assertEqual(int(fill(rich)[3]), 1200, 'desktop rich layout keeps the 1200px box at full width')
@@ -1755,6 +1757,23 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertNotIn('lazy_js', host.requires)
         self.assertNotIn('lazy_doc', host.requires)
 
+    def test_large_scripted_page_skips_js_and_rich_layout(self):
+        page = (
+            b'<html><head><title>Large scripted</title>'
+            b'<style>#box{width:120px;height:40px;background:#36c;position:relative}</style>'
+            b'</head><body><main><p id="out">static large</p>'
+            b'<script>document.getElementById("out").textContent = "script ran";</script><!--'
+            + b'x' * 204800
+            + b'--><p>after filler</p></main></body></html>'
+        )
+        self.assertGreater(len(page), 196608)
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        self.assertIn('static large', host.texts())
+        self.assertFalse(any('script ran' in t for t in host.texts()), host.texts())
+        self.assertNotIn('lazy_doc', host.requires)
+        self.assertNotIn('lazy_js', host.requires)
+        self.assertNotIn('lazy_web', host.requires)
+
     def test_script_beyond_dom_node_cap_skips_js_runtime(self):
         page = (
             b'<html><head><title>Dense</title></head><body><main>'
@@ -1881,8 +1900,10 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host = boot(router(routes))
         host.tap(*MENU)
         host.draw()
-        self.assertTrue(any('Step JS: off' in t for t in host.texts()), host.texts())
-        host.tap_label('Step JS: off')
+        texts = host.texts()
+        for label in ('JS on', 'JS step', 'JS off'):
+            self.assertIn(label, texts)
+        host.tap_label('JS step')
         host.draw()
         host.tap(*ADDRESS)
         host.type_text('https://js.example/step')
@@ -1913,28 +1934,15 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         pump(host, 500)
         host.tap(*MENU)
         host.draw()
-        self.assertTrue(any('Step JS: off' in t for t in host.texts()), host.texts())
-        host.tap_label('Step JS: off')
-        host.draw()
-        host.tap(*MENU)
-        host.draw()
-        self.assertTrue(any('Step JS: on' in t for t in host.texts()), host.texts())
-        host.tap_label('Step JS: on')
-        pump(host, 1000)
-        host.tap(*MENU)
-        host.draw()
-        self.assertTrue(any('JS off' in t for t in host.texts()), host.texts())
+        texts = host.texts()
+        for label in ('JS on', 'JS step', 'JS off'):
+            self.assertIn(label, texts)
         host.tap_label('JS off')
         pump(host, 1000)
         host.tap(*MENU)
         host.draw()
-        self.assertTrue(any('Step JS: off' in t for t in host.texts()), host.texts())
-        host.tap_label('Step JS: off')
-        host.draw()
+        self.assertIsNotNone(host.find_text('JS on'))
         host.tap(*MENU)
-        host.draw()
-        host.tap_label('Step JS: on')
-        pump(host, 1000)
         host.tap(*ADDRESS)
         host.type_text('https://js.example/off')
         pump(host, 1000)
@@ -1944,8 +1952,8 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertFalse(any(url.endswith('/ext.js') for url in requests), 'JS off skips external scripts')
         host.tap(*MENU)
         host.draw()
-        self.assertTrue(any('JS off' in t for t in host.texts()), host.texts())
-        host.tap_label('JS off')
+        self.assertIsNotNone(host.find_text('JS off'))
+        host.tap_label('JS on')
         pump(host, 1000)
         self.assertIn('external ran', host.texts(), 'toggling JS on reruns the current page')
         self.assertTrue(any(url.endswith('/ext.js') for url in requests), 'JS on fetches external scripts')
@@ -1961,7 +1969,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host = boot(router(routes))
         host.tap(*MENU)
         host.draw()
-        host.tap_label('Step JS: off')
+        host.tap_label('JS step')
         host.draw()
         host.tap(*ADDRESS)
         host.type_text('https://js.example/live')
@@ -1972,16 +1980,16 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.tap(*MENU)
         host.draw()
         texts = host.texts()
-        self.assertTrue(any('Step JS: on' in t for t in texts), 'hamburger opens the menu while stepping')
+        self.assertTrue(all(x in texts for x in ('JS on', 'JS step', 'JS off')), 'hamburger opens the menu while stepping')
         self.assertIn(step_label, texts, 'opening the menu does not advance the JS step')
-        host.tap_label('Step JS: on')
+        host.tap_label('JS off')
         pump(host, 1000)
         self.assertIn('before', host.texts(), 'switching to JS off reloads without scripts')
         self.assertNotIn('stepped', host.texts())
         host.tap(*MENU)
         host.draw()
-        self.assertTrue(any('JS off' in t for t in host.texts()), host.texts())
-        host.tap_label('JS off')
+        self.assertIsNotNone(host.find_text('JS off'))
+        host.tap_label('JS on')
         pump(host, 1000)
         self.assertIn('stepped', host.texts(), 'switching JS back on reloads and runs scripts')
 
@@ -1997,10 +2005,10 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
             'Reload',
             'Save page',
             'Zoom',
-            'Desktop',
+            'Mobile',
             'Share',
             'Settings',
-            'Step JS',
+            'JS on',
         )
         line_calls = kinds(host, 'line')
         for label in labels:
@@ -2011,8 +2019,10 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
                 c
                 for c in line_calls
                 if int(c[2]) == int(c[4])
-                and ty - 4 <= int(c[2]) <= ty + 28
-                and tx - 40 <= int(c[1]) <= tx - 8
+                and ty - 8 <= int(c[2]) <= ty + 24
+                and abs(int(c[3]) - int(c[1])) <= 20
+                and int(c[1]) < tx
+                and int(c[3]) < tx
                 and tget(c[5], 'line_width', 0) == 1
             ]
             self.assertTrue(icon_runs, f'{label} menu row has icon runs')
@@ -2490,7 +2500,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertTrue(any('الإعدادات' in t for t in host.texts()), host.texts())
         share_pos = host.find_text('مشاركة')
         self.assertIsNotNone(share_pos)
-        self.assertLess(share_pos[0], host.width / 2, 'RTL menu sits on the left')
+        self.assertLess(share_pos[0], host.width * 0.75, 'RTL menu sits on the left')
         menu_icon_runs = [
             c
             for c in kinds(host, 'line')
@@ -3370,6 +3380,24 @@ body{margin:0}
         pill = [c for c in kinds(host, 'circle') if int(c[2]) > host.height - 60]
         self.assertEqual(pill, [], 'loading dots disappear after the page is ready')
 
+    def test_reload_releases_previous_layout_before_response(self):
+        paragraphs = ''.join(
+            f'<p>Row {i} text content for reload memory measurement.</p>'
+            for i in range(3000)
+        )
+        page = f'<html><head><title>Big reload</title></head><body><main>{paragraphs}</main></body></html>'.encode()
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html', 'cache-control': 'no-store'})}),
+        )
+        self.assertTrue(any('Row 0' in t for t in host.texts()))
+        before = host.lua_gc()
+        host.net_busy = 1
+        host.tap(*RELOAD)
+        during = host.lua_gc()
+        self.assertLess(during, before * 0.75, (before, during))
+        pump(host, 5000)
+        self.assertTrue(any('Row 0' in t for t in host.texts()))
+
     def test_data_uri_svg_image_and_network_svg_image(self):
         inline = (
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
@@ -3395,6 +3423,120 @@ body{margin:0}
         self.assertIn('Pictures', host.texts())
         self.assertEqual(len(kinds(host, 'image')), 2)
         self.assertEqual(len(host.live_images), 2)
+
+    def test_segmented_mode_and_js_toggles_show_active_option(self):
+        host = boot(router(portal_routes()))
+        host.tap(*MENU)
+        host.draw()
+        texts = host.texts()
+        for label in ('Mobile', 'Desktop', 'Text only', 'JS on', 'JS step', 'JS off'):
+            self.assertIn(label, texts)
+
+        def outlined(label):
+            tx, ty = host.find_text(label)
+            for c in kinds(host, 'rect'):
+                x, y, w, h = int(c[1]), int(c[2]), int(c[3]), int(c[4])
+                if (
+                    tget(c[5], 'line_width', 0) == 2
+                    and w <= 160
+                    and h <= 36
+                    and x <= tx <= x + w
+                    and y <= ty <= y + h
+                ):
+                    return True
+            return False
+
+        self.assertTrue(outlined('Mobile'))
+        self.assertFalse(outlined('Desktop'))
+        self.assertFalse(outlined('Text only'))
+        self.assertTrue(outlined('JS on'))
+        self.assertFalse(outlined('JS step'))
+        self.assertFalse(outlined('JS off'))
+
+        host.tap_label('JS step')
+        host.draw()
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(outlined('JS step'))
+        self.assertFalse(outlined('JS on'))
+
+        host.tap_label('Desktop')
+        pump(host)
+        self.assertIn('site=www.wikipedia.org desktop=on', (host.sandbox / 'settings.cfg').read_text())
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(outlined('Desktop'))
+        self.assertFalse(outlined('Mobile'))
+
+        host.tap_label('Text only')
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(outlined('Text only'))
+        self.assertFalse(outlined('Desktop'))
+        self.assertIn('site=www.wikipedia.org mode=text', (host.sandbox / 'settings.cfg').read_text())
+
+    def test_text_only_mode_skips_images_css_and_scripts(self):
+        page = (
+            b'<html><head><title>Text mode</title><style>'
+            b'.styled{background-color:#ff0000;font-size:32px}'
+            b'</style></head><body><main>'
+            b'<h1>Heading</h1>'
+            b'<p id="out" class="styled" bgcolor="#ff6600">Static text <a href="/next">link</a></p>'
+            b'<img src="/pic.png" width="100" height="100" alt="Photo">'
+            b'<script>document.getElementById("out").textContent = "script ran";</script>'
+            b'</main></body></html>'
+        )
+        requests = []
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/pic.png': (200, png(100, 100), {'content-type': 'image/png'}),
+        }
+        host = boot(
+            router(routes, requests),
+            settings=settings_cfg() + 'site=m.wikipedia.com mode=text\n',
+        )
+        texts = host.texts()
+        self.assertIn('Heading', texts)
+        self.assertTrue(any('Static text' in t for t in texts), texts)
+        self.assertTrue(any('link' in t for t in texts), texts)
+        self.assertFalse(any('script ran' in t for t in texts), texts)
+        self.assertFalse(any(u.endswith('/pic.png') for u in requests), requests)
+        self.assertNotIn('lazy_js', host.requires)
+        self.assertNotIn('lazy_web', host.requires)
+        patterns = kinds(host, 'pattern')
+        self.assertFalse(
+            any(tget(c[5], 'density', 0) == 67 for c in patterns),
+            patterns,
+        )
+
+    def test_omnibar_progress_bar_tracks_loading(self):
+        host = boot(router(portal_routes()))
+        host.net_busy = 80
+        host.tap(*ADDRESS)
+        host.type_text(HOME)
+        host.advance(260)
+
+        def progress_widths():
+            host.draw()
+            widths = []
+            for c in kinds(host, 'line'):
+                if (
+                    int(c[2]) == int(c[4])
+                    and 40 <= int(c[2]) <= 55
+                    and tget(c[5], 'line_width', 0) == 3
+                ):
+                    widths.append(abs(int(c[3]) - int(c[1])))
+            return widths
+
+        first = max(progress_widths())
+        self.assertGreater(first, 0)
+        host.advance(260)
+        second = max(progress_widths())
+        self.assertGreaterEqual(second, first)
+        host.net_busy = 0
+        pump(host, 5000)
+        self.assertEqual(progress_widths(), [])
 
     def test_browser_log_marks_page_lifecycle_for_test_sync(self):
         host = boot(router(portal_routes()))

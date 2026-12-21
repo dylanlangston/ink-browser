@@ -65,16 +65,21 @@ link.title	Łącze
 menu.add_bookmark	Dodaj zakładkę
 menu.bookmarks	Zakładki
 menu.close_settings	Zamknij ustawienia
+menu.desktop	Komputer
 menu.desktop_off	Strona komputerowa: wył.
 menu.desktop_on	Strona komputerowa: wł.
 menu.history	Historia
 menu.home	Strona główna
 menu.js_off	JS wyłączony
+menu.js_on	JS włączony
+menu.js_step	JS krok
+menu.mobile	Komórka
 menu.reload	Odśwież
 menu.save_page	Zapisz stronę
 menu.share	Udostępnij
 menu.step_off	Krok JS: wył.
 menu.step_on	Krok JS: wł.
+menu.text_only	Tylko tekst
 menu.zoom	Powiększenie: {percent}%
 nav.auth	Błędna nazwa użytkownika lub hasło
 nav.back	Wstecz

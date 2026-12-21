@@ -65,16 +65,21 @@ link.title	Koppeling
 menu.add_bookmark	Bladwijzer toevoegen
 menu.bookmarks	Bladwijzers
 menu.close_settings	Instellingen sluiten
+menu.desktop	Desktop
 menu.desktop_off	Desktopsite: uit
 menu.desktop_on	Desktopsite: aan
 menu.history	Geschiedenis
 menu.home	Start
 menu.js_off	JS uit
+menu.js_on	JS aan
+menu.js_step	JS stap
+menu.mobile	Mobiel
 menu.reload	Herladen
 menu.save_page	Pagina opslaan
 menu.share	Delen
 menu.step_off	JS-stap: uit
 menu.step_on	JS-stap: aan
+menu.text_only	Alleen tekst
 menu.zoom	Zoomen: {percent}%
 nav.auth	Gebruikersnaam of wachtwoord onjuist
 nav.back	Terug

@@ -65,16 +65,21 @@ link.title	Pautan
 menu.add_bookmark	Tambah penanda buku
 menu.bookmarks	Penanda buku
 menu.close_settings	Tutup tetapan
+menu.desktop	Desktop
 menu.desktop_off	Laman desktop: mati
 menu.desktop_on	Laman desktop: hidup
 menu.history	Sejarah
 menu.home	Utama
 menu.js_off	JS dimatikan
+menu.js_on	JS hidup
+menu.js_step	JS langkah
+menu.mobile	Mudah alih
 menu.reload	Muat semula
 menu.save_page	Simpan halaman
 menu.share	Kongsi
 menu.step_off	Langkah JS: mati
 menu.step_on	Langkah JS: hidup
+menu.text_only	Teks sahaja
 menu.zoom	Zum: {percent}%
 nav.auth	Nama pengguna atau kata laluan salah
 nav.back	Kembali

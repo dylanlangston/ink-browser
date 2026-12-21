@@ -155,6 +155,16 @@ local function draw_top(g, fonts)
   end
   g:text(text_x, py + math.floor((ph - (small.line_height or 20)) / 2) + 1, shown, opts_for(small))
   Icons.refresh(g, btn_x + 21, py + radius, loading)
+  if loading then
+    local track_x = px + 16
+    local track_w = pw - 32
+    local track_y = py + ph - 7
+    g:line(track_x, track_y, track_x + track_w, track_y, { line_width = 1 })
+    local fill_w = Loading.bar_width(track_w, S.load_progress)
+    if fill_w > 0 then
+      g:line(track_x, track_y, track_x + fill_w, track_y, { line_width = 3 })
+    end
+  end
   S.hits[#S.hits + 1] = {
     x = px,
     y = 6,
@@ -195,6 +205,16 @@ local function draw_top(g, fonts)
   }
   g:line(0, h - 2, w, h - 2, { line_width = 1 })
   g:line(0, h - 1, w, h - 1, { line_width = 1 })
+end
+
+local function segment_widths(small, segments)
+  local widths, total = {}, 0
+  for i, segment in ipairs(segments) do
+    local width = Text.width(small, segment.label) + 20
+    widths[i] = width
+    total = total + width
+  end
+  return widths, total
 end
 
 local function draw_menu(g, fonts)
@@ -255,10 +275,30 @@ local function draw_menu(g, fonts)
     },
     {
       icon = 'desktop',
-      label = Browser.desktop_enabled() and T('menu.desktop_on') or T('menu.desktop_off'),
-      fn = function()
-        Browser.toggle_desktop()
-      end,
+      active = Browser.site_mode(),
+      segments = {
+        {
+          value = 'mobile',
+          label = T('menu.mobile'),
+          fn = function()
+            Browser.set_site_mode('mobile')
+          end,
+        },
+        {
+          value = 'desktop',
+          label = T('menu.desktop'),
+          fn = function()
+            Browser.set_site_mode('desktop')
+          end,
+        },
+        {
+          value = 'text',
+          label = T('menu.text_only'),
+          fn = function()
+            Browser.set_site_mode('text')
+          end,
+        },
+      },
     },
     {
       icon = 'share',
@@ -280,10 +320,30 @@ local function draw_menu(g, fonts)
     },
     {
       icon = 'js',
-      label = S.js_off and T('menu.js_off') or (S.js_step and T('menu.step_on') or T('menu.step_off')),
-      fn = function()
-        Browser.toggle_js_step()
-      end,
+      active = Browser.js_mode(),
+      segments = {
+        {
+          value = 'on',
+          label = T('menu.js_on'),
+          fn = function()
+            Browser.set_js_mode('on')
+          end,
+        },
+        {
+          value = 'step',
+          label = T('menu.js_step'),
+          fn = function()
+            Browser.set_js_mode('step')
+          end,
+        },
+        {
+          value = 'off',
+          label = T('menu.js_off'),
+          fn = function()
+            Browser.set_js_mode('off')
+          end,
+        },
+      },
     },
   }
   if S.doc and not S.loading and not S.settings_open and S.url and S.url ~= '' then
@@ -299,7 +359,13 @@ local function draw_menu(g, fonts)
   local row_h, max_w = 42, 208
   local icon_inset, right_pad = 42, 14
   for _, item in ipairs(items) do
-    local width = Text.width(small, item.label) + icon_inset + right_pad
+    local width
+    if item.segments then
+      local _, total = segment_widths(small, item.segments)
+      width = icon_inset + total + right_pad
+    else
+      width = Text.width(small, item.label) + icon_inset + right_pad
+    end
     if width > max_w then
       max_w = width
     end
@@ -311,24 +377,61 @@ local function draw_menu(g, fonts)
   g:rect(px, py, pw, ph, { radius = 8, line_width = Widgets.LINE })
   for i, item in ipairs(items) do
     local y = py + 4 + (i - 1) * row_h
-    local label = Text.short(small, item.label, math.max(40, pw - icon_inset - right_pad))
     local icon = item.icon and type(S.icons) == 'table' and S.icons[item.icon] or nil
     if icon then
       local ix = S.rtl and (px + pw - 12 - Icons.SIZE) or (px + 12)
       Icons.draw(g, icon, ix, y + math.floor((row_h - Icons.SIZE) / 2))
     end
-    local tx = S.rtl and (px + pw - icon_inset - Text.width(small, label)) or (px + icon_inset)
-    g:text(tx, y + 10, label, opts_for(small))
+    if item.segments then
+      local widths, total = segment_widths(small, item.segments)
+      local area_x = S.rtl and (px + right_pad) or (px + icon_inset)
+      local area_w = pw - icon_inset - right_pad
+      local sx = area_x + math.max(0, math.floor((area_w - total) / 2))
+      local seg_h = 30
+      local sy = y + math.floor((row_h - seg_h) / 2)
+      local seg_lh = small.line_height or 20
+      g:rect(sx, sy, total, seg_h, { radius = 6, line_width = 1 })
+      local cx = sx
+      for j, segment in ipairs(item.segments) do
+        local sw = widths[j]
+        local active = segment.value == item.active
+        if active then
+          Widgets.shade(g, cx + 2, sy + 2, sw - 4, seg_h - 4, 20)
+          g:rect(cx + 1, sy + 1, sw - 2, seg_h - 2, { radius = 5, line_width = 2 })
+        elseif j > 1 then
+          g:line(cx, sy + 4, cx, sy + seg_h - 4, { line_width = 1 })
+        end
+        local tw = Text.width(small, segment.label)
+        local tx = cx + math.floor((sw - tw) / 2)
+        local ty = sy + math.floor((seg_h - seg_lh) / 2) + 1
+        if active then
+          g:rect(tx - 3, ty - 2, tw + 6, seg_lh + 4, { radius = 3, fill = true, color = 0 })
+        end
+        g:text(tx, ty, segment.label, opts_for(small))
+        S.hits[#S.hits + 1] = {
+          x = cx,
+          y = sy,
+          w = sw,
+          h = seg_h,
+          action = segment.fn,
+        }
+        cx = cx + sw
+      end
+    else
+      local label = Text.short(small, item.label, math.max(40, pw - icon_inset - right_pad))
+      local tx = S.rtl and (px + pw - icon_inset - Text.width(small, label)) or (px + icon_inset)
+      g:text(tx, y + 10, label, opts_for(small))
+      S.hits[#S.hits + 1] = {
+        x = px,
+        y = y,
+        w = pw,
+        h = row_h,
+        action = item.fn,
+      }
+    end
     if i < #items then
       g:line(px + 10, y + row_h, px + pw - 10, y + row_h, { line_width = 1 })
     end
-    S.hits[#S.hits + 1] = {
-      x = px,
-      y = y,
-      w = pw,
-      h = row_h,
-      action = item.fn,
-    }
   end
 end
 

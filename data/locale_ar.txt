@@ -65,16 +65,21 @@ link.title	رابط
 menu.add_bookmark	إضافة إشارة مرجعية
 menu.bookmarks	الإشارات المرجعية
 menu.close_settings	إغلاق الإعدادات
+menu.desktop	سطح المكتب
 menu.desktop_off	موقع سطح المكتب: متوقف
 menu.desktop_on	موقع سطح المكتب: مفعّل
 menu.history	السجل
 menu.home	الصفحة الرئيسية
 menu.js_off	JS متوقف
+menu.js_on	JS قيد التشغيل
+menu.js_step	JS خطوة
+menu.mobile	هاتف
 menu.reload	إعادة التحميل
 menu.save_page	حفظ الصفحة
 menu.share	مشاركة
 menu.step_off	خطوة JS: متوقفة
 menu.step_on	خطوة JS: مفعّلة
+menu.text_only	نص فقط
 menu.zoom	التكبير: {percent}%
 nav.auth	اسم المستخدم أو كلمة المرور غير صحيحة
 nav.back	رجوع

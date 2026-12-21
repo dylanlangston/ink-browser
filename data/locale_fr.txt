@@ -65,16 +65,21 @@ link.title	Lien
 menu.add_bookmark	Ajouter un signet
 menu.bookmarks	Signets
 menu.close_settings	Fermer les paramètres
+menu.desktop	Bureau
 menu.desktop_off	Site bureau : désactivé
 menu.desktop_on	Site bureau : activé
 menu.history	Historique
 menu.home	Accueil
 menu.js_off	JS désactivé
+menu.js_on	JS activé
+menu.js_step	JS pas à pas
+menu.mobile	Mobile
 menu.reload	Recharger
 menu.save_page	Enregistrer la page
 menu.share	Partager
 menu.step_off	Étape JS : désactivée
 menu.step_on	Étape JS : activée
+menu.text_only	Texte seul
 menu.zoom	Zoom : {percent}%
 nav.auth	Nom d'utilisateur ou mot de passe incorrect
 nav.back	Retour

@@ -376,12 +376,17 @@ class Host:
         self.L.execute('package = nil; io = nil; os = nil')
         self.L.execute(f"ctx.i18n.locale = {locale!r}")
         self.L.execute(f"dofile([[{(self.app / ENTRY).as_posix()}]])")
+        self._gc = self.L.eval('collectgarbage')
         self.L.execute('load = nil; loadstring = nil; collectgarbage = nil; debug = nil; dofile = nil')
         self.g.on_load(self.g.ctx)
         self._draw = self.L.eval('function() calls = {}; on_draw(ctx, g); return calls end')
         self._fire = self.L.eval('function(t) on_input(ctx, t) end')
         self._leave = self.L.eval('function() on_leave() end')
         self.draw()
+
+    def lua_gc(self):
+        self._gc(b'collect')
+        return float(self._gc(b'count')) * 1024
 
     def require_source(self, name):
         name = text(name)

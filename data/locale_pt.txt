@@ -65,16 +65,21 @@ link.title	Ligação
 menu.add_bookmark	Adicionar favorito
 menu.bookmarks	Favoritos
 menu.close_settings	Fechar configurações
+menu.desktop	Computador
 menu.desktop_off	Site para computador: desativado
 menu.desktop_on	Site para computador: ativado
 menu.history	Histórico
 menu.home	Início
 menu.js_off	JS desativado
+menu.js_on	JS ligado
+menu.js_step	JS passo
+menu.mobile	Móvel
 menu.reload	Recarregar
 menu.save_page	Salvar página
 menu.share	Compartilhar
 menu.step_off	Passo JS: desativado
 menu.step_on	Passo JS: ativado
+menu.text_only	Só texto
 menu.zoom	Ampliação: {percent}%
 nav.auth	Usuário ou senha incorretos
 nav.back	Voltar

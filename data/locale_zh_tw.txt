@@ -65,16 +65,21 @@ link.title	連結
 menu.add_bookmark	新增書籤
 menu.bookmarks	書籤
 menu.close_settings	關閉設定
+menu.desktop	桌面版
 menu.desktop_off	桌面版網站：關閉
 menu.desktop_on	桌面版網站：開啟
 menu.history	歷史記錄
 menu.home	首頁
 menu.js_off	JS 關閉
+menu.js_on	JS 開
+menu.js_step	JS 單步
+menu.mobile	手機版
 menu.reload	重新載入
 menu.save_page	儲存頁面
 menu.share	分享
 menu.step_off	JS 步進：關閉
 menu.step_on	JS 步進：開啟
+menu.text_only	僅文字
 menu.zoom	縮放：{percent}%
 nav.auth	使用者名稱或密碼錯誤
 nav.back	返回

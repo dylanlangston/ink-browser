@@ -65,16 +65,21 @@ link.title	链接
 menu.add_bookmark	添加书签
 menu.bookmarks	书签
 menu.close_settings	关闭设置
+menu.desktop	桌面版
 menu.desktop_off	桌面版网站：关闭
 menu.desktop_on	桌面版网站：开启
 menu.history	历史记录
 menu.home	主页
 menu.js_off	JS 关闭
+menu.js_on	JS 开
+menu.js_step	JS 单步
+menu.mobile	手机版
 menu.reload	重新加载
 menu.save_page	保存页面
 menu.share	分享
 menu.step_off	JS 步进：关闭
 menu.step_on	JS 步进：开启
+menu.text_only	仅文本
 menu.zoom	缩放：{percent}%
 nav.auth	用户名或密码错误
 nav.back	返回

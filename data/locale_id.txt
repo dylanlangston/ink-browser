@@ -65,16 +65,21 @@ link.title	Tautan
 menu.add_bookmark	Tambah markah
 menu.bookmarks	Markah
 menu.close_settings	Tutup pengaturan
+menu.desktop	Desktop
 menu.desktop_off	Situs desktop: nonaktif
 menu.desktop_on	Situs desktop: aktif
 menu.history	Riwayat
 menu.home	Beranda
 menu.js_off	JS nonaktif
+menu.js_on	JS aktif
+menu.js_step	JS langkah
+menu.mobile	Seluler
 menu.reload	Muat ulang
 menu.save_page	Simpan halaman
 menu.share	Bagikan
 menu.step_off	Langkah JS: nonaktif
 menu.step_on	Langkah JS: aktif
+menu.text_only	Hanya teks
 menu.zoom	Perbesaran: {percent}%
 nav.auth	Nama pengguna atau kata sandi salah
 nav.back	Kembali

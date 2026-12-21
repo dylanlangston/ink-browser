@@ -8,6 +8,13 @@ eq(Loading.label('Loading…', 0), 'Loading.', 'loading label strips ellipsis')
 eq(Loading.label('Loading…', 1), 'Loading..', 'loading label adds two dots')
 eq(Loading.label('Loading…', 2), 'Loading...', 'loading label adds three dots')
 eq(Loading.label('Cargando', 0), 'Cargando.', 'loading label works without ellipsis')
+eq(Loading.progress(-5), 0, 'progress clamps low')
+eq(Loading.progress(55.4), 55, 'progress rounds')
+eq(Loading.progress(150), 100, 'progress clamps high')
+eq(Loading.progress('bad'), 0, 'invalid progress is zero')
+eq(Loading.bar_width(320, 50), 160, 'bar width is half at 50 percent')
+eq(Loading.bar_width(320, 100), 320, 'bar width reaches track at 100 percent')
+eq(Loading.bar_width(320, 0), 0, 'bar width is zero at 0 percent')
 
 local calls = {}
 local g = {

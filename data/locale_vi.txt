@@ -65,16 +65,21 @@ link.title	Liên kết
 menu.add_bookmark	Thêm dấu trang
 menu.bookmarks	Dấu trang
 menu.close_settings	Đóng cài đặt
+menu.desktop	Máy tính
 menu.desktop_off	Trang dành cho máy tính: tắt
 menu.desktop_on	Trang dành cho máy tính: bật
 menu.history	Lịch sử
 menu.home	Trang chủ
 menu.js_off	JS tắt
+menu.js_on	JS bật
+menu.js_step	JS từng bước
+menu.mobile	Di động
 menu.reload	Tải lại
 menu.save_page	Lưu trang
 menu.share	Chia sẻ
 menu.step_off	Bước JS: tắt
 menu.step_on	Bước JS: bật
+menu.text_only	Chỉ văn bản
 menu.zoom	Thu phóng: {percent}%
 nav.auth	Sai tên người dùng hoặc mật khẩu
 nav.back	Quay lại

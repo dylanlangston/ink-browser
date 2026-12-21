@@ -65,16 +65,21 @@ link.title	Hivatkozás
 menu.add_bookmark	Könyvjelző hozzáadása
 menu.bookmarks	Könyvjelzők
 menu.close_settings	Beállítások bezárása
+menu.desktop	Asztali
 menu.desktop_off	Asztali webhely: kikapcsolva
 menu.desktop_on	Asztali webhely: bekapcsolva
 menu.history	Előzmények
 menu.home	Kezdőlap
 menu.js_off	JS kikapcsolva
+menu.js_on	JS be
+menu.js_step	JS lépés
+menu.mobile	Mobil
 menu.reload	Újratöltés
 menu.save_page	Oldal mentése
 menu.share	Megosztás
 menu.step_off	JS-lépés: kikapcsolva
 menu.step_on	JS-lépés: bekapcsolva
+menu.text_only	Csak szöveg
 menu.zoom	Nagyítás: {percent}%
 nav.auth	Hibás felhasználónév vagy jelszó
 nav.back	Vissza

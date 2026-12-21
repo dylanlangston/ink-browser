@@ -9,7 +9,7 @@ local ExternalCSS = {}
 ExternalCSS.MAX_LINKS = 4
 ExternalCSS.MAX_SHEET_BYTES = 131072
 ExternalCSS.MAX_TOTAL_BYTES = 262144
-ExternalCSS.MAX_SCAN_BYTES = 131072
+ExternalCSS.MAX_SCAN_BYTES = 32768
 
 local function parse_attrs(raw)
   local attrs = {}
@@ -58,12 +58,12 @@ function ExternalCSS.links(ctx, filename, base, opts)
   opts = opts or {}
   local max_bytes = opts.max_bytes or ExternalCSS.MAX_SCAN_BYTES
   local max_links = opts.max_links or ExternalCSS.MAX_LINKS
-  local reader = Stream.reader(ctx, filename, { chunk = 32768 })
+  local reader = Stream.reader(ctx, filename, { chunk = 8192 })
   local links, seen = {}, {}
   local buf, scanned = '', 0
   while scanned < max_bytes and #links < max_links do
     Async.checkpoint()
-    local chunk = reader:read(math.min(32768, max_bytes - scanned))
+    local chunk = reader:read(math.min(8192, max_bytes - scanned))
     if not chunk then
       break
     end

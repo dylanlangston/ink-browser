@@ -17,19 +17,20 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    │    Downloads.save ──► d_<n>.tmp copied in 32 KB chunks to a sanitized
    │    name in ctx.files; temp and partial destinations cleaned on error/cancel
    │
-   ├─ if HTML <= 512 KB:
+   ├─ if HTML <= 512 KB and host mode is not Text only:
    │    linked stylesheets: up to 4 fetched via saved-file network path
    │    (128 KB each / 256 KB total), media-matched to the page viewport
    │
-   ├─ if HTML <= 512 KB and contains <script>:
+   ├─ if HTML <= 192 KB, mode is not Text only, and page contains <script>:
    │    DOM.build ──► JSVM (bytecode compile + sliced execution)
    │       ├─ inline scripts, modules + adblock-filtered external scripts
    │       ├─ modern JS subset, async/await, modules + DOM APIs/events/forms
    │       ├─ WebState storage/cookies/cache/charset + fetch/XHR
    │       └─ mutated DOM serialized back to HTML
    │
-   ├─ else if HTML <= 512 KB and a <style> block uses CSS box/table/
-   │    position/flex/grid rules:
+   ├─ else if HTML <= 512 KB, mode is not Text only, no scripts ran/failed,
+   │    not a scripted page over the 192 KB cap, and a <style> block uses CSS
+   │    box/table/position/flex/grid rules:
    │    DOM.build ──► CSSLayout.build
    │       ├─ CSS style tree (cascade, shorthands, units, error recovery)
    │       ├─ CSS2 box/table/position/float + flex/grid/masonry layout
@@ -38,6 +39,7 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    ▼
 Parser.parse (streaming fallback)
    ├─ prescan: collect <style> blocks, linked stylesheets + detect <main>
+   │    (skipped with images and rich formatting in Text-only mode)
    ├─ Tokenizer.run: streaming tokens in 32 KB buffers
    ├─ Adblock.match / Adblock.hidden: skip ad images and ad containers
    ├─ CSS.decls: shared selector engine + small media-aware stylesheet cascade
@@ -66,12 +68,12 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   (including progressive partial-layout publication), external script and
   ES-module downloads, async VM execution, JS timers/stepping, 260 ms
   loading-dot animation scheduling/stop, DOM re-renders, per-site
-  zoom/desktop toggles (desktop pages use a 1024px
-  virtual viewport, capped at 2048px of rich CSS content before scaling),
+  zoom and display-mode toggles (Mobile 480px, Desktop with a 1024px virtual
+  viewport capped at 2048px of rich CSS content before scaling, or Text only),
   persistent History screen actions, **Add bookmark**/**Bookmarks** screen
-  actions, link share actions, language/theme/JS-mode (normal, single-step,
-  JS-off) cycling and diagnostics actions
-  (log export/clear, HTTP cache clear and stats). **`src/history.lua`** owns
+  actions, link share actions, loading progress stages (omnibar track/fill in
+  `S.load_progress`), language/theme/JS-mode (on, single-step, off) controls
+  and diagnostics actions (log export/clear, HTTP cache clear and stats). **`src/history.lua`** owns
   the bounded `history.txt` store in `ctx.files` (100 entries / 32 KB, newest
   first, deduplicated URLs, field escaping); **`src/ui/history.lua`** draws its
   scrollable screen. **`src/bookmarks.lua`** owns the matching bounded
@@ -81,8 +83,9 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/settings.lua`** loads/saves app settings (`home`, `engine`, bounded
   custom search engines with `{query}`/`%s` URL templates, `adblock`,
   `adblock_url`, bounded `adblock_blacklist`/`adblock_whitelist` entries,
-  `lang`, `theme`, `log`, `startup`) plus bounded per-host zoom and desktop-site
-  preferences. Custom engines are capped at 8, name-deduplicated, persisted
+  `lang`, `theme`, `log`, `startup`) plus bounded per-host zoom and display-mode
+  preferences (`desktop=on` for Desktop, `mode=text` for Text only, with legacy
+  `desktop=on` parsing). Custom engines are capped at 8, name-deduplicated, persisted
   as `custom_engine=<id>\t<name>\t<url>` and searched with percent-encoded
   queries; the Search engine screen scrolls when engine rows overflow. **`src/zoom.lua`** builds bounded scaled font roles for
   100/125/150% zoom, with a guarded fallback to built-in fonts and per-role
@@ -229,7 +232,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a compact entry chunk (`build/index.lua`, ~244 KB minified)
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~250 KB minified)
 plus on-demand modules: `build/lazy_web.lua` containing the rich CSS pipeline
 (`css_media`, `css_values`, `css_color`, `css_style`, `css_inline`, `css_flex`,
 `css_grid`, `css_box`, `css_paint`, `css_layout`) and SVG/PNG CSS image decoders,
@@ -289,13 +292,17 @@ links and image/control hit regions by `S.scroll_x`; fixed ops stay anchored.
 
 The rich path is selected only for pages up to 512 KB whose `<style>` block
 uses a CSS box/table/position/background property (or whose inline style uses
-`float`/`position`); normal, scripted and large pages keep the streaming text
-renderer. Linked stylesheets are fetched for pages up to 512 KB (up to 4
-sheets, 128 KB each, 256 KB total) and applied in document order by both
-renderers; width/height/orientation/device-pixel-ratio and optional
+`float`/`position`), outside Text-only mode and excluding pages with scripts
+over the 192 KB scripted-page cap or script paths that failed; normal, scripted
+and large pages keep the streaming text renderer. Linked stylesheets are
+fetched for pages up to 512 KB outside Text-only mode (up to 4 sheets, 128 KB
+each, 256 KB total) and applied in document order by both renderers;
+width/height/orientation/device-pixel-ratio and optional
 prefers-color-scheme media queries are evaluated against the current viewport.
 Streaming CSS also applies `display: block`, `text-decoration`, viewport media
-rules, relative `pt`/`%` font sizes and selected `<option>` labels.
+rules, relative `pt`/`%` font sizes and selected `<option>` labels; Text-only
+skips all CSS prescan/parsing, inline backgrounds and images while retaining
+headings, text, links, lists and forms.
 
 - **Viewport and scaling:** layout starts from the 480 px device width (the
   content area is 480×736 below the 64 px top bar). If fixed content plus its
@@ -384,17 +391,22 @@ rules, relative `pt`/`%` font sizes and selected `<option>` labels.
   skip only the 2 px placeholder filter.
 - CSS is evaluated in a prescan so styles that appear after `<main>` (common
   in server-rendered portals) still apply to elements earlier in the document.
-- Pages with scripts use the DOM path only up to 512 KB; larger pages keep the
-  fast streaming path. Script caps: 192 KB per script, 12 scripts and 200 KB
-  total per page, 80k bytecode instructions compiled, 1M VM steps per script,
-  400 timer callbacks and 256 DOM re-renders. DOM pages use the bounded
-  builder (3500 nodes, 128 KB text) and support storage/cookies/cache/charset
-  plus fetch/XHR through the same sliced task and re-render lifecycle.
+- Pages with scripts use the DOM path only up to 192 KB; larger pages keep the
+  fast streaming path and skip rich CSS, so dense scripted pages do not hold
+  DOM/runtime/layout allocations together. Script caps: 192 KB per script, 12
+  scripts and 200 KB total per page, 80k bytecode instructions compiled, 1M VM
+  steps per script, 400 timer callbacks and 256 DOM re-renders. DOM pages use
+  the bounded builder (3500 nodes, 128 KB text) and support
+  storage/cookies/cache/charset plus fetch/XHR through the same sliced task and
+  re-render lifecycle. Text-only mode skips linked stylesheets, scripts, CSS
+  parsing/formatting, rich layout and images, keeping basic text/links/forms.
   Streaming pages emit throttled `on_progress` snapshots (browser snapshots
   after 48 new lines or 250 ms, parser callback cap 64 per page) while parsing
   so `S.doc` paints partial content before `page: ready` without exhausting
-  memory on long documents.
-  Desktop-site documents record `viewport_w` (1024px, or up to
+  memory on long documents; `S.load_progress` drives the omnibar track/fill.
+  Reloading drops `previous.doc` before fetching and parsing, so the old layout
+  is collectable while the new page loads.
+  Desktop-mode documents record `viewport_w` (1024px, or up to
   2048px for overflowed rich CSS) and are panned with `S.scroll_x`; rich layout
   keeps content at scale 1 up to the cap instead of shrinking to 480px.
 - Rich CSS layout uses the bounded DOM builder (3500 nodes, 128 KB text) and

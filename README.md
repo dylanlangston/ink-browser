@@ -24,10 +24,10 @@ fixtures remain for deterministic unit/UI edge-case tests).
 |  |  |  |
 |---|---|---|
 | <img src="screenshots/03-article-history.png" width="160" alt="Article features and links"><br>Long articles | <img src="screenshots/05-dark-mode.png" width="160" alt="Dark mode"><br>Dark mode | <img src="screenshots/06-acid3.png" width="160" alt="Acid3 test page running in Ink Browser"><br>Acid3 |
-| <img src="screenshots/07-javascript.png" width="160" alt="A scripted page changed by inline and external JavaScript"><br>Scripted page | <img src="screenshots/08-menu.png" width="160" alt="Open browser menu with Home, Reload and Step JS"><br>Menu | <img src="screenshots/09-menu-step-js-on.png" width="160" alt="Menu with Step JS enabled"><br>Step JS enabled |
+| <img src="screenshots/07-javascript.png" width="160" alt="A scripted page changed by inline and external JavaScript"><br>Scripted page | <img src="screenshots/08-menu.png" width="160" alt="Open browser menu with Home, Reload and JS modes"><br>Menu | <img src="screenshots/09-menu-step-js-on.png" width="160" alt="Menu with JS step enabled"><br>JS step enabled |
 | <img src="screenshots/10-js-step.png" width="160" alt="JavaScript single-step overlay"><br>JS stepping | <img src="screenshots/11-hackernews.png" width="160" alt="Hacker News front page"><br>Hacker News | <img src="screenshots/12-duckduckgo.png" width="160" alt="DuckDuckGo Lite search results"><br>DuckDuckGo Lite |
 | <img src="screenshots/13-settings.png" width="160" alt="Settings view with home page, adblock, theme, language and diagnostics"><br>Settings | <img src="screenshots/14-settings-engines.png" width="160" alt="Search engine submenu in Settings"><br>Search engine | <img src="screenshots/15-diagnostics.png" width="160" alt="Diagnostics view with log level, log path, HTTP cache, runtime images and performance rows"><br>Diagnostics |
-| <img src="screenshots/16-settings-fr-dark.png" width="160" alt="French localized settings in the dark theme override"><br>Localized + dark override | <img src="screenshots/17-desktop-site.png" width="160" alt="Wikipedia desktop Monobook skin loaded at the wide desktop viewport via Request desktop site"><br>Desktop site | <img src="screenshots/18-desktop-site-menu.png" width="160" alt="Menu showing Desktop site enabled"><br>Desktop site enabled |
+| <img src="screenshots/16-settings-fr-dark.png" width="160" alt="French localized settings in the dark theme override"><br>Localized + dark override | <img src="screenshots/17-desktop-site.png" width="160" alt="Wikipedia desktop Monobook skin loaded at the wide desktop viewport in Desktop mode"><br>Desktop mode | <img src="screenshots/18-desktop-site-menu.png" width="160" alt="Menu showing Desktop mode enabled"><br>Desktop mode enabled |
 | <img src="screenshots/14-acid1.png" width="160" alt="Acid1 CSS1 box, float and clear test rendered in monochrome"><br>Acid1 CSS1 test | <img src="screenshots/17-acid2.png" width="160" alt="Acid2 CSS2.1 smiley face test rendered in monochrome with Hello World text"><br>Acid2 CSS2.1 test | |
 
 | Browse and read | Search |
@@ -52,9 +52,12 @@ fixtures remain for deterministic unit/UI edge-case tests).
   plates behind text on halftone so glyphs stay legible, and submit inputs or
   `<button>` controls render as rounded buttons beside fields instead of
   underlined links. Pages with inline scripts use a bounded DOM bridge and
-  serialize back to the same layout path; script and rich-layout failures
-  release their page buffers and fall back to streaming layout instead of
-  failing the page.
+  serialize back to the same layout path (pages over 192 KB skip scripts and
+  rich CSS so very large scripted pages still stream inside the heap); script
+  and rich-layout failures release their page buffers and fall back to
+  streaming layout instead of failing the page. Reloading clears the previous
+  document before fetching and parsing so the old layout is not held alongside
+  the new one.
 - **A JavaScript subset and DOM**: a fast Lua bytecode compiler and resumable
   VM supports closures, prototypes, arrays, objects, strings, JSON, classes and
   inheritance, arrow functions, `let`/`const`, template literals, spread/rest,
@@ -119,19 +122,22 @@ fixtures remain for deterministic unit/UI edge-case tests).
   HTTP cache revalidation/freshness, and charset-aware response decoding.
 - **Navigation**: one minimal top bar with back/forward chevrons, a rounded
   URL pill with an in-pill stop/reload control, and a menu with
-  Home, History, Bookmarks, Add bookmark, Reload, Save page, Zoom, Desktop
-  site, Share, Settings and a **Step JS** mode toggle, each with a menu icon;
-  the JS toggle cycles normal JS, single-step and **JS off** (menu stays
-  usable while single-stepping). Share opens an on-screen alert with the
-  current URL and a scannable QR code. The address bar is an omnibar: it opens
-  a valid URL directly and falls back to the configured
-  search engine for ordinary words. Tap links to follow them, drag or swipe to
-  scroll (horizontally too on desktop-site pages), use the side buttons to page
-  up/down (left/up scrolls up, right/down scrolls down, including scrollable
-  Settings submenus), and use the host's back key or chevron for history.
-  While loading, the loading screen animates its ellipsis (`Loading.` /
-  `Loading..` / `Loading...`) and partial snapshots show a pulsing three-dot
-  pill until the page is ready, fails or stops.
+  Home, History, Bookmarks, Add bookmark, Reload, Save page, Zoom, a segmented
+  **Mobile / Desktop / Text only** display control, Share, Settings and a
+  segmented **JS on / JS step / JS off** control, each with a menu icon; the
+  active segment is shaded and outlined so the current mode is obvious, and
+  the menu stays usable while single-stepping. Share opens an on-screen alert
+  with the current URL and a scannable QR code. The address bar is an omnibar:
+  it opens a valid URL directly and falls back to the configured search engine
+  for ordinary words. Tap links to follow them, drag or swipe to scroll
+  (horizontally too on desktop pages), use the side buttons to page up/down
+  (left/up scrolls up, right/down scrolls down, including scrollable Settings
+  submenus), and use the host's back key or chevron for history. While loading,
+  the omnibar shows a progress track with a thickening fill that advances with
+  network, stylesheet, script and parser stages and creeps toward 90% until
+  ready; the loading screen animates its ellipsis (`Loading.` / `Loading..` /
+  `Loading...`) and partial snapshots show a pulsing three-dot pill until the
+  page is ready, fails or stops.
 - **Persistent history**: **Menu → History** opens a scrollable screen of
   recently visited pages, newest first, with a **Clear history** action and
   tap-to-reopen entries. History is saved on the SD card in
@@ -145,14 +151,18 @@ fixtures remain for deterministic unit/UI edge-case tests).
   screen where entries reopen on tap and each row has a **Remove** button to
   delete that bookmark individually; bookmarks are reloaded from the SD card
   on launch.
-- **Per-site zoom and desktop mode**: the menu's **Zoom** item cycles the
+- **Per-site zoom and display mode**: the menu's **Zoom** item cycles the
   current host through 100% / 125% / 150%, reflows the page, and remembers the
-  choice for that host. **Desktop site** toggles a desktop User-Agent and
-  reloads the page in a 1024px virtual desktop viewport instead of the 480px
-  mobile reflow: streaming text wraps at desktop width, rich CSS content can
-  extend to 2048px without shrink-to-fit scaling, and drag/swipe pans
-  horizontally and vertically. The preference is restored on later visits and
-  stored per host in `settings.cfg`.
+  choice for that host. The display control chooses **Mobile** (480px reflow),
+  **Desktop** (desktop User-Agent and 1024px virtual desktop viewport:
+  streaming text wraps at desktop width, rich CSS content can extend to 2048px
+  without shrink-to-fit scaling, and drag/swipe pans horizontally and
+  vertically), or **Text only** (a performance mode that reloads the host with
+  images, scripts, linked stylesheets, CSS formatting and rich layout disabled
+  while keeping headings, paragraphs, links, lists and forms). Preferences are
+  restored on later visits and stored per host in `settings.cfg` as `zoom=...`
+  with `desktop=on` for Desktop or `mode=text` for Text only; legacy
+  `desktop=on` entries still load as Desktop.
 - **Link actions**: long-pressing a link opens a small Link menu without
   following it; **Share link as QR** opens the same alert/QR flow for that link
   URL instead of the current page. Cancel, back or tapping outside closes the
@@ -204,7 +214,7 @@ fixtures remain for deterministic unit/UI edge-case tests).
   list**, **URL blacklist** and **URL whitelist** fields; each Settings and
   Ad blocking row has a monochrome icon loaded from the package DATA file
   `data/icons.tsv`. Settings, including the blocklist URL, explicit lists,
-  per-host zoom and desktop-site preferences, are saved in
+  per-host zoom and display-mode preferences, are saved in
   `/AppFiles/inkbrowser/settings.cfg` and restored on the next launch; the
   downloaded filter cache lives in `adblock.txt`.
 - **Localization and RTL**: all interface text comes from 24 locale catalogs
@@ -301,12 +311,12 @@ fixtures remain for deterministic unit/UI edge-case tests).
   the face stays legible on 1-bit e-ink screens. Pixel-exact browser chrome,
   font rasterization, reference 531x501 scaling and native form widgets are not
   attempted; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#rich-css-layout).
-- The **Step JS** menu item cycles three modes in real time: normal JS,
-  single-step (pauses before each bytecode instruction and advances one per page
-  tap, while the top bar and menu remain usable), and **JS off** (skips inline
-  and external scripts). Crossing the JS-off boundary reloads the current page
-  so the mode takes effect immediately. Single-step is meant for debugging
-  small pages.
+- The **JS on / JS step / JS off** segmented control switches modes in real
+  time: normal JS, single-step (pauses before each bytecode instruction and
+  advances one per page tap, while the top bar and menu remain usable), and
+  **JS off** (skips inline and external scripts). Crossing the JS-off boundary
+  reloads the current page so the mode takes effect immediately. Single-step is
+  meant for debugging small pages.
 - No cookie/auth management UI yet (cookies and persisted Web Storage work in
   page scripts; the network layer supports basic auth headers).
 - **Ad blocking is a bounded filter engine, not a full EasyList

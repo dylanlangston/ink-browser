@@ -65,16 +65,21 @@ link.title	Bağlantı
 menu.add_bookmark	Yer imi ekle
 menu.bookmarks	Yer imleri
 menu.close_settings	Ayarları kapat
+menu.desktop	Masaüstü
 menu.desktop_off	Masaüstü sitesi: kapalı
 menu.desktop_on	Masaüstü sitesi: açık
 menu.history	Geçmiş
 menu.home	Ana sayfa
 menu.js_off	JS kapalı
+menu.js_on	JS açık
+menu.js_step	JS adımlı
+menu.mobile	Mobil
 menu.reload	Yeniden yükle
 menu.save_page	Sayfayı kaydet
 menu.share	Paylaş
 menu.step_off	JS adımı: kapalı
 menu.step_on	JS adımı: açık
+menu.text_only	Yalnız metin
 menu.zoom	Yakınlaştır: {percent}%
 nav.auth	Kullanıcı adı veya parola yanlış
 nav.back	Geri

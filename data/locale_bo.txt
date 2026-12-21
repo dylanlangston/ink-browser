@@ -65,16 +65,21 @@ link.title	སྦྲེལ་ཐག
 menu.add_bookmark	དྲན་རོགས་སྤར་བ།
 menu.bookmarks	དྲན་རོགས།
 menu.close_settings	སྒྲིག་བཀོད་ཁ་བརྒྱབ།
+menu.desktop	Desktop
 menu.desktop_off	ཁྲི་སྟེང་དྲ་ཚིགས།: ཁ་ཕྱེ་མེད།
 menu.desktop_on	ཁྲི་སྟེང་དྲ་ཚིགས།: ཁ་ཕྱེ་ཡོད།
 menu.history	ལོ་རྒྱུས།
 menu.home	གཙོ་ངོས།
 menu.js_off	JS ཁ་ཕྱེ་མེད།
+menu.js_on	JS on
+menu.js_step	JS step
+menu.mobile	Mobile
 menu.reload	ཡང་བསྐྱར་འགུགས།
 menu.save_page	དྲ་ངོས་ཉར་བཞག
 menu.share	བགོ་བཤའ།
 menu.step_off	JS གོམ་པ།: ཁ་ཕྱེ་མེད།
 menu.step_on	JS གོམ་པ།: ཁ་ཕྱེ་ཡོད།
+menu.text_only	Text only
 menu.zoom	ཆེ་ཆུང་: {percent}%
 nav.auth	ལག་ཁྱེར་མིང་དང་གསང་ཚིག་ནོར་འཁྲུལ།
 nav.back	ཕྱིར།

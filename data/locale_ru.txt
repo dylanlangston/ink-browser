@@ -65,16 +65,21 @@ link.title	Ссылка
 menu.add_bookmark	Добавить закладку
 menu.bookmarks	Закладки
 menu.close_settings	Закрыть настройки
+menu.desktop	Компьютер
 menu.desktop_off	Полная версия: выкл.
 menu.desktop_on	Полная версия: вкл.
 menu.history	История
 menu.home	Главная
 menu.js_off	JS выкл.
+menu.js_on	JS вкл
+menu.js_step	JS шаг
+menu.mobile	Мобильный
 menu.reload	Обновить
 menu.save_page	Сохранить страницу
 menu.share	Поделиться
 menu.step_off	Шаг JS: выкл.
 menu.step_on	Шаг JS: вкл.
+menu.text_only	Только текст
 menu.zoom	Масштаб: {percent}%
 nav.auth	Неверное имя пользователя или пароль
 nav.back	Назад

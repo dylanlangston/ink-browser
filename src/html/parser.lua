@@ -187,11 +187,14 @@ local function class_list(attrs)
   return list, set
 end
 
-local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheets)
+local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheets, text_only)
   local reader = Stream.reader(ctx, filename, { chunk = 32768 })
   local buf, has_main = '', false
   local in_style, style_parts, style_len = false, {}, 0
   local function add_style(text)
+    if text_only then
+      return
+    end
     if css_opts then
       CSS.parse(sheet, text, css_opts)
     else
@@ -262,7 +265,7 @@ local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheet
         if not se then
           if #buf > 8 then
             local keep = buf:sub(1, #buf - 8)
-            if style_len < MAX_STYLE then
+            if not text_only and style_len < MAX_STYLE then
               keep = keep:sub(1, MAX_STYLE - style_len)
               style_parts[#style_parts + 1] = keep
               style_len = style_len + #keep
@@ -272,7 +275,7 @@ local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheet
           break
         end
         local piece = buf:sub(1, se - 1)
-        if style_len < MAX_STYLE then
+        if not text_only and style_len < MAX_STYLE then
           piece = piece:sub(1, MAX_STYLE - style_len)
           style_parts[#style_parts + 1] = piece
           style_len = style_len + #piece
@@ -282,13 +285,15 @@ local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheet
           buf = buf:sub(se)
           break
         end
-        add_style(table.concat(style_parts))
+        if not text_only then
+          add_style(table.concat(style_parts))
+        end
         in_style, style_parts, style_len = false, {}, 0
         buf = buf:sub(gt + 1)
       end
     end
   end
-  if in_style and style_len > 0 then
+  if not text_only and in_style and style_len > 0 then
     add_style(table.concat(style_parts))
   end
   return has_main
@@ -297,12 +302,13 @@ end
 function Parser.parse(ctx, filename, base, layout, opts)
   opts = opts or {}
   local adblock = opts.adblock ~= false
+  local text_only = opts.text_only == true
   local sheet = CSS.new()
   local css_opts = {
     width = layout.screen_w or opts.viewport_w or 480,
     height = opts.viewport_h or 800,
   }
-  local found_main = prescan(ctx, filename, sheet, opts.charset, base, css_opts, opts.stylesheets)
+  local found_main = prescan(ctx, filename, sheet, opts.charset, base, css_opts, opts.stylesheets, text_only)
   local only_main = opts.main_only ~= false and found_main
   local in_main, after_main = not only_main, false
   local stack = {}
@@ -393,6 +399,9 @@ function Parser.parse(ctx, filename, base, layout, opts)
 
   local function compute_props(tag, attrs)
     local classes = class_list(attrs)
+    if text_only then
+      return nil, classes
+    end
     local parent = stack[#stack]
     local el = { type = 'element', tag = tag, attrs = attrs or {}, parent = parent }
     if parent then
@@ -645,7 +654,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
   end
 
   local function apply_style(entry, props)
-    if not props then
+    if text_only or not props then
       return
     end
     if props.color ~= nil then
@@ -692,7 +701,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
   end
 
   local function add_image(attrs, props)
-    if image_count >= (opts.max_images or MAX_IMAGES) then
+    if text_only or image_count >= (opts.max_images or MAX_IMAGES) then
       return
     end
     if attrs.hidden ~= nil or (props and (props.display == 'none' or props.visibility == 'hidden')) then

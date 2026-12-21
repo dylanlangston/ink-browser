@@ -65,16 +65,21 @@ link.title	Link
 menu.add_bookmark	Add bookmark
 menu.bookmarks	Bookmarks
 menu.close_settings	Close settings
+menu.desktop	Desktop
 menu.desktop_off	Desktop site: off
 menu.desktop_on	Desktop site: on
 menu.history	History
 menu.home	Home
 menu.js_off	JS off
+menu.js_on	JS on
+menu.js_step	JS step
+menu.mobile	Mobile
 menu.reload	Reload
 menu.save_page	Save page
 menu.share	Share
 menu.step_off	Step JS: off
 menu.step_on	Step JS: on
+menu.text_only	Text only
 menu.zoom	Zoom: {percent}%
 nav.auth	Wrong user name or password
 nav.back	Back

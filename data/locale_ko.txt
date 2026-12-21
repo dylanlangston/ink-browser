@@ -65,16 +65,21 @@ link.title	링크
 menu.add_bookmark	북마크 추가
 menu.bookmarks	북마크
 menu.close_settings	설정 닫기
+menu.desktop	데스크톱
 menu.desktop_off	데스크톱 사이트: 끔
 menu.desktop_on	데스크톱 사이트: 켬
 menu.history	방문 기록
 menu.home	홈
 menu.js_off	JS 끔
+menu.js_on	JS 켜기
+menu.js_step	JS 단계
+menu.mobile	모바일
 menu.reload	새로 고침
 menu.save_page	페이지 저장
 menu.share	공유
 menu.step_off	JS 단계: 끔
 menu.step_on	JS 단계: 켬
+menu.text_only	텍스트만
 menu.zoom	확대/축소: {percent}%
 nav.auth	사용자 이름 또는 비밀번호가 틀렸습니다
 nav.back	뒤로

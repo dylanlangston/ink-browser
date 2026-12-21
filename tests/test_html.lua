@@ -172,6 +172,42 @@ local css_bg = parse([[
 local bline = line_with(css_bg, 'Background CSS')
 check(bline ~= nil and bline.bg == 67, 'streaming CSS background-color sets line background')
 
+local text_only_doc = parse(
+  [[
+<style>.big { font-size: 32px; background-color: #ff6600 }</style>
+<main><h1>Plain heading</h1>
+<p class="big" style="font-size: 32px; background-color: #ff0000">Plain <a href="/next">link</a></p>
+<img src="/pic.png"><input name="q" value="query"><input type="submit" value="Go">
+</main><script>document.title = "ran"</script>
+]],
+  'https://example.org/a/',
+  { text_only = true, max_images = 12 }
+)
+check(has_text(text_only_doc, 'Plain heading'), 'text-only keeps heading text')
+eq(line_with(text_only_doc, 'Plain heading').font, 'large', 'text-only keeps basic heading sizing')
+local text_only_plain = line_with(text_only_doc, 'Plain link')
+check(text_only_plain ~= nil, 'text-only keeps paragraph text and links')
+eq(text_only_plain.font, 'medium', 'text-only skips CSS font sizing')
+check(text_only_plain.bg == nil, 'text-only skips CSS and inline backgrounds')
+local text_only_href
+for _, link in ipairs(text_only_plain.links or {}) do
+  if link.href == 'https://example.org/next' then
+    text_only_href = link.href
+  end
+end
+eq(text_only_href, 'https://example.org/next', 'text-only keeps resolved links')
+eq(#text_only_doc.images, 0, 'text-only skips images')
+local text_only_field, text_only_button
+for _, l in ipairs(text_only_doc.lines) do
+  if l.kind == 'field' then
+    text_only_field = l.field
+  elseif l.kind == 'button' then
+    text_only_button = l.button
+  end
+end
+check(text_only_field ~= nil and text_only_field.name == 'q', 'text-only keeps text inputs')
+check(text_only_button ~= nil and text_only_button.label == 'Go', 'text-only keeps submit buttons')
+
 local ta = parse([[
 <form action="/go" method="post">
 <textarea name="q" aria-label="Search">default text</textarea>

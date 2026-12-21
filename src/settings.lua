@@ -212,17 +212,39 @@ function Settings.zoom_for(cfg, host)
   return Settings.DEFAULT_ZOOM
 end
 
-function Settings.desktop_for(cfg, host)
+function Settings.mode_for(cfg, host)
   local entry = site_entry(cfg, host)
-  return entry ~= nil and entry.desktop == true
+  if not entry then
+    return 'mobile'
+  end
+  if entry.mode == 'text' then
+    return 'text'
+  end
+  if entry.desktop == true or entry.mode == 'desktop' then
+    return 'desktop'
+  end
+  return 'mobile'
 end
 
-local function store_site(cfg, host, zoom, desktop)
-  if not cfg or not valid_host(host) then
+function Settings.desktop_for(cfg, host)
+  return Settings.mode_for(cfg, host) == 'desktop'
+end
+
+function Settings.text_only_for(cfg, host)
+  return Settings.mode_for(cfg, host) == 'text'
+end
+
+local function valid_mode(mode)
+  return mode == 'mobile' or mode == 'desktop' or mode == 'text'
+end
+
+local function store_site(cfg, host, zoom, mode)
+  mode = mode or 'mobile'
+  if not cfg or not valid_host(host) or not valid_mode(mode) then
     return false
   end
   cfg.sites = cfg.sites or {}
-  if zoom == Settings.DEFAULT_ZOOM and not desktop then
+  if zoom == Settings.DEFAULT_ZOOM and mode == 'mobile' then
     cfg.sites[host] = nil
     return true
   end
@@ -235,7 +257,11 @@ local function store_site(cfg, host, zoom, desktop)
       return false
     end
   end
-  cfg.sites[host] = { zoom = zoom, desktop = desktop == true }
+  local entry = { zoom = zoom, desktop = mode == 'desktop' }
+  if mode == 'text' then
+    entry.mode = 'text'
+  end
+  cfg.sites[host] = entry
   return true
 end
 
@@ -244,14 +270,21 @@ function Settings.set_zoom(cfg, host, zoom)
   if not cfg or not valid_host(host) or not Settings.zoom_valid(zoom) then
     return false
   end
-  return store_site(cfg, host, zoom, Settings.desktop_for(cfg, host))
+  return store_site(cfg, host, zoom, Settings.mode_for(cfg, host))
 end
 
 function Settings.set_desktop(cfg, host, on)
   if not cfg or not valid_host(host) then
     return false
   end
-  return store_site(cfg, host, Settings.zoom_for(cfg, host), on == true)
+  return store_site(cfg, host, Settings.zoom_for(cfg, host), on and 'desktop' or 'mobile')
+end
+
+function Settings.set_mode(cfg, host, mode)
+  if not cfg or not valid_host(host) or not valid_mode(mode) then
+    return false
+  end
+  return store_site(cfg, host, Settings.zoom_for(cfg, host), mode)
 end
 
 function Settings.default()
@@ -375,7 +408,7 @@ local function parse_site(cfg, value)
   if count >= MAX_SITES then
     return
   end
-  local zoom, desktop = Settings.DEFAULT_ZOOM, false
+  local zoom, desktop, mode = Settings.DEFAULT_ZOOM, false, nil
   for key, raw in rest:gmatch('(%w+)=(%S+)') do
     if key == 'zoom' then
       local level = tonumber(raw)
@@ -389,10 +422,20 @@ local function parse_site(cfg, value)
       elseif flag == 'off' or flag == 'false' or flag == '0' then
         desktop = false
       end
+    elseif key == 'mode' then
+      local mode_value = raw:lower()
+      if valid_mode(mode_value) then
+        mode = mode_value
+      end
     end
   end
-  if zoom ~= Settings.DEFAULT_ZOOM or desktop then
-    cfg.sites[host] = { zoom = zoom, desktop = desktop }
+  local site_mode = mode or (desktop and 'desktop' or 'mobile')
+  if zoom ~= Settings.DEFAULT_ZOOM or site_mode ~= 'mobile' then
+    local entry = { zoom = zoom, desktop = site_mode == 'desktop' }
+    if site_mode == 'text' then
+      entry.mode = 'text'
+    end
+    cfg.sites[host] = entry
   end
 end
 
@@ -566,14 +609,16 @@ function Settings.save(ctx, cfg)
     local entry = cfg.sites[host]
     if type(entry) == 'table' then
       local zoom = Settings.zoom_valid(tonumber(entry.zoom)) and tonumber(entry.zoom) or Settings.DEFAULT_ZOOM
-      local desktop = entry.desktop == true
-      if zoom ~= Settings.DEFAULT_ZOOM or desktop then
+      local mode = Settings.mode_for(cfg, host)
+      if zoom ~= Settings.DEFAULT_ZOOM or mode ~= 'mobile' then
         local parts = { 'site=' .. host }
         if zoom ~= Settings.DEFAULT_ZOOM then
           parts[#parts + 1] = 'zoom=' .. zoom
         end
-        if desktop then
+        if mode == 'desktop' then
           parts[#parts + 1] = 'desktop=on'
+        elseif mode == 'text' then
+          parts[#parts + 1] = 'mode=text'
         end
         local line = table.concat(parts, ' ')
         if size + #line + 1 > MAX_FILE_BYTES then

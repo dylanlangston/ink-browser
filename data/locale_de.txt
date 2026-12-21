@@ -65,16 +65,21 @@ link.title	Verknüpfung
 menu.add_bookmark	Lesezeichen hinzufügen
 menu.bookmarks	Lesezeichen
 menu.close_settings	Einstellungen schließen
+menu.desktop	Desktop
 menu.desktop_off	Desktop-Website: aus
 menu.desktop_on	Desktop-Website: an
 menu.history	Verlauf
 menu.home	Startseite
 menu.js_off	JS aus
+menu.js_on	JS an
+menu.js_step	JS Schritt
+menu.mobile	Mobil
 menu.reload	Neu laden
 menu.save_page	Seite speichern
 menu.share	Teilen
 menu.step_off	JS-Schritt: aus
 menu.step_on	JS-Schritt: an
+menu.text_only	Nur Text
 menu.zoom	Vergrößerung: {percent}%
 nav.auth	Benutzername oder Passwort falsch
 nav.back	Zurück
