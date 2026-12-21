@@ -5,8 +5,9 @@
 APP_DIR holds manifest.json and index.lua; every *.lua under it (except under data/ and src/, the
 sources an app's bundle.py turns into index.lua) goes into the
 code section. If APP_DIR/data/ exists, its *.txt / *.tsv / *.csv files go into the package's DATA
-section, readable on the device through ctx.data (open_text / read_text / size / exists); a
-generated banks.tsv lists them ("name<TAB>line count<TAB>stride<TAB>label"). A RECORD file (nearly
+section, readable on the device through ctx.package (read / open_text / size / exists) or the
+older ctx.data API; a generated banks.tsv lists them ("name<TAB>line count<TAB>stride<TAB>label").
+A RECORD file (nearly
 every line the same length, e.g. a puzzle bank) is reduced to those lines so an app can seek to
 record N at N * stride; any other file is kept line for line with stride 0. An APP_DIR/icon.png
 becomes the app's icon in the Ink App grid (1 bpp, dark pixels black, scaled to the slot).
@@ -168,7 +169,8 @@ def collect_data_files(app_dir):
         if ext not in ('.txt', '.tsv', '.csv'):
             continue
         name = fn if ext in ('.txt', '.tsv') else os.path.splitext(fn)[0] + '.txt'
-        raw = open(os.path.join(ddir, fn), 'rb').read().decode('utf-8', 'surrogateescape')
+        with open(os.path.join(ddir, fn), 'rb') as f:
+            raw = f.read().decode('utf-8', 'surrogateescape')
         lines = [l.rstrip('\r') for l in raw.split('\n')]
         if lines and lines[-1] == '':
             lines.pop()

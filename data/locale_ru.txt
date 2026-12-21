@@ -1,0 +1,147 @@
+alert.cancel	Отмена
+alert.close	Закрыть
+alert.no	Нет
+alert.ok	ОК
+alert.title	Предупреждение
+alert.yes	Да
+app.title	Браузер Ink
+book.by	{author}
+book.download	Скачать
+book.downloading	Загрузка…
+book.failed	Не удалось скачать
+book.no_file	Нет файла для скачивания
+book.redownload	Скачать {name} заново?
+book.saved	{name} сохранён
+browser.address_title	Открыть адрес или найти
+browser.enter_text	Введите текст
+diag.clear	Очистить журнал
+diag.export	Экспорт журнала
+diag.exported	Журнал сохранён в {name}
+diag.level	Уровень журнала
+diag.lines	Строк: {count}
+diag.title	Диагностика
+download.done	{name} сохранён ({size})
+download.error_auth	Серверу требуется вход.
+download.error_cancelled	Загрузка отменена.
+download.error_http	Сервер вернул HTTP {code}.
+download.error_io	Не удалось сохранить файл.
+download.error_network	Ошибка сети. Проверьте подключение.
+download.error_other	Не удалось скачать этот файл ({err}).
+download.error_redirects	Слишком много перенаправлений.
+download.error_too_large	Файл слишком велик.
+download.failed_status	Ошибка загрузки: {error}
+download.file	файл
+download.progress	Загрузка {name}…
+download.title_done	Загрузка сохранена
+download.title_failed	Ошибка загрузки
+download.title_saving	Загрузка…
+form.search	Найти
+form.text	Текст
+home.settings	Настройки
+link.share_qr	Поделиться ссылкой как QR
+link.title	Ссылка
+menu.close_settings	Закрыть настройки
+menu.desktop_off	Полная версия: выкл.
+menu.desktop_on	Полная версия: вкл.
+menu.home	Главная
+menu.reload	Обновить
+menu.save_page	Сохранить страницу
+menu.share	Поделиться
+menu.step_off	Шаг JS: выкл.
+menu.step_on	Шаг JS: вкл.
+menu.zoom	Масштаб: {percent}%
+nav.auth	Неверное имя пользователя или пароль
+nav.back	Назад
+nav.empty	Сервер вернул пустой ответ
+nav.error	Ошибка: {err}
+nav.http	Ошибка сервера {status}
+nav.io	Не удалось прочитать или записать файл
+nav.loading	Загрузка…
+nav.network	Не удалось подключиться к серверу
+nav.next	Далее
+nav.no_url	Нет адреса каталога
+nav.not_feed	Этот адрес не является каталогом OPDS
+nav.prev	Предыдущая
+nav.retry	Повторить
+nav.too_large	Страница каталога слишком большая
+placeholder.audio	Аудио не поддерживается
+placeholder.canvas	Canvas не поддерживается
+placeholder.generic	Содержимое не поддерживается
+placeholder.iframe	Встроенный фрейм не поддерживается
+placeholder.math	Математика не поддерживается
+placeholder.object	Встроенный объект не поддерживается
+placeholder.video	Видео не поддерживается
+search.empty	Нет результатов
+search.placeholder	Книга, автор, тема…
+search.title	Поиск
+settings.adblock_blacklist	Чёрный список URL
+settings.adblock_builtin	Только встроенные правила
+settings.adblock_clear	Очистить список фильтров
+settings.adblock_clear_hint	Удалить правила из кэша
+settings.adblock_entries_invalid	Недопустимые или слишком много записей
+settings.adblock_error_empty	нет подходящих правил
+settings.adblock_error_io	ошибка файла
+settings.adblock_error_network	ошибка сети
+settings.adblock_error_other	ошибка
+settings.adblock_error_too_large	список слишком велик
+settings.adblock_error_url	укажите URL списка блокировки
+settings.adblock_failed	Ошибка обновления: {err}
+settings.adblock_failed_kept	{err}; сохранено {counts}
+settings.adblock_loaded	{hosts} узлов, {network} сеть, {hidden} скрыто
+settings.adblock_loading	Обновление…
+settings.adblock_none	Нет
+settings.adblock_off	Adblock: выкл.
+settings.adblock_on	Adblock: вкл.
+settings.adblock_section	Блокировка рекламы
+settings.adblock_status	Список фильтров
+settings.adblock_url	URL списка блокировки
+settings.adblock_url_invalid	Недопустимый URL списка блокировки
+settings.adblock_url_none	Не задано
+settings.adblock_whitelist	Белый список URL
+settings.add_source	Добавить источник
+settings.cache	Кэш обложек
+settings.catalog	Каталог
+settings.delete	Удалить
+settings.delete_confirm	Удалить {name}?
+settings.diagnostics	Диагностика
+settings.done	Готово
+settings.edit	Изменить
+settings.folder	Сохранить в
+settings.home	Домашняя страница
+settings.home_hint	Нажмите, чтобы изменить; оставьте пустым для сброса.
+settings.language	Язык
+settings.language_auto	Автоматически
+settings.name	Название
+settings.new_source	Новый источник
+settings.pass	Пароль
+settings.search_engine	Поисковая система
+settings.sources	Источники
+settings.theme	Тема
+settings.theme_auto	Автоматически
+settings.theme_dark	Тёмная
+settings.theme_light	Светлая
+settings.title	Настройки
+settings.url	Адрес каталога
+settings.user	Имя пользователя
+share.caption_link	Отсканируйте телефоном, чтобы открыть эту ссылку.
+share.caption_page	Отсканируйте телефоном, чтобы открыть эту страницу.
+share.link_title	Поделиться ссылкой
+share.no_page_open	Нет открытой страницы
+share.no_url	Нет URL страницы для отправки.
+share.title	Поделиться
+share.too_long	Этот URL слишком длинный для показа в виде QR-кода.
+view.could_not_open	Не удалось открыть страницу
+view.error_auth	Серверу требуется вход.
+view.error_empty	На этой странице не найден читаемый текст.
+view.error_http	Сервер вернул HTTP {code}.
+view.error_io	Не удалось прочитать загруженную страницу.
+view.error_network	Ошибка сети. Проверьте адрес и подключение.
+view.error_not_html	Этот адрес не является читаемой веб-страницей.
+view.error_other	Не удалось открыть эту страницу ({err}).
+view.error_stopped	Загрузка остановлена.
+view.error_too_large	Эта страница слишком велика для открытия.
+view.image	Изображение
+view.image_loading	(загрузка…)
+view.image_unavailable	(изображение недоступно)
+view.js_step	Шаг JS {steps} — нажмите для перехода
+view.retry	Повторить

@@ -1,0 +1,147 @@
+alert.cancel	Anuluj
+alert.close	Zamknij
+alert.no	Nie
+alert.ok	OK
+alert.title	Powiadomienie
+alert.yes	Tak
+app.title	Przeglądarka Ink
+book.by	autor: {author}
+book.download	Pobierz
+book.downloading	Pobieranie…
+book.failed	Pobieranie nie powiodło się
+book.no_file	Brak pliku do pobrania
+book.redownload	Pobrać ponownie {name}?
+book.saved	Zapisano {name}
+browser.address_title	Otwórz adres lub wyszukaj
+browser.enter_text	Wpisz tekst
+diag.clear	Wyczyść dziennik
+diag.export	Eksportuj dziennik
+diag.exported	Dziennik zapisany w {name}
+diag.level	Poziom dziennika
+diag.lines	Wiersze: {count}
+diag.title	Diagnostyka
+download.done	Zapisano {name} ({size})
+download.error_auth	Serwer wymaga zalogowania.
+download.error_cancelled	Pobieranie anulowane.
+download.error_http	Serwer zwrócił HTTP {code}.
+download.error_io	Nie można zapisać pliku.
+download.error_network	Błąd sieci. Sprawdź połączenie.
+download.error_other	Nie można pobrać tego pliku ({err}).
+download.error_redirects	Zbyt wiele przekierowań.
+download.error_too_large	Plik jest zbyt duży.
+download.failed_status	Pobieranie nie powiodło się: {error}
+download.file	plik
+download.progress	Pobieranie {name}…
+download.title_done	Pobieranie zapisane
+download.title_failed	Pobieranie nie powiodło się
+download.title_saving	Pobieranie…
+form.search	Szukaj
+form.text	Tekst
+home.settings	Ustawienia
+link.share_qr	Udostępnij link jako QR
+link.title	Łącze
+menu.close_settings	Zamknij ustawienia
+menu.desktop_off	Strona komputerowa: wył.
+menu.desktop_on	Strona komputerowa: wł.
+menu.home	Strona główna
+menu.reload	Odśwież
+menu.save_page	Zapisz stronę
+menu.share	Udostępnij
+menu.step_off	Krok JS: wył.
+menu.step_on	Krok JS: wł.
+menu.zoom	Powiększenie: {percent}%
+nav.auth	Błędna nazwa użytkownika lub hasło
+nav.back	Wstecz
+nav.empty	Serwer zwrócił pustą odpowiedź
+nav.error	Błąd: {err}
+nav.http	Błąd serwera {status}
+nav.io	Nie można odczytać ani zapisać pliku
+nav.loading	Ładowanie…
+nav.network	Nie można połączyć się z serwerem
+nav.next	Dalej
+nav.no_url	Brak adresu katalogu
+nav.not_feed	Ten adres nie jest katalogiem OPDS
+nav.prev	Poprzednia
+nav.retry	Spróbuj ponownie
+nav.too_large	Strona katalogu zbyt duża
+placeholder.audio	Audio nieobsługiwane
+placeholder.canvas	Canvas nieobsługiwany
+placeholder.generic	Treść nieobsługiwana
+placeholder.iframe	Osadzona ramka nieobsługiwana
+placeholder.math	Matematyka nieobsługiwana
+placeholder.object	Osadzony obiekt nieobsługiwany
+placeholder.video	Wideo nieobsługiwane
+search.empty	Brak wyników
+search.placeholder	Książka, autor, temat…
+search.title	Szukaj
+settings.adblock_blacklist	Czarna lista URL
+settings.adblock_builtin	Tylko wbudowane reguły
+settings.adblock_clear	Wyczyść listę filtrów
+settings.adblock_clear_hint	Usuń reguły z pamięci podręcznej
+settings.adblock_entries_invalid	Nieprawidłowe lub zbyt wiele wpisów
+settings.adblock_error_empty	brak użytecznych reguł
+settings.adblock_error_io	błąd pliku
+settings.adblock_error_network	błąd sieci
+settings.adblock_error_other	błąd
+settings.adblock_error_too_large	lista zbyt duża
+settings.adblock_error_url	ustaw URL listy blokowania
+settings.adblock_failed	Aktualizacja nie powiodła się: {err}
+settings.adblock_failed_kept	{err}; zachowano {counts}
+settings.adblock_loaded	{hosts} hostów, {network} sieć, {hidden} ukrytych
+settings.adblock_loading	Aktualizowanie…
+settings.adblock_none	Brak
+settings.adblock_off	Adblock: wył.
+settings.adblock_on	Adblock: wł.
+settings.adblock_section	Blokowanie reklam
+settings.adblock_status	Lista filtrów
+settings.adblock_url	URL listy blokowania
+settings.adblock_url_invalid	Nieprawidłowy URL listy blokowania
+settings.adblock_url_none	Nie ustawiono
+settings.adblock_whitelist	Biała lista URL
+settings.add_source	Dodaj źródło
+settings.cache	Pamięć podręczna okładek
+settings.catalog	Katalog
+settings.delete	Usuń
+settings.delete_confirm	Usunąć {name}?
+settings.diagnostics	Diagnostyka
+settings.done	Gotowe
+settings.edit	Edytuj
+settings.folder	Zapisz w
+settings.home	Strona główna
+settings.home_hint	Dotknij, aby zmienić; pozostaw puste, aby zresetować.
+settings.language	Język
+settings.language_auto	Automatycznie
+settings.name	Nazwa
+settings.new_source	Nowe źródło
+settings.pass	Hasło
+settings.search_engine	Wyszukiwarka
+settings.sources	Źródła
+settings.theme	Motyw
+settings.theme_auto	Automatyczny
+settings.theme_dark	Ciemny
+settings.theme_light	Jasny
+settings.title	Ustawienia
+settings.url	Adres katalogu
+settings.user	Nazwa użytkownika
+share.caption_link	Zeskanuj telefonem, aby otworzyć ten link.
+share.caption_page	Zeskanuj telefonem, aby otworzyć tę stronę.
+share.link_title	Udostępnij link
+share.no_page_open	Brak otwartej strony
+share.no_url	Brak adresu URL strony do udostępnienia.
+share.title	Udostępnij
+share.too_long	Ten URL jest zbyt długi, aby wyświetlić go jako kod QR.
+view.could_not_open	Nie można otworzyć strony
+view.error_auth	Serwer wymaga zalogowania.
+view.error_empty	Nie znaleziono czytelnego tekstu na tej stronie.
+view.error_http	Serwer zwrócił HTTP {code}.
+view.error_io	Nie można odczytać pobranej strony.
+view.error_network	Błąd sieci. Sprawdź adres i połączenie.
+view.error_not_html	Ten adres nie jest czytelną stroną WWW.
+view.error_other	Nie można otworzyć tej strony ({err}).
+view.error_stopped	Ładowanie zatrzymane.
+view.error_too_large	Ta strona jest zbyt duża, aby ją otworzyć.
+view.image	Obraz
+view.image_loading	(ładowanie…)
+view.image_unavailable	(obraz niedostępny)
+view.js_step	Krok JS {steps} — dotknij, aby przejść
+view.retry	Ponów

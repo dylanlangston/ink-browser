@@ -1,0 +1,147 @@
+alert.cancel	Cancelar
+alert.close	Cerrar
+alert.no	No
+alert.ok	Aceptar
+alert.title	Aviso
+alert.yes	Sí
+app.title	Navegador Ink
+book.by	por {author}
+book.download	Descargar
+book.downloading	Descargando…
+book.failed	Error al descargar
+book.no_file	No hay archivo descargable
+book.redownload	¿Descargar {name} de nuevo?
+book.saved	{name} guardado
+browser.address_title	Abrir dirección o buscar
+browser.enter_text	Introducir texto
+diag.clear	Borrar registros
+diag.export	Exportar registros
+diag.exported	Registros guardados en {name}
+diag.level	Nivel de registro
+diag.lines	Líneas: {count}
+diag.title	Diagnóstico
+download.done	{name} guardado ({size})
+download.error_auth	El servidor requiere iniciar sesión.
+download.error_cancelled	Descarga cancelada.
+download.error_http	El servidor devolvió HTTP {code}.
+download.error_io	No se pudo guardar el archivo.
+download.error_network	Error de red. Comprueba la conexión.
+download.error_other	No se pudo descargar este archivo ({err}).
+download.error_redirects	Demasiadas redirecciones.
+download.error_too_large	El archivo es demasiado grande.
+download.failed_status	Error de descarga: {error}
+download.file	archivo
+download.progress	Descargando {name}…
+download.title_done	Descarga guardada
+download.title_failed	Error de descarga
+download.title_saving	Descargando…
+form.search	Buscar
+form.text	Texto
+home.settings	Ajustes
+link.share_qr	Compartir enlace como QR
+link.title	Enlace
+menu.close_settings	Cerrar ajustes
+menu.desktop_off	Sitio de escritorio: desactivado
+menu.desktop_on	Sitio de escritorio: activado
+menu.home	Inicio
+menu.reload	Recargar
+menu.save_page	Guardar página
+menu.share	Compartir
+menu.step_off	Paso JS: desactivado
+menu.step_on	Paso JS: activado
+menu.zoom	Ampliación: {percent}%
+nav.auth	Usuario o contraseña incorrectos
+nav.back	Atrás
+nav.empty	El servidor envió una respuesta vacía
+nav.error	Error: {err}
+nav.http	Error del servidor {status}
+nav.io	No se pudo leer o escribir un archivo
+nav.loading	Cargando…
+nav.network	No se pudo conectar con el servidor
+nav.next	Siguiente
+nav.no_url	Sin dirección de catálogo
+nav.not_feed	Esta dirección no es un catálogo OPDS
+nav.prev	Anterior
+nav.retry	Reintentar
+nav.too_large	Página del catálogo demasiado grande
+placeholder.audio	Audio no compatible
+placeholder.canvas	Canvas no compatible
+placeholder.generic	Contenido no compatible
+placeholder.iframe	Marco integrado no compatible
+placeholder.math	Matemáticas no compatibles
+placeholder.object	Objeto integrado no compatible
+placeholder.video	Vídeo no compatible
+search.empty	Sin resultados
+search.placeholder	Libro, autor, tema…
+search.title	Buscar
+settings.adblock_blacklist	Lista negra de URL
+settings.adblock_builtin	Solo reglas integradas
+settings.adblock_clear	Borrar lista de filtros
+settings.adblock_clear_hint	Eliminar reglas en caché
+settings.adblock_entries_invalid	Entradas no válidas o demasiadas
+settings.adblock_error_empty	no hay reglas utilizables
+settings.adblock_error_io	error de archivo
+settings.adblock_error_network	error de red
+settings.adblock_error_other	error
+settings.adblock_error_too_large	lista demasiado grande
+settings.adblock_error_url	establece una URL de lista de bloqueo
+settings.adblock_failed	Error de actualización: {err}
+settings.adblock_failed_kept	{err}; se conservaron {counts}
+settings.adblock_loaded	{hosts} hosts, {network} red, {hidden} ocultos
+settings.adblock_loading	Actualizando…
+settings.adblock_none	Ninguno
+settings.adblock_off	Adblock: desactivado
+settings.adblock_on	Adblock: activado
+settings.adblock_section	Bloqueo de anuncios
+settings.adblock_status	Lista de filtros
+settings.adblock_url	URL de lista de bloqueo
+settings.adblock_url_invalid	URL de lista de bloqueo no válida
+settings.adblock_url_none	No definido
+settings.adblock_whitelist	Lista blanca de URL
+settings.add_source	Añadir fuente
+settings.cache	Caché de portadas
+settings.catalog	Catálogo
+settings.delete	Eliminar
+settings.delete_confirm	¿Eliminar {name}?
+settings.diagnostics	Diagnóstico
+settings.done	Hecho
+settings.edit	Editar
+settings.folder	Guardar en
+settings.home	Página de inicio
+settings.home_hint	Toca para cambiar; déjalo en blanco para restablecer.
+settings.language	Idioma
+settings.language_auto	Automático
+settings.name	Nombre
+settings.new_source	Nueva fuente
+settings.pass	Contraseña
+settings.search_engine	Motor de búsqueda
+settings.sources	Fuentes
+settings.theme	Tema
+settings.theme_auto	Automático
+settings.theme_dark	Oscuro
+settings.theme_light	Claro
+settings.title	Ajustes
+settings.url	Dirección del catálogo
+settings.user	Usuario
+share.caption_link	Escanea con un teléfono para abrir este enlace.
+share.caption_page	Escanea con un teléfono para abrir esta página.
+share.link_title	Compartir enlace
+share.no_page_open	Ninguna página abierta
+share.no_url	No hay URL de página para compartir.
+share.title	Compartir
+share.too_long	Esta URL es demasiado larga para mostrarse como código QR.
+view.could_not_open	No se pudo abrir la página
+view.error_auth	El servidor requiere iniciar sesión.
+view.error_empty	No se encontró texto legible en esta página.
+view.error_http	El servidor devolvió HTTP {code}.
+view.error_io	No se pudo leer la página descargada.
+view.error_network	Error de red. Comprueba la dirección y la conexión.
+view.error_not_html	Esta dirección no es una página web legible.
+view.error_other	No se pudo abrir esta página ({err}).
+view.error_stopped	Carga detenida.
+view.error_too_large	Esta página es demasiado grande para abrirse.
+view.image	Imagen
+view.image_loading	(cargando…)
+view.image_unavailable	(imagen no disponible)
+view.js_step	Paso JS {steps} — toca para avanzar
+view.retry	Reintentar

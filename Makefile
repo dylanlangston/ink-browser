@@ -110,6 +110,8 @@ compliance: bundle ## Run the pinned HTML/CSS/JS feature compliance baseline.
 package: test-min ## Build the installable .xtapp from the minified bundle.
 	mkdir -p build/app dist
 	cp icon.png build/app/
+	rm -rf build/app/data
+	cp -R data build/app/data
 	$(PY) tools/version.py $(VERSION_ARG) --stamp manifest.json build/app/manifest.json
 	cp build/index.min.lua build/app/index.lua
 	$(PY) tools/xtpack.py build/app -o $(PACKAGE)

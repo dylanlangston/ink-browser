@@ -41,7 +41,7 @@ function on_load(ctx)
   S.settings_engines = Settings.ENGINES
   S.settings = Settings.load(ctx)
   local locale = I18N.locale_of(ctx)
-  S.t = I18N.new({ setting = S.settings.lang, locale = locale })
+  S.t = I18N.new({ setting = S.settings.lang, locale = locale, ctx = ctx })
   S.rtl = I18N.rtl_of(S.settings.lang ~= 'auto' and S.settings.lang or locale)
   LOG.set_level(S.settings.log)
   S.adblock_status = Store.load_cache(ctx)

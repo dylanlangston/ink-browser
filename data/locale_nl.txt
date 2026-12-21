@@ -1,0 +1,147 @@
+alert.cancel	Annuleren
+alert.close	Sluiten
+alert.no	Nee
+alert.ok	OK
+alert.title	Melding
+alert.yes	Ja
+app.title	Ink-browser
+book.by	door {author}
+book.download	Downloaden
+book.downloading	Downloaden…
+book.failed	Download mislukt
+book.no_file	Geen bestand om te downloaden
+book.redownload	{name} opnieuw downloaden?
+book.saved	{name} opgeslagen
+browser.address_title	Adres openen of zoeken
+browser.enter_text	Tekst invoeren
+diag.clear	Logs wissen
+diag.export	Logs exporteren
+diag.exported	Logs opgeslagen in {name}
+diag.level	Logniveau
+diag.lines	Regels: {count}
+diag.title	Diagnose
+download.done	{name} opgeslagen ({size})
+download.error_auth	De server vereist aanmelding.
+download.error_cancelled	Download geannuleerd.
+download.error_http	De server heeft HTTP {code} geretourneerd.
+download.error_io	Kan het bestand niet opslaan.
+download.error_network	Netwerkfout. Controleer de verbinding.
+download.error_other	Kan dit bestand niet downloaden ({err}).
+download.error_redirects	Te veel omleidingen.
+download.error_too_large	Het bestand is te groot.
+download.failed_status	Download mislukt: {error}
+download.file	bestand
+download.progress	{name} downloaden…
+download.title_done	Download opgeslagen
+download.title_failed	Download mislukt
+download.title_saving	Downloaden…
+form.search	Zoeken
+form.text	Tekst
+home.settings	Instellingen
+link.share_qr	Link delen als QR
+link.title	Koppeling
+menu.close_settings	Instellingen sluiten
+menu.desktop_off	Desktopsite: uit
+menu.desktop_on	Desktopsite: aan
+menu.home	Start
+menu.reload	Herladen
+menu.save_page	Pagina opslaan
+menu.share	Delen
+menu.step_off	JS-stap: uit
+menu.step_on	JS-stap: aan
+menu.zoom	Zoomen: {percent}%
+nav.auth	Gebruikersnaam of wachtwoord onjuist
+nav.back	Terug
+nav.empty	De server stuurde een leeg antwoord
+nav.error	Fout: {err}
+nav.http	Serverfout {status}
+nav.io	Kan een bestand niet lezen of schrijven
+nav.loading	Laden…
+nav.network	Kan de server niet bereiken
+nav.next	Volgende
+nav.no_url	Geen catalogusadres
+nav.not_feed	Dit adres is geen OPDS-catalogus
+nav.prev	Vorige
+nav.retry	Opnieuw proberen
+nav.too_large	Cataloguspagina te groot
+placeholder.audio	Audio niet ondersteund
+placeholder.canvas	Canvas niet ondersteund
+placeholder.generic	Inhoud niet ondersteund
+placeholder.iframe	Ingesloten frame niet ondersteund
+placeholder.math	Wiskunde niet ondersteund
+placeholder.object	Ingesloten object niet ondersteund
+placeholder.video	Video niet ondersteund
+search.empty	Geen resultaten
+search.placeholder	Boek, auteur, onderwerp…
+search.title	Zoeken
+settings.adblock_blacklist	URL-zwartlijst
+settings.adblock_builtin	Alleen ingebouwde regels
+settings.adblock_clear	Filterlijst wissen
+settings.adblock_clear_hint	Gebufferde regels verwijderen
+settings.adblock_entries_invalid	Ongeldige of te veel items
+settings.adblock_error_empty	geen bruikbare regels
+settings.adblock_error_io	bestandsfout
+settings.adblock_error_network	netwerkfout
+settings.adblock_error_other	fout
+settings.adblock_error_too_large	lijst te groot
+settings.adblock_error_url	stel een blokkeerlijst-URL in
+settings.adblock_failed	Bijwerken mislukt: {err}
+settings.adblock_failed_kept	{err}; {counts} behouden
+settings.adblock_loaded	{hosts} hosts, {network} netwerk, {hidden} verborgen
+settings.adblock_loading	Bijwerken…
+settings.adblock_none	Geen
+settings.adblock_off	Adblock: uit
+settings.adblock_on	Adblock: aan
+settings.adblock_section	Advertentieblokkering
+settings.adblock_status	Filterlijst
+settings.adblock_url	Blokkeerlijst-URL
+settings.adblock_url_invalid	Ongeldige blokkeerlijst-URL
+settings.adblock_url_none	Niet ingesteld
+settings.adblock_whitelist	URL-witlijst
+settings.add_source	Bron toevoegen
+settings.cache	Covercache
+settings.catalog	Catalogus
+settings.delete	Verwijderen
+settings.delete_confirm	{name} verwijderen?
+settings.diagnostics	Diagnose
+settings.done	Klaar
+settings.edit	Bewerken
+settings.folder	Opslaan in
+settings.home	Startpagina
+settings.home_hint	Tik om te wijzigen; laat leeg om te resetten.
+settings.language	Taal
+settings.language_auto	Automatisch
+settings.name	Naam
+settings.new_source	Nieuwe bron
+settings.pass	Wachtwoord
+settings.search_engine	Zoekmachine
+settings.sources	Bronnen
+settings.theme	Thema
+settings.theme_auto	Automatisch
+settings.theme_dark	Donker
+settings.theme_light	Licht
+settings.title	Instellingen
+settings.url	Catalogusadres
+settings.user	Gebruikersnaam
+share.caption_link	Scan met een telefoon om deze link te openen.
+share.caption_page	Scan met een telefoon om deze pagina te openen.
+share.link_title	Link delen
+share.no_page_open	Geen pagina geopend
+share.no_url	Er is geen pagina-URL om te delen.
+share.title	Delen
+share.too_long	Deze URL is te lang om als QR-code te tonen.
+view.could_not_open	Kan pagina niet openen
+view.error_auth	De server vereist aanmelding.
+view.error_empty	Geen leesbare tekst gevonden op deze pagina.
+view.error_http	De server heeft HTTP {code} geretourneerd.
+view.error_io	Kan de gedownloade pagina niet lezen.
+view.error_network	Netwerkfout. Controleer het adres en de verbinding.
+view.error_not_html	Dit adres is geen leesbare webpagina.
+view.error_other	Kan deze pagina niet openen ({err}).
+view.error_stopped	Laden gestopt.
+view.error_too_large	Deze pagina is te groot om te openen.
+view.image	Afbeelding
+view.image_loading	(laden…)
+view.image_unavailable	(afbeelding niet beschikbaar)
+view.js_step	JS-stap {steps} — tik om te stappen
+view.retry	Opnieuw proberen

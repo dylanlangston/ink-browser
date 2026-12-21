@@ -1118,7 +1118,7 @@ function Browser.cycle_language()
   S.settings.lang = list[at % #list + 1][1]
   Settings.save(S.ctx, S.settings)
   local locale = I18N.locale_of(S.ctx)
-  S.t = I18N.new({ setting = S.settings.lang, locale = locale })
+  S.t = I18N.new({ setting = S.settings.lang, locale = locale, ctx = S.ctx })
   S.rtl = I18N.rtl_of(S.settings.lang ~= 'auto' and S.settings.lang or locale)
   invalidate()
 end

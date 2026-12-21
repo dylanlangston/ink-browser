@@ -1,0 +1,147 @@
+alert.cancel	Mégse
+alert.close	Bezárás
+alert.no	Nem
+alert.ok	Rendben
+alert.title	Figyelmeztetés
+alert.yes	Igen
+app.title	Ink böngésző
+book.by	{author}
+book.download	Letöltés
+book.downloading	Letöltés…
+book.failed	A letöltés nem sikerült
+book.no_file	Nincs letölthető fájl
+book.redownload	Újra letölti: {name}?
+book.saved	{name} mentve
+browser.address_title	Cím megnyitása vagy keresés
+browser.enter_text	Szöveg beírása
+diag.clear	Napló törlése
+diag.export	Napló exportálása
+diag.exported	Napló mentve ide: {name}
+diag.level	Naplózási szint
+diag.lines	Sorok: {count}
+diag.title	Diagnosztika
+download.done	{name} mentve ({size})
+download.error_auth	A kiszolgáló bejelentkezést kér.
+download.error_cancelled	Letöltés megszakítva.
+download.error_http	A kiszolgáló HTTP {code} választ adott.
+download.error_io	Nem sikerült menteni a fájlt.
+download.error_network	Hálózati hiba. Ellenőrizze a kapcsolatot.
+download.error_other	Nem sikerült letölteni ezt a fájlt ({err}).
+download.error_redirects	Túl sok átirányítás.
+download.error_too_large	A fájl túl nagy.
+download.failed_status	A letöltés sikertelen: {error}
+download.file	fájl
+download.progress	{name} letöltése…
+download.title_done	Letöltés mentve
+download.title_failed	A letöltés sikertelen
+download.title_saving	Letöltés…
+form.search	Keresés
+form.text	Szöveg
+home.settings	Beállítások
+link.share_qr	Hivatkozás megosztása QR-ként
+link.title	Hivatkozás
+menu.close_settings	Beállítások bezárása
+menu.desktop_off	Asztali webhely: kikapcsolva
+menu.desktop_on	Asztali webhely: bekapcsolva
+menu.home	Kezdőlap
+menu.reload	Újratöltés
+menu.save_page	Oldal mentése
+menu.share	Megosztás
+menu.step_off	JS-lépés: kikapcsolva
+menu.step_on	JS-lépés: bekapcsolva
+menu.zoom	Nagyítás: {percent}%
+nav.auth	Hibás felhasználónév vagy jelszó
+nav.back	Vissza
+nav.empty	A szerver üres választ küldött
+nav.error	Hiba: {err}
+nav.http	Kiszolgálóhiba {status}
+nav.io	Nem sikerült olvasni vagy írni egy fájlt
+nav.loading	Betöltés…
+nav.network	Nem érhető el a szerver
+nav.next	Következő
+nav.no_url	Nincs katalóguscím
+nav.not_feed	Ez a cím nem OPDS katalógus
+nav.prev	Előző
+nav.retry	Újra
+nav.too_large	A katalógusoldal túl nagy
+placeholder.audio	A hang nem támogatott
+placeholder.canvas	A vászon nem támogatott
+placeholder.generic	A tartalom nem támogatott
+placeholder.iframe	A beágyazott keret nem támogatott
+placeholder.math	A matematika nem támogatott
+placeholder.object	A beágyazott objektum nem támogatott
+placeholder.video	A videó nem támogatott
+search.empty	Nincs találat
+search.placeholder	Könyv, szerző, téma…
+search.title	Keresés
+settings.adblock_blacklist	URL-tiltólista
+settings.adblock_builtin	Csak beépített szabályok
+settings.adblock_clear	Szűrőlista törlése
+settings.adblock_clear_hint	Gyorsítótárazott szabályok eltávolítása
+settings.adblock_entries_invalid	Érvénytelen vagy túl sok bejegyzés
+settings.adblock_error_empty	nincs használható szabály
+settings.adblock_error_io	fájlhiba
+settings.adblock_error_network	hálózati hiba
+settings.adblock_error_other	hiba
+settings.adblock_error_too_large	a lista túl nagy
+settings.adblock_error_url	állítson be tiltólista-URL-t
+settings.adblock_failed	A frissítés sikertelen: {err}
+settings.adblock_failed_kept	{err}; megtartva: {counts}
+settings.adblock_loaded	{hosts} hoszt, {network} hálózat, {hidden} rejtett
+settings.adblock_loading	Frissítés…
+settings.adblock_none	Nincs
+settings.adblock_off	Adblock: kikapcsolva
+settings.adblock_on	Adblock: bekapcsolva
+settings.adblock_section	Reklámblokkolás
+settings.adblock_status	Szűrőlista
+settings.adblock_url	Tiltólista URL-je
+settings.adblock_url_invalid	Érvénytelen tiltólista-URL
+settings.adblock_url_none	Nincs beállítva
+settings.adblock_whitelist	URL-engedélylista
+settings.add_source	Forrás hozzáadása
+settings.cache	Borító-gyorsítótár
+settings.catalog	Katalógus
+settings.delete	Törlés
+settings.delete_confirm	Törli: {name}?
+settings.diagnostics	Diagnosztika
+settings.done	Kész
+settings.edit	Szerkesztés
+settings.folder	Mentés ide
+settings.home	Kezdőlap
+settings.home_hint	Koppintson a módosításhoz; hagyja üresen a visszaállításhoz.
+settings.language	Nyelv
+settings.language_auto	Automatikus
+settings.name	Név
+settings.new_source	Új forrás
+settings.pass	Jelszó
+settings.search_engine	Keresőmotor
+settings.sources	Források
+settings.theme	Téma
+settings.theme_auto	Automatikus
+settings.theme_dark	Sötét
+settings.theme_light	Világos
+settings.title	Beállítások
+settings.url	Katalógus címe
+settings.user	Felhasználónév
+share.caption_link	Olvassa be telefonnal a hivatkozás megnyitásához.
+share.caption_page	Olvassa be telefonnal az oldal megnyitásához.
+share.link_title	Hivatkozás megosztása
+share.no_page_open	Nincs megnyitott oldal
+share.no_url	Nincs megosztható oldal-URL.
+share.title	Megosztás
+share.too_long	Ez az URL túl hosszú QR-kódként való megjelenítéshez.
+view.could_not_open	Nem sikerült megnyitni az oldalt
+view.error_auth	A kiszolgáló bejelentkezést kér.
+view.error_empty	Nem található olvasható szöveg ezen az oldalon.
+view.error_http	A kiszolgáló HTTP {code} választ adott.
+view.error_io	Nem sikerült olvasni a letöltött oldalt.
+view.error_network	Hálózati hiba. Ellenőrizze a címet és a kapcsolatot.
+view.error_not_html	Ez a cím nem olvasható weboldal.
+view.error_other	Nem sikerült megnyitni ezt az oldalt ({err}).
+view.error_stopped	A betöltés leállt.
+view.error_too_large	Ez az oldal túl nagy a megnyitáshoz.
+view.image	Kép
+view.image_loading	(betöltés…)
+view.image_unavailable	(a kép nem érhető el)
+view.js_step	JS-lépés {steps} — koppintson a léptetéshez
+view.retry	Újra

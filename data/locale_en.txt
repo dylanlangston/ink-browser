@@ -1,0 +1,147 @@
+alert.cancel	Cancel
+alert.close	Close
+alert.no	No
+alert.ok	OK
+alert.title	Alert
+alert.yes	Yes
+app.title	Ink Browser
+book.by	by {author}
+book.download	Download
+book.downloading	Downloading…
+book.failed	Download failed
+book.no_file	No downloadable file
+book.redownload	Redownload {name}?
+book.saved	Saved {name}
+browser.address_title	Open address or search
+browser.enter_text	Enter text
+diag.clear	Clear logs
+diag.export	Export logs
+diag.exported	Logs saved to {name}
+diag.level	Log level
+diag.lines	Lines: {count}
+diag.title	Diagnostics
+download.done	Saved {name} ({size})
+download.error_auth	The server needs a sign-in.
+download.error_cancelled	Download cancelled.
+download.error_http	Server returned HTTP {code}.
+download.error_io	Could not save the file.
+download.error_network	Network error. Check the connection.
+download.error_other	Could not download this file ({err}).
+download.error_redirects	Too many redirects.
+download.error_too_large	The file is too large.
+download.failed_status	Download failed: {error}
+download.file	file
+download.progress	Downloading {name}…
+download.title_done	Download saved
+download.title_failed	Download failed
+download.title_saving	Downloading…
+form.search	Search
+form.text	Text
+home.settings	Settings
+link.share_qr	Share link as QR
+link.title	Link
+menu.close_settings	Close settings
+menu.desktop_off	Desktop site: off
+menu.desktop_on	Desktop site: on
+menu.home	Home
+menu.reload	Reload
+menu.save_page	Save page
+menu.share	Share
+menu.step_off	Step JS: off
+menu.step_on	Step JS: on
+menu.zoom	Zoom: {percent}%
+nav.auth	Wrong user name or password
+nav.back	Back
+nav.empty	The server sent an empty response
+nav.error	Error: {err}
+nav.http	Server error {status}
+nav.io	Could not read or write a file
+nav.loading	Loading…
+nav.network	Could not reach the server
+nav.next	Next
+nav.no_url	No catalog address
+nav.not_feed	This address is not an OPDS catalog
+nav.prev	Previous
+nav.retry	Try again
+nav.too_large	Catalog page too large
+placeholder.audio	Audio not supported
+placeholder.canvas	Canvas not supported
+placeholder.generic	Content not supported
+placeholder.iframe	Embedded frame not supported
+placeholder.math	Math not supported
+placeholder.object	Embedded object not supported
+placeholder.video	Video not supported
+search.empty	No results
+search.placeholder	Book, author, subject…
+search.title	Search
+settings.adblock_blacklist	URL blacklist
+settings.adblock_builtin	Built-in rules only
+settings.adblock_clear	Clear filter list
+settings.adblock_clear_hint	Remove cached rules
+settings.adblock_entries_invalid	Invalid or too many entries
+settings.adblock_error_empty	no usable rules
+settings.adblock_error_io	file error
+settings.adblock_error_network	network error
+settings.adblock_error_other	error
+settings.adblock_error_too_large	list too large
+settings.adblock_error_url	set a blocklist URL
+settings.adblock_failed	Update failed: {err}
+settings.adblock_failed_kept	{err}; kept {counts}
+settings.adblock_loaded	{hosts} hosts, {network} network, {hidden} hidden
+settings.adblock_loading	Updating…
+settings.adblock_none	None
+settings.adblock_off	Adblock: off
+settings.adblock_on	Adblock: on
+settings.adblock_section	Ad blocking
+settings.adblock_status	Filter list
+settings.adblock_url	Blocklist URL
+settings.adblock_url_invalid	Invalid blocklist URL
+settings.adblock_url_none	Not set
+settings.adblock_whitelist	URL whitelist
+settings.add_source	Add source
+settings.cache	Cover cache
+settings.catalog	Catalog
+settings.delete	Delete
+settings.delete_confirm	Delete {name}?
+settings.diagnostics	Diagnostics
+settings.done	Done
+settings.edit	Edit
+settings.folder	Save to
+settings.home	Home page
+settings.home_hint	Tap to change; leave blank to reset.
+settings.language	Language
+settings.language_auto	Automatic
+settings.name	Name
+settings.new_source	New source
+settings.pass	Password
+settings.search_engine	Search engine
+settings.sources	Sources
+settings.theme	Theme
+settings.theme_auto	Automatic
+settings.theme_dark	Dark
+settings.theme_light	Light
+settings.title	Settings
+settings.url	Catalog address
+settings.user	User name
+share.caption_link	Scan with a phone to open this link.
+share.caption_page	Scan with a phone to open this page.
+share.link_title	Share link
+share.no_page_open	No page open
+share.no_url	There is no page URL to share.
+share.title	Share
+share.too_long	This URL is too long to show as a QR code.
+view.could_not_open	Could not open page
+view.error_auth	The server needs a sign-in.
+view.error_empty	No readable text was found on this page.
+view.error_http	Server returned HTTP {code}.
+view.error_io	Could not read the downloaded page.
+view.error_network	Network error. Check the address and connection.
+view.error_not_html	This address is not a readable web page.
+view.error_other	Could not open this page ({err}).
+view.error_stopped	Loading stopped.
+view.error_too_large	This page is too large to open.
+view.image	Image
+view.image_loading	(loading…)
+view.image_unavailable	(image unavailable)
+view.js_step	JS step {steps} — tap to step
+view.retry	Retry

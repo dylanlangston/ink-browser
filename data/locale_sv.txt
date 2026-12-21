@@ -1,0 +1,147 @@
+alert.cancel	Avbryt
+alert.close	Stäng
+alert.no	Nej
+alert.ok	OK
+alert.title	Varning
+alert.yes	Ja
+app.title	Ink-läsare
+book.by	av {author}
+book.download	Ladda ner
+book.downloading	Laddar ner…
+book.failed	Nedladdningen misslyckades
+book.no_file	Ingen fil att ladda ner
+book.redownload	Ladda ner {name} igen?
+book.saved	{name} sparad
+browser.address_title	Öppna adress eller sök
+browser.enter_text	Ange text
+diag.clear	Rensa loggar
+diag.export	Exportera loggar
+diag.exported	Loggar sparade i {name}
+diag.level	Loggnivå
+diag.lines	Rader: {count}
+diag.title	Diagnostik
+download.done	{name} sparad ({size})
+download.error_auth	Servern kräver inloggning.
+download.error_cancelled	Nedladdning avbruten.
+download.error_http	Servern returnerade HTTP {code}.
+download.error_io	Kunde inte spara filen.
+download.error_network	Nätverksfel. Kontrollera anslutningen.
+download.error_other	Kunde inte ladda ner den här filen ({err}).
+download.error_redirects	För många omdirigeringar.
+download.error_too_large	Filen är för stor.
+download.failed_status	Nedladdning misslyckades: {error}
+download.file	fil
+download.progress	Laddar ner {name}…
+download.title_done	Nedladdning sparad
+download.title_failed	Nedladdning misslyckades
+download.title_saving	Laddar ner…
+form.search	Sök
+form.text	Text
+home.settings	Inställningar
+link.share_qr	Dela länk som QR
+link.title	Länk
+menu.close_settings	Stäng inställningar
+menu.desktop_off	Skrivbordssida: av
+menu.desktop_on	Skrivbordssida: på
+menu.home	Hem
+menu.reload	Ladda om
+menu.save_page	Spara sida
+menu.share	Dela
+menu.step_off	JS-steg: av
+menu.step_on	JS-steg: på
+menu.zoom	Förstoring: {percent}%
+nav.auth	Fel användarnamn eller lösenord
+nav.back	Tillbaka
+nav.empty	Servern skickade ett tomt svar
+nav.error	Fel: {err}
+nav.http	Serverfel {status}
+nav.io	Kunde inte läsa eller skriva en fil
+nav.loading	Laddar…
+nav.network	Kunde inte nå servern
+nav.next	Nästa
+nav.no_url	Ingen katalogadress
+nav.not_feed	Den här adressen är inte en OPDS-katalog
+nav.prev	Föregående
+nav.retry	Försök igen
+nav.too_large	Katalogsidan är för stor
+placeholder.audio	Ljud stöds inte
+placeholder.canvas	Canvas stöds inte
+placeholder.generic	Innehåll stöds inte
+placeholder.iframe	Inbäddad ram stöds inte
+placeholder.math	Matematik stöds inte
+placeholder.object	Inbäddat objekt stöds inte
+placeholder.video	Video stöds inte
+search.empty	Inga resultat
+search.placeholder	Bok, författare, ämne…
+search.title	Sök
+settings.adblock_blacklist	URL-svartlista
+settings.adblock_builtin	Endast inbyggda regler
+settings.adblock_clear	Rensa filterlista
+settings.adblock_clear_hint	Ta bort cachade regler
+settings.adblock_entries_invalid	Ogiltiga eller för många poster
+settings.adblock_error_empty	inga användbara regler
+settings.adblock_error_io	filfel
+settings.adblock_error_network	nätverksfel
+settings.adblock_error_other	fel
+settings.adblock_error_too_large	listan är för stor
+settings.adblock_error_url	ange en URL för blockeringslistan
+settings.adblock_failed	Uppdatering misslyckades: {err}
+settings.adblock_failed_kept	{err}; behöll {counts}
+settings.adblock_loaded	{hosts} värdar, {network} nätverk, {hidden} dolda
+settings.adblock_loading	Uppdaterar…
+settings.adblock_none	Ingen
+settings.adblock_off	Adblock: av
+settings.adblock_on	Adblock: på
+settings.adblock_section	Annonsblockering
+settings.adblock_status	Filterlista
+settings.adblock_url	URL för blockeringslista
+settings.adblock_url_invalid	Ogiltig URL för blockeringslista
+settings.adblock_url_none	Inte inställd
+settings.adblock_whitelist	URL-vitlista
+settings.add_source	Lägg till källa
+settings.cache	Omslagscache
+settings.catalog	Katalog
+settings.delete	Ta bort
+settings.delete_confirm	Ta bort {name}?
+settings.diagnostics	Diagnostik
+settings.done	Klar
+settings.edit	Redigera
+settings.folder	Spara i
+settings.home	Startsida
+settings.home_hint	Tryck för att ändra; lämna tomt för att återställa.
+settings.language	Språk
+settings.language_auto	Automatiskt
+settings.name	Namn
+settings.new_source	Ny källa
+settings.pass	Lösenord
+settings.search_engine	Sökmotor
+settings.sources	Källor
+settings.theme	Tema
+settings.theme_auto	Automatiskt
+settings.theme_dark	Mörkt
+settings.theme_light	Ljust
+settings.title	Inställningar
+settings.url	Katalogadress
+settings.user	Användarnamn
+share.caption_link	Skanna med en telefon för att öppna denna länk.
+share.caption_page	Skanna med en telefon för att öppna denna sida.
+share.link_title	Dela länk
+share.no_page_open	Ingen sida öppen
+share.no_url	Det finns ingen sid-URL att dela.
+share.title	Dela
+share.too_long	Denna URL är för lång för att visas som QR-kod.
+view.could_not_open	Kunde inte öppna sidan
+view.error_auth	Servern kräver inloggning.
+view.error_empty	Ingen läsbar text hittades på denna sida.
+view.error_http	Servern returnerade HTTP {code}.
+view.error_io	Kunde inte läsa den nedladdade sidan.
+view.error_network	Nätverksfel. Kontrollera adressen och anslutningen.
+view.error_not_html	Denna adress är inte en läsbar webbsida.
+view.error_other	Kunde inte öppna denna sida ({err}).
+view.error_stopped	Inläsning stoppad.
+view.error_too_large	Den här sidan är för stor för att öppnas.
+view.image	Bild
+view.image_loading	(laddar…)
+view.image_unavailable	(bild ej tillgänglig)
+view.js_step	JS-steg {steps} — tryck för att stega
+view.retry	Försök igen

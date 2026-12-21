@@ -8,7 +8,13 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **No `io`, `os`, `package`, `load`, `loadstring` or `collectgarbage`.** The
   host runs Lua 5.5 with `ctx.gc:collect()` if GC is ever needed.
 - **`ctx.files` is rooted at `/AppFiles/<app_id>`** (`/AppFiles/inkbrowser`).
-  `ctx.storage` is the package data directory (`/XTApps/inkbrowser/files`).
+  On XTOS Licorice 26121904 (API 2.43) package DATA files are exposed through
+  `ctx.package:exists`, `ctx.package:size`, `ctx.package:read` and
+  `ctx.package:open_text` (verified on QEMU; `ctx.data` is nil there). Older
+  host documentation described the same package files as `ctx.data` with
+  `read_text`; `src/data.lua` supports both. `ctx.storage` is the app's
+  key/value storage (`exists`, `size`, `read`, `write`, `remove`, `list`,
+  `usage`), not the package data section.
 - **File reads cap at 64 KB per call**; larger reads return nil. Writes/append
   accept up to 256 KB per call. `ctx.files:folder(name)` only accepts the nine
   fixed public folders and does not affect this app (it stores pages and
@@ -64,8 +70,15 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   Lite, FrogFind or Wikipedia). The log level defaults to `info` to preserve
   the app's previous startup logging; `LOG.set_level` is applied from the saved
   setting during startup.
-- **Localization and diagnostics:** locale catalogs live in `src/i18n_data/`
-  and are selected from `ctx.i18n.locale` when the saved language is `auto`.
+- **Localization and diagnostics:** locale catalogs live in `data/locale_*.txt`
+  and are packed into the `.xtapp` DATA section (XTDT, read through
+  `ctx.package:read` on 26121904 and `ctx.data:read_text` on older APIs),
+  keeping ~106 KB of minified code out of the 512 KB code section. An optional
+  `locale_<code>.txt` in `ctx.files` (`/AppFiles/inkbrowser/`) overrides
+  packaged keys per-key before falling back to the packaged catalog and the
+  inline English catalog in `src/i18n_data/en.lua`. Catalogs are selected from
+  `ctx.i18n.locale` when the saved language is `auto`; reads are pcall-guarded
+  and capped at 32 KB.
   Diagnostics can export the ring buffer to `browser.log` in `ctx.files` and
   calls `ctx.dialog:toast` (pcall-guarded) for export feedback when the host
   provides it; on-device toast behavior has not been verified. Settings and

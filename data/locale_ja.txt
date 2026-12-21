@@ -1,0 +1,147 @@
+alert.cancel	キャンセル
+alert.close	閉じる
+alert.no	いいえ
+alert.ok	OK
+alert.title	警告
+alert.yes	はい
+app.title	Ink ブラウザ
+book.by	{author} 著
+book.download	ダウンロード
+book.downloading	ダウンロード中…
+book.failed	ダウンロードに失敗しました
+book.no_file	ダウンロードできるファイルがありません
+book.redownload	{name} を再ダウンロードしますか？
+book.saved	{name} を保存しました
+browser.address_title	アドレスを開くか検索
+browser.enter_text	テキストを入力
+diag.clear	ログを消去
+diag.export	ログを書き出す
+diag.exported	ログを {name} に保存しました
+diag.level	ログレベル
+diag.lines	行数: {count}
+diag.title	診断
+download.done	{name} を保存しました ({size})
+download.error_auth	サーバーにはサインインが必要です。
+download.error_cancelled	ダウンロードをキャンセルしました。
+download.error_http	サーバーが HTTP {code} を返しました。
+download.error_io	ファイルを保存できませんでした。
+download.error_network	ネットワークエラーです。接続を確認してください。
+download.error_other	このファイルをダウンロードできませんでした ({err})。
+download.error_redirects	リダイレクトが多すぎます。
+download.error_too_large	ファイルが大きすぎます。
+download.failed_status	ダウンロードに失敗しました: {error}
+download.file	ファイル
+download.progress	{name} をダウンロード中…
+download.title_done	ダウンロードを保存しました
+download.title_failed	ダウンロードに失敗しました
+download.title_saving	ダウンロード中…
+form.search	検索
+form.text	テキスト
+home.settings	設定
+link.share_qr	リンクを QR として共有
+link.title	リンク
+menu.close_settings	設定を閉じる
+menu.desktop_off	デスクトップサイト: オフ
+menu.desktop_on	デスクトップサイト: オン
+menu.home	ホーム
+menu.reload	再読み込み
+menu.save_page	ページを保存
+menu.share	共有
+menu.step_off	JS ステップ: オフ
+menu.step_on	JS ステップ: オン
+menu.zoom	ズーム: {percent}%
+nav.auth	ユーザー名またはパスワードが違います
+nav.back	戻る
+nav.empty	サーバーの応答が空でした
+nav.error	エラー：{err}
+nav.http	サーバーエラー {status}
+nav.io	ファイルを読み書きできませんでした
+nav.loading	読み込み中…
+nav.network	サーバーに接続できませんでした
+nav.next	次へ
+nav.no_url	カタログアドレスがありません
+nav.not_feed	このアドレスは OPDS カタログではありません
+nav.prev	前へ
+nav.retry	再試行
+nav.too_large	カタログページが大きすぎます
+placeholder.audio	オーディオはサポートされていません
+placeholder.canvas	キャンバスはサポートされていません
+placeholder.generic	コンテンツはサポートされていません
+placeholder.iframe	埋め込みフレームはサポートされていません
+placeholder.math	数式はサポートされていません
+placeholder.object	埋め込みオブジェクトはサポートされていません
+placeholder.video	ビデオはサポートされていません
+search.empty	結果なし
+search.placeholder	書名、著者、件名…
+search.title	検索
+settings.adblock_blacklist	URL ブラックリスト
+settings.adblock_builtin	組み込みルールのみ
+settings.adblock_clear	フィルターリストを消去
+settings.adblock_clear_hint	キャッシュされたルールを削除
+settings.adblock_entries_invalid	無効または多すぎるエントリ
+settings.adblock_error_empty	使用可能なルールがありません
+settings.adblock_error_io	ファイルエラー
+settings.adblock_error_network	ネットワークエラー
+settings.adblock_error_other	エラー
+settings.adblock_error_too_large	リストが大きすぎます
+settings.adblock_error_url	ブロックリストの URL を設定
+settings.adblock_failed	更新に失敗しました: {err}
+settings.adblock_failed_kept	{err}；{counts} を維持
+settings.adblock_loaded	ホスト {hosts}、ネットワーク {network}、非表示 {hidden}
+settings.adblock_loading	更新中…
+settings.adblock_none	なし
+settings.adblock_off	広告ブロック: オフ
+settings.adblock_on	広告ブロック: オン
+settings.adblock_section	広告ブロック
+settings.adblock_status	フィルターリスト
+settings.adblock_url	ブロックリストの URL
+settings.adblock_url_invalid	無効なブロックリストの URL
+settings.adblock_url_none	未設定
+settings.adblock_whitelist	URL ホワイトリスト
+settings.add_source	ソースを追加
+settings.cache	表紙キャッシュ
+settings.catalog	カタログ
+settings.delete	削除
+settings.delete_confirm	{name} を削除しますか？
+settings.diagnostics	診断
+settings.done	完了
+settings.edit	編集
+settings.folder	保存先
+settings.home	ホームページ
+settings.home_hint	タップして変更。空欄でリセット。
+settings.language	言語
+settings.language_auto	自動
+settings.name	名前
+settings.new_source	新しいソース
+settings.pass	パスワード
+settings.search_engine	検索エンジン
+settings.sources	ソース
+settings.theme	テーマ
+settings.theme_auto	自動
+settings.theme_dark	ダーク
+settings.theme_light	ライト
+settings.title	設定
+settings.url	カタログのアドレス
+settings.user	ユーザー名
+share.caption_link	スマートフォンでスキャンしてこのリンクを開く。
+share.caption_page	スマートフォンでスキャンしてこのページを開く。
+share.link_title	リンクを共有
+share.no_page_open	開いているページがありません
+share.no_url	共有するページの URL がありません。
+share.title	共有
+share.too_long	この URL は長すぎて QR コードで表示できません。
+view.could_not_open	ページを開けませんでした
+view.error_auth	サーバーにはサインインが必要です。
+view.error_empty	このページには読み取れるテキストがありませんでした。
+view.error_http	サーバーが HTTP {code} を返しました。
+view.error_io	ダウンロードしたページを読み取れませんでした。
+view.error_network	ネットワークエラーです。アドレスと接続を確認してください。
+view.error_not_html	このアドレスは読み取り可能なウェブページではありません。
+view.error_other	このページを開けませんでした ({err})。
+view.error_stopped	読み込みを停止しました。
+view.error_too_large	このページは大きすぎて開けません。
+view.image	画像
+view.image_loading	(読み込み中…)
+view.image_unavailable	(画像を利用できません)
+view.js_step	JS ステップ {steps} — タップして進める
+view.retry	再試行

@@ -1,5 +1,7 @@
 local I18N = dofile('src/i18n.lua')
 local Theme = dofile('src/theme.lua')
+local Fixture = dofile('tests/data_fixture.lua')
+local ctx = Fixture.ctx()
 
 local device = function(dark)
   return { device = {
@@ -35,7 +37,7 @@ eq(Theme.next('unknown'), 'auto', 'unknown setting cycles from auto')
 
 eq(Theme.label('auto'), 'Automatic', 'label auto')
 eq(Theme.label('dark'), 'Dark', 'label dark')
-local de = I18N.new({ locale = 'de' })
+local de = I18N.new({ locale = 'de', ctx = ctx })
 eq(Theme.label('auto', de), 'Automatisch', 'localized auto label')
 eq(Theme.label('light', de), 'Hell', 'localized light label')
 eq(Theme.label('dark', de), 'Dunkel', 'localized dark label')

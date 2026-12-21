@@ -1,0 +1,147 @@
+alert.cancel	Hủy
+alert.close	Đóng
+alert.no	Không
+alert.ok	Đồng ý
+alert.title	Cảnh báo
+alert.yes	Có
+app.title	Trình duyệt Ink
+book.by	bởi {author}
+book.download	Tải xuống
+book.downloading	Đang tải xuống…
+book.failed	Tải xuống thất bại
+book.no_file	Không có tệp để tải
+book.redownload	Tải lại {name}?
+book.saved	Đã lưu {name}
+browser.address_title	Mở địa chỉ hoặc tìm kiếm
+browser.enter_text	Nhập văn bản
+diag.clear	Xóa nhật ký
+diag.export	Xuất nhật ký
+diag.exported	Nhật ký đã lưu vào {name}
+diag.level	Mức nhật ký
+diag.lines	Dòng: {count}
+diag.title	Chẩn đoán
+download.done	Đã lưu {name} ({size})
+download.error_auth	Máy chủ yêu cầu đăng nhập.
+download.error_cancelled	Đã hủy tải xuống.
+download.error_http	Máy chủ đã trả về HTTP {code}.
+download.error_io	Không thể lưu tệp.
+download.error_network	Lỗi mạng. Kiểm tra kết nối.
+download.error_other	Không thể tải xuống tệp này ({err}).
+download.error_redirects	Quá nhiều chuyển hướng.
+download.error_too_large	Tệp quá lớn.
+download.failed_status	Tải xuống thất bại: {error}
+download.file	tệp
+download.progress	Đang tải xuống {name}…
+download.title_done	Đã lưu tải xuống
+download.title_failed	Tải xuống thất bại
+download.title_saving	Đang tải xuống…
+form.search	Tìm kiếm
+form.text	Văn bản
+home.settings	Cài đặt
+link.share_qr	Chia sẻ liên kết dưới dạng QR
+link.title	Liên kết
+menu.close_settings	Đóng cài đặt
+menu.desktop_off	Trang dành cho máy tính: tắt
+menu.desktop_on	Trang dành cho máy tính: bật
+menu.home	Trang chủ
+menu.reload	Tải lại
+menu.save_page	Lưu trang
+menu.share	Chia sẻ
+menu.step_off	Bước JS: tắt
+menu.step_on	Bước JS: bật
+menu.zoom	Thu phóng: {percent}%
+nav.auth	Sai tên người dùng hoặc mật khẩu
+nav.back	Quay lại
+nav.empty	Máy chủ trả về phản hồi rỗng
+nav.error	Lỗi: {err}
+nav.http	Lỗi máy chủ {status}
+nav.io	Không thể đọc hoặc ghi tệp
+nav.loading	Đang tải…
+nav.network	Không thể kết nối máy chủ
+nav.next	Tiếp
+nav.no_url	Không có địa chỉ danh mục
+nav.not_feed	Địa chỉ này không phải danh mục OPDS
+nav.prev	Trước
+nav.retry	Thử lại
+nav.too_large	Trang danh mục quá lớn
+placeholder.audio	Âm thanh không được hỗ trợ
+placeholder.canvas	Canvas không được hỗ trợ
+placeholder.generic	Nội dung không được hỗ trợ
+placeholder.iframe	Khung nhúng không được hỗ trợ
+placeholder.math	Toán học không được hỗ trợ
+placeholder.object	Đối tượng nhúng không được hỗ trợ
+placeholder.video	Video không được hỗ trợ
+search.empty	Không có kết quả
+search.placeholder	Sách, tác giả, chủ đề…
+search.title	Tìm kiếm
+settings.adblock_blacklist	Danh sách đen URL
+settings.adblock_builtin	Chỉ quy tắc tích hợp
+settings.adblock_clear	Xóa danh sách bộ lọc
+settings.adblock_clear_hint	Xóa quy tắc đã lưu cache
+settings.adblock_entries_invalid	Mục không hợp lệ hoặc quá nhiều
+settings.adblock_error_empty	không có quy tắc khả dụng
+settings.adblock_error_io	lỗi tệp
+settings.adblock_error_network	lỗi mạng
+settings.adblock_error_other	lỗi
+settings.adblock_error_too_large	danh sách quá lớn
+settings.adblock_error_url	đặt URL danh sách chặn
+settings.adblock_failed	Cập nhật thất bại: {err}
+settings.adblock_failed_kept	{err}; đã giữ lại {counts}
+settings.adblock_loaded	{hosts} máy chủ, {network} mạng, {hidden} ẩn
+settings.adblock_loading	Đang cập nhật…
+settings.adblock_none	Không có
+settings.adblock_off	Adblock: tắt
+settings.adblock_on	Adblock: bật
+settings.adblock_section	Chặn quảng cáo
+settings.adblock_status	Danh sách bộ lọc
+settings.adblock_url	URL danh sách chặn
+settings.adblock_url_invalid	URL danh sách chặn không hợp lệ
+settings.adblock_url_none	Chưa đặt
+settings.adblock_whitelist	Danh sách trắng URL
+settings.add_source	Thêm nguồn
+settings.cache	Bộ nhớ đệm bìa
+settings.catalog	Danh mục
+settings.delete	Xóa
+settings.delete_confirm	Xóa {name}?
+settings.diagnostics	Chẩn đoán
+settings.done	Xong
+settings.edit	Sửa
+settings.folder	Lưu vào
+settings.home	Trang chủ
+settings.home_hint	Chạm để thay đổi; để trống để đặt lại.
+settings.language	Ngôn ngữ
+settings.language_auto	Tự động
+settings.name	Tên
+settings.new_source	Nguồn mới
+settings.pass	Mật khẩu
+settings.search_engine	Công cụ tìm kiếm
+settings.sources	Nguồn
+settings.theme	Giao diện
+settings.theme_auto	Tự động
+settings.theme_dark	Tối
+settings.theme_light	Sáng
+settings.title	Cài đặt
+settings.url	Địa chỉ danh mục
+settings.user	Tên người dùng
+share.caption_link	Quét bằng điện thoại để mở liên kết này.
+share.caption_page	Quét bằng điện thoại để mở trang này.
+share.link_title	Chia sẻ liên kết
+share.no_page_open	Không có trang nào đang mở
+share.no_url	Không có URL trang để chia sẻ.
+share.title	Chia sẻ
+share.too_long	URL này quá dài để hiển thị dưới dạng mã QR.
+view.could_not_open	Không thể mở trang
+view.error_auth	Máy chủ yêu cầu đăng nhập.
+view.error_empty	Không tìm thấy văn bản có thể đọc được trên trang này.
+view.error_http	Máy chủ đã trả về HTTP {code}.
+view.error_io	Không thể đọc trang đã tải xuống.
+view.error_network	Lỗi mạng. Kiểm tra địa chỉ và kết nối.
+view.error_not_html	Địa chỉ này không phải là trang web có thể đọc được.
+view.error_other	Không thể mở trang này ({err}).
+view.error_stopped	Đã dừng tải.
+view.error_too_large	Trang này quá lớn để mở.
+view.image	Hình ảnh
+view.image_loading	(đang tải…)
+view.image_unavailable	(không có hình ảnh)
+view.js_step	Bước JS {steps} — chạm để chuyển bước
+view.retry	Thử lại

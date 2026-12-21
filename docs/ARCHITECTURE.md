@@ -53,10 +53,13 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   `lang`, `theme`, `log`) plus bounded per-host zoom and desktop-site
   preferences. **`src/zoom.lua`** builds bounded scaled font roles for
   100/125/150% zoom, with a guarded fallback to built-in fonts.
-- **`src/i18n.lua`** and **`src/i18n_data/*.lua`** provide 24 locale catalogs,
-  automatic locale detection via `ctx.i18n.locale`, explicit language
-  override, English fallback, interpolation and the Arabic RTL flag;
-  **`src/theme.lua`** detects host dark mode and cycles auto/light/dark.
+- **`src/data.lua`** reads bounded package data files through `ctx.package:read`
+  (with a `ctx.data:read_text` fallback for older host APIs) and optional
+  `ctx.files` overrides; **`src/i18n.lua`** and `data/locale_*.txt` provide 24
+  locale catalogs (with inline English fallback in `src/i18n_data/en.lua`),
+  automatic locale detection via `ctx.i18n.locale`, explicit language override,
+  interpolation and the Arabic RTL flag; **`src/theme.lua`** detects host dark
+  mode and cycles auto/light/dark.
 - **`src/net.lua`** wraps `ctx.net:request`: one in-flight request, `busy`
   retry timer, manual redirect handling, per-host User-Agent selection (mobile
   by default, desktop override), saved-file size checks, error mapping and

@@ -1,0 +1,147 @@
+alert.cancel	取消
+alert.close	关闭
+alert.no	否
+alert.ok	确定
+alert.title	提示
+alert.yes	是
+app.title	Ink 浏览器
+book.by	作者：{author}
+book.download	下载
+book.downloading	正在下载…
+book.failed	下载失败
+book.no_file	没有可下载的文件
+book.redownload	重新下载 {name}？
+book.saved	已保存 {name}
+browser.address_title	打开地址或搜索
+browser.enter_text	输入文本
+diag.clear	清除日志
+diag.export	导出日志
+diag.exported	日志已保存到 {name}
+diag.level	日志级别
+diag.lines	行数：{count}
+diag.title	诊断
+download.done	已保存 {name}（{size}）
+download.error_auth	服务器需要登录。
+download.error_cancelled	下载已取消。
+download.error_http	服务器返回了 HTTP {code}。
+download.error_io	无法保存文件。
+download.error_network	网络错误。请检查连接。
+download.error_other	无法下载此文件（{err}）。
+download.error_redirects	重定向过多。
+download.error_too_large	文件过大。
+download.failed_status	下载失败：{error}
+download.file	文件
+download.progress	正在下载 {name}…
+download.title_done	下载已保存
+download.title_failed	下载失败
+download.title_saving	正在下载…
+form.search	搜索
+form.text	文本
+home.settings	设置
+link.share_qr	将链接分享为二维码
+link.title	链接
+menu.close_settings	关闭设置
+menu.desktop_off	桌面版网站：关闭
+menu.desktop_on	桌面版网站：开启
+menu.home	主页
+menu.reload	重新加载
+menu.save_page	保存页面
+menu.share	分享
+menu.step_off	JS 步进：关闭
+menu.step_on	JS 步进：开启
+menu.zoom	缩放：{percent}%
+nav.auth	用户名或密码错误
+nav.back	返回
+nav.empty	服务器返回了空响应
+nav.error	错误：{err}
+nav.http	服务器错误 {status}
+nav.io	无法读写文件
+nav.loading	加载中…
+nav.network	无法连接到服务器
+nav.next	下一页
+nav.no_url	没有目录地址
+nav.not_feed	此地址不是 OPDS 目录
+nav.prev	上一页
+nav.retry	重试
+nav.too_large	目录页面过大
+placeholder.audio	不支持音频
+placeholder.canvas	不支持 Canvas
+placeholder.generic	不支持内容
+placeholder.iframe	不支持嵌入框架
+placeholder.math	不支持数学公式
+placeholder.object	不支持嵌入对象
+placeholder.video	不支持视频
+search.empty	没有结果
+search.placeholder	书名、作者、主题…
+search.title	搜索
+settings.adblock_blacklist	URL 黑名单
+settings.adblock_builtin	仅使用内置规则
+settings.adblock_clear	清除过滤列表
+settings.adblock_clear_hint	移除缓存的规则
+settings.adblock_entries_invalid	条目无效或过多
+settings.adblock_error_empty	没有可用规则
+settings.adblock_error_io	文件错误
+settings.adblock_error_network	网络错误
+settings.adblock_error_other	错误
+settings.adblock_error_too_large	列表过大
+settings.adblock_error_url	设置拦截列表 URL
+settings.adblock_failed	更新失败：{err}
+settings.adblock_failed_kept	{err}；保留 {counts}
+settings.adblock_loaded	{hosts} 个主机，{network} 个网络，{hidden} 个隐藏
+settings.adblock_loading	正在更新…
+settings.adblock_none	无
+settings.adblock_off	广告拦截：关闭
+settings.adblock_on	广告拦截：开启
+settings.adblock_section	广告拦截
+settings.adblock_status	过滤列表
+settings.adblock_url	拦截列表 URL
+settings.adblock_url_invalid	无效的拦截列表 URL
+settings.adblock_url_none	未设置
+settings.adblock_whitelist	URL 白名单
+settings.add_source	添加来源
+settings.cache	封面缓存
+settings.catalog	目录
+settings.delete	删除
+settings.delete_confirm	删除 {name}？
+settings.diagnostics	诊断
+settings.done	完成
+settings.edit	编辑
+settings.folder	保存到
+settings.home	主页
+settings.home_hint	点击更改；留空则重置。
+settings.language	语言
+settings.language_auto	自动
+settings.name	名称
+settings.new_source	新来源
+settings.pass	密码
+settings.search_engine	搜索引擎
+settings.sources	来源
+settings.theme	主题
+settings.theme_auto	自动
+settings.theme_dark	深色
+settings.theme_light	浅色
+settings.title	设置
+settings.url	目录地址
+settings.user	用户名
+share.caption_link	用手机扫描以打开此链接。
+share.caption_page	用手机扫描以打开此页面。
+share.link_title	分享链接
+share.no_page_open	没有打开的页面
+share.no_url	没有可分享的页面 URL。
+share.title	分享
+share.too_long	此 URL 过长，无法显示为二维码。
+view.could_not_open	无法打开页面
+view.error_auth	服务器需要登录。
+view.error_empty	此页面上未找到可读文本。
+view.error_http	服务器返回了 HTTP {code}。
+view.error_io	无法读取已下载的页面。
+view.error_network	网络错误。请检查地址和连接。
+view.error_not_html	此地址不是可读的网页。
+view.error_other	无法打开此页面（{err}）。
+view.error_stopped	加载已停止。
+view.error_too_large	此页面过大，无法打开。
+view.image	图片
+view.image_loading	（加载中…）
+view.image_unavailable	（图片不可用）
+view.js_step	JS 步进 {steps} — 点击步进
+view.retry	重试

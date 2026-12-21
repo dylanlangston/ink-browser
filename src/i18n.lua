@@ -1,31 +1,8 @@
+local Data = dofile('src/data.lua')
+
 local I18N = {}
 
-local Catalogs = {
-  ar = dofile('src/i18n_data/ar.lua'),
-  bo = dofile('src/i18n_data/bo.lua'),
-  cs = dofile('src/i18n_data/cs.lua'),
-  de = dofile('src/i18n_data/de.lua'),
-  el = dofile('src/i18n_data/el.lua'),
-  en = dofile('src/i18n_data/en.lua'),
-  es = dofile('src/i18n_data/es.lua'),
-  fr = dofile('src/i18n_data/fr.lua'),
-  hu = dofile('src/i18n_data/hu.lua'),
-  id = dofile('src/i18n_data/id.lua'),
-  it = dofile('src/i18n_data/it.lua'),
-  ja = dofile('src/i18n_data/ja.lua'),
-  ko = dofile('src/i18n_data/ko.lua'),
-  ms = dofile('src/i18n_data/ms.lua'),
-  nl = dofile('src/i18n_data/nl.lua'),
-  pl = dofile('src/i18n_data/pl.lua'),
-  pt = dofile('src/i18n_data/pt.lua'),
-  ru = dofile('src/i18n_data/ru.lua'),
-  sv = dofile('src/i18n_data/sv.lua'),
-  th = dofile('src/i18n_data/th.lua'),
-  tr = dofile('src/i18n_data/tr.lua'),
-  vi = dofile('src/i18n_data/vi.lua'),
-  zh = dofile('src/i18n_data/zh.lua'),
-  ['zh-TW'] = dofile('src/i18n_data/zh_TW.lua'),
-}
+local English = dofile('src/i18n_data/en.lua')
 
 local AUTO = { 'auto', 'Automatic' }
 I18N.languages = {
@@ -56,16 +33,19 @@ I18N.languages = {
   { 'ar', 'العربية' },
 }
 
-local lookup = function(catalog, key)
-  local node = catalog
-  for part in key:gmatch('[^.]+') do
-    if type(node) ~= 'table' then
-      return nil
+local function flatten(node, prefix, out)
+  for key, value in pairs(node) do
+    local full = prefix and (prefix .. '.' .. key) or key
+    if type(value) == 'table' then
+      flatten(value, full, out)
+    elseif type(value) == 'string' then
+      out[full] = value
     end
-    node = node[part]
   end
-  return node
+  return out
 end
+
+local EnglishFlat = flatten(English, nil, {})
 
 local interpolate = function(s, vars)
   if not s:find('{', 1, true) then
@@ -79,6 +59,7 @@ local interpolate = function(s, vars)
 end
 
 I18N.RTL = { ar = true }
+I18N.parse_catalog = Data.parse_catalog
 
 function I18N.rtl_of(locale)
   return I18N.RTL[tostring(locale or ''):match('^(%a%a)') or ''] == true
@@ -98,6 +79,28 @@ function I18N.locale_of(ctx)
   return base
 end
 
+function I18N.catalog_file(locale)
+  locale = tostring(locale or ''):lower():gsub('%-', '_')
+  if locale:match('^[a-z][a-z0-9_]*$') then
+    return 'locale_' .. locale .. '.txt'
+  end
+  return nil
+end
+
+local function load_catalog(ctx, name)
+  local override = Data.override(ctx, name)
+  local packaged = Data.read(ctx, name)
+  override = override and Data.parse_catalog(override) or nil
+  packaged = packaged and Data.parse_catalog(packaged) or nil
+  if override and next(override) == nil then
+    override = nil
+  end
+  if packaged and next(packaged) == nil then
+    packaged = nil
+  end
+  return override, packaged
+end
+
 local activate = function(t)
   I18N.current = t
   AUTO[2] = t('settings.language_auto')
@@ -107,12 +110,31 @@ function I18N.new(opts)
   opts = opts or {}
   local setting = opts.setting
   local locale = setting and setting ~= 'auto' and setting or opts.locale or 'en'
-  local primary = Catalogs[locale] or Catalogs.en
+  local name = I18N.catalog_file(locale)
+  local override, packaged = nil, nil
+  if name then
+    override, packaged = load_catalog(opts.ctx, name)
+  end
+  local chain = {}
+  if override then
+    chain[#chain + 1] = override
+  end
+  if packaged then
+    chain[#chain + 1] = packaged
+  end
+  chain[#chain + 1] = EnglishFlat
   local cache = {}
   local t = function(key, vars)
     local s = cache[key]
     if s == nil then
-      s = lookup(primary, key) or lookup(Catalogs.en, key) or key
+      for i = 1, #chain do
+        local value = chain[i][key]
+        if value ~= nil then
+          s = value
+          break
+        end
+      end
+      s = s or key
       cache[key] = s
     end
     return vars and interpolate(s, vars) or s

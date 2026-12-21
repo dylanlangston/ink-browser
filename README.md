@@ -109,11 +109,13 @@ fixtures remain for deterministic unit/UI edge-case tests).
   blocklist URL, explicit lists, per-host zoom and desktop-site preferences,
   are saved in `/AppFiles/inkbrowser/settings.cfg` and restored on the next
   launch; the downloaded filter cache lives in `adblock.txt`.
-- **Localization and RTL**: all interface text comes from bundled locale
-  catalogs (English fallback, interpolation, automatic locale from
-  `ctx.i18n.locale` or an explicit **Language** setting). Arabic mirrors the
-  menu, settings, diagnostics, center and notice layouts; changing the language
-  rebuilds the active catalog and RTL state immediately.
+- **Localization and RTL**: all interface text comes from 24 locale catalogs
+  shipped in the package DATA section (`data/locale_*.txt`, read via
+  `ctx.package` with a `ctx.data` fallback) with per-key `ctx.files` overrides
+  and an inline English fallback (interpolation, automatic locale from
+  `ctx.i18n.locale` or an explicit **Language** setting).
+  Arabic mirrors the menu, settings, diagnostics, center and notice layouts;
+  changing the language rebuilds the active catalog and RTL state immediately.
 - **Theme**: **Theme** cycles auto → light → dark (`auto` follows the host's
   light/dark display setting). Explicit light/dark overrides the host with the
   same canvas inversion used by OPDS Browser while images keep their original

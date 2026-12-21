@@ -1,0 +1,147 @@
+alert.cancel	Batal
+alert.close	Tutup
+alert.no	Tidak
+alert.ok	OK
+alert.title	Amaran
+alert.yes	Ya
+app.title	Pelayar Ink
+book.by	oleh {author}
+book.download	Muat turun
+book.downloading	Memuat turun…
+book.failed	Muat turun gagal
+book.no_file	Tiada fail untuk dimuat turun
+book.redownload	Muat turun semula {name}?
+book.saved	{name} disimpan
+browser.address_title	Buka alamat atau cari
+browser.enter_text	Masukkan teks
+diag.clear	Padam log
+diag.export	Eksport log
+diag.exported	Log disimpan ke {name}
+diag.level	Tahap log
+diag.lines	Baris: {count}
+diag.title	Diagnostik
+download.done	{name} disimpan ({size})
+download.error_auth	Pelayan memerlukan log masuk.
+download.error_cancelled	Muat turun dibatalkan.
+download.error_http	Pelayan mengembalikan HTTP {code}.
+download.error_io	Tidak dapat menyimpan fail.
+download.error_network	Ralat rangkaian. Semak sambungan.
+download.error_other	Tidak dapat memuat turun fail ini ({err}).
+download.error_redirects	Terlalu banyak ubah hala.
+download.error_too_large	Fail terlalu besar.
+download.failed_status	Muat turun gagal: {error}
+download.file	fail
+download.progress	Memuat turun {name}…
+download.title_done	Muat turun disimpan
+download.title_failed	Muat turun gagal
+download.title_saving	Memuat turun…
+form.search	Cari
+form.text	Teks
+home.settings	Tetapan
+link.share_qr	Kongsi pautan sebagai QR
+link.title	Pautan
+menu.close_settings	Tutup tetapan
+menu.desktop_off	Laman desktop: mati
+menu.desktop_on	Laman desktop: hidup
+menu.home	Utama
+menu.reload	Muat semula
+menu.save_page	Simpan halaman
+menu.share	Kongsi
+menu.step_off	Langkah JS: mati
+menu.step_on	Langkah JS: hidup
+menu.zoom	Zum: {percent}%
+nav.auth	Nama pengguna atau kata laluan salah
+nav.back	Kembali
+nav.empty	Pelayan menghantar respons kosong
+nav.error	Ralat: {err}
+nav.http	Ralat pelayan {status}
+nav.io	Tidak dapat membaca atau menulis fail
+nav.loading	Memuatkan…
+nav.network	Tidak dapat menghubungi pelayan
+nav.next	Seterusnya
+nav.no_url	Tiada alamat katalog
+nav.not_feed	Alamat ini bukan katalog OPDS
+nav.prev	Sebelumnya
+nav.retry	Cuba lagi
+nav.too_large	Halaman katalog terlalu besar
+placeholder.audio	Audio tidak disokong
+placeholder.canvas	Canvas tidak disokong
+placeholder.generic	Kandungan tidak disokong
+placeholder.iframe	Bingkai terbenam tidak disokong
+placeholder.math	Matematik tidak disokong
+placeholder.object	Objek terbenam tidak disokong
+placeholder.video	Video tidak disokong
+search.empty	Tiada hasil
+search.placeholder	Buku, pengarang, subjek…
+search.title	Cari
+settings.adblock_blacklist	Senarai hitam URL
+settings.adblock_builtin	Peraturan terbina dalam sahaja
+settings.adblock_clear	Kosongkan senarai penapis
+settings.adblock_clear_hint	Buang peraturan yang dicache
+settings.adblock_entries_invalid	Entri tidak sah atau terlalu banyak
+settings.adblock_error_empty	tiada peraturan yang boleh digunakan
+settings.adblock_error_io	ralat fail
+settings.adblock_error_network	ralat rangkaian
+settings.adblock_error_other	ralat
+settings.adblock_error_too_large	senarai terlalu besar
+settings.adblock_error_url	tetapkan URL senarai sekatan
+settings.adblock_failed	Kemas kini gagal: {err}
+settings.adblock_failed_kept	{err}; dikekalkan {counts}
+settings.adblock_loaded	{hosts} hos, {network} rangkaian, {hidden} tersembunyi
+settings.adblock_loading	Mengemas kini…
+settings.adblock_none	Tiada
+settings.adblock_off	Adblock: mati
+settings.adblock_on	Adblock: hidup
+settings.adblock_section	Penyekatan iklan
+settings.adblock_status	Senarai penapis
+settings.adblock_url	URL senarai sekatan
+settings.adblock_url_invalid	URL senarai sekatan tidak sah
+settings.adblock_url_none	Tidak ditetapkan
+settings.adblock_whitelist	Senarai putih URL
+settings.add_source	Tambah sumber
+settings.cache	Cache kulit
+settings.catalog	Katalog
+settings.delete	Padam
+settings.delete_confirm	Padam {name}?
+settings.diagnostics	Diagnostik
+settings.done	Selesai
+settings.edit	Sunting
+settings.folder	Simpan ke
+settings.home	Laman utama
+settings.home_hint	Ketik untuk menukar; kosongkan untuk menetapkan semula.
+settings.language	Bahasa
+settings.language_auto	Automatik
+settings.name	Nama
+settings.new_source	Sumber baharu
+settings.pass	Kata laluan
+settings.search_engine	Enjin carian
+settings.sources	Sumber
+settings.theme	Tema
+settings.theme_auto	Automatik
+settings.theme_dark	Gelap
+settings.theme_light	Cerah
+settings.title	Tetapan
+settings.url	Alamat katalog
+settings.user	Nama pengguna
+share.caption_link	Imbas dengan telefon untuk membuka pautan ini.
+share.caption_page	Imbas dengan telefon untuk membuka halaman ini.
+share.link_title	Kongsi pautan
+share.no_page_open	Tiada halaman dibuka
+share.no_url	Tiada URL halaman untuk dikongsi.
+share.title	Kongsi
+share.too_long	URL ini terlalu panjang untuk dipaparkan sebagai kod QR.
+view.could_not_open	Tidak dapat membuka halaman
+view.error_auth	Pelayan memerlukan log masuk.
+view.error_empty	Tiada teks yang boleh dibaca ditemui pada halaman ini.
+view.error_http	Pelayan mengembalikan HTTP {code}.
+view.error_io	Tidak dapat membaca halaman yang dimuat turun.
+view.error_network	Ralat rangkaian. Semak alamat dan sambungan.
+view.error_not_html	Alamat ini bukan halaman web yang boleh dibaca.
+view.error_other	Tidak dapat membuka halaman ini ({err}).
+view.error_stopped	Pemuatan dihentikan.
+view.error_too_large	Halaman ini terlalu besar untuk dibuka.
+view.image	Imej
+view.image_loading	(memuatkan…)
+view.image_unavailable	(imej tidak tersedia)
+view.js_step	Langkah JS {steps} — ketik untuk melangkah
+view.retry	Cuba lagi

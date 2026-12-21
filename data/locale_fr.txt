@@ -1,0 +1,147 @@
+alert.cancel	Annuler
+alert.close	Fermer
+alert.no	Non
+alert.ok	OK
+alert.title	Alerte
+alert.yes	Oui
+app.title	Navigateur Ink
+book.by	par {author}
+book.download	Télécharger
+book.downloading	Téléchargement…
+book.failed	Échec du téléchargement
+book.no_file	Aucun fichier à télécharger
+book.redownload	Télécharger {name} à nouveau ?
+book.saved	{name} enregistré
+browser.address_title	Ouvrir une adresse ou rechercher
+browser.enter_text	Saisir du texte
+diag.clear	Effacer les journaux
+diag.export	Exporter les journaux
+diag.exported	Journaux enregistrés dans {name}
+diag.level	Niveau du journal
+diag.lines	Lignes : {count}
+diag.title	Diagnostics
+download.done	{name} enregistré ({size})
+download.error_auth	Le serveur demande une connexion.
+download.error_cancelled	Téléchargement annulé.
+download.error_http	Le serveur a renvoyé HTTP {code}.
+download.error_io	Impossible d’enregistrer le fichier.
+download.error_network	Erreur réseau. Vérifiez la connexion.
+download.error_other	Impossible de télécharger ce fichier ({err}).
+download.error_redirects	Trop de redirections.
+download.error_too_large	Le fichier est trop volumineux.
+download.failed_status	Échec du téléchargement : {error}
+download.file	fichier
+download.progress	Téléchargement de {name}…
+download.title_done	Téléchargement enregistré
+download.title_failed	Échec du téléchargement
+download.title_saving	Téléchargement…
+form.search	Rechercher
+form.text	Texte
+home.settings	Réglages
+link.share_qr	Partager le lien en QR
+link.title	Lien
+menu.close_settings	Fermer les paramètres
+menu.desktop_off	Site bureau : désactivé
+menu.desktop_on	Site bureau : activé
+menu.home	Accueil
+menu.reload	Recharger
+menu.save_page	Enregistrer la page
+menu.share	Partager
+menu.step_off	Étape JS : désactivée
+menu.step_on	Étape JS : activée
+menu.zoom	Zoom : {percent}%
+nav.auth	Nom d'utilisateur ou mot de passe incorrect
+nav.back	Retour
+nav.empty	Le serveur a renvoyé une réponse vide
+nav.error	Erreur : {err}
+nav.http	Erreur du serveur {status}
+nav.io	Impossible de lire ou d’écrire un fichier
+nav.loading	Chargement…
+nav.network	Impossible de joindre le serveur
+nav.next	Suivant
+nav.no_url	Aucune adresse de catalogue
+nav.not_feed	Cette adresse n'est pas un catalogue OPDS
+nav.prev	Précédent
+nav.retry	Réessayer
+nav.too_large	Page de catalogue trop grande
+placeholder.audio	Audio non pris en charge
+placeholder.canvas	Canvas non pris en charge
+placeholder.generic	Contenu non pris en charge
+placeholder.iframe	Cadre intégré non pris en charge
+placeholder.math	Mathématiques non prises en charge
+placeholder.object	Objet intégré non pris en charge
+placeholder.video	Vidéo non prise en charge
+search.empty	Aucun résultat
+search.placeholder	Livre, auteur, sujet…
+search.title	Rechercher
+settings.adblock_blacklist	Liste noire d’URL
+settings.adblock_builtin	Règles intégrées uniquement
+settings.adblock_clear	Effacer la liste de filtres
+settings.adblock_clear_hint	Supprimer les règles en cache
+settings.adblock_entries_invalid	Entrées invalides ou trop nombreuses
+settings.adblock_error_empty	aucune règle utilisable
+settings.adblock_error_io	erreur de fichier
+settings.adblock_error_network	erreur réseau
+settings.adblock_error_other	erreur
+settings.adblock_error_too_large	liste trop volumineuse
+settings.adblock_error_url	définir une URL de liste de blocage
+settings.adblock_failed	Échec de la mise à jour : {err}
+settings.adblock_failed_kept	{err} ; {counts} conservés
+settings.adblock_loaded	{hosts} hôtes, {network} réseau, {hidden} masqués
+settings.adblock_loading	Mise à jour…
+settings.adblock_none	Aucun
+settings.adblock_off	Adblock : désactivé
+settings.adblock_on	Adblock : activé
+settings.adblock_section	Blocage des publicités
+settings.adblock_status	Liste de filtres
+settings.adblock_url	URL de la liste de blocage
+settings.adblock_url_invalid	URL de liste de blocage invalide
+settings.adblock_url_none	Non défini
+settings.adblock_whitelist	Liste blanche d’URL
+settings.add_source	Ajouter une source
+settings.cache	Cache des couvertures
+settings.catalog	Catalogue
+settings.delete	Supprimer
+settings.delete_confirm	Supprimer {name} ?
+settings.diagnostics	Diagnostics
+settings.done	Terminé
+settings.edit	Modifier
+settings.folder	Enregistrer dans
+settings.home	Page d’accueil
+settings.home_hint	Touchez pour modifier ; laissez vide pour réinitialiser.
+settings.language	Langue
+settings.language_auto	Automatique
+settings.name	Nom
+settings.new_source	Nouvelle source
+settings.pass	Mot de passe
+settings.search_engine	Moteur de recherche
+settings.sources	Sources
+settings.theme	Thème
+settings.theme_auto	Automatique
+settings.theme_dark	Sombre
+settings.theme_light	Clair
+settings.title	Réglages
+settings.url	Adresse du catalogue
+settings.user	Nom d'utilisateur
+share.caption_link	Scannez avec un téléphone pour ouvrir ce lien.
+share.caption_page	Scannez avec un téléphone pour ouvrir cette page.
+share.link_title	Partager le lien
+share.no_page_open	Aucune page ouverte
+share.no_url	Il n’y a pas d’URL de page à partager.
+share.title	Partager
+share.too_long	Cette URL est trop longue pour être affichée en QR code.
+view.could_not_open	Impossible d’ouvrir la page
+view.error_auth	Le serveur demande une connexion.
+view.error_empty	Aucun texte lisible n’a été trouvé sur cette page.
+view.error_http	Le serveur a renvoyé HTTP {code}.
+view.error_io	Impossible de lire la page téléchargée.
+view.error_network	Erreur réseau. Vérifiez l’adresse et la connexion.
+view.error_not_html	Cette adresse n’est pas une page web lisible.
+view.error_other	Impossible d’ouvrir cette page ({err}).
+view.error_stopped	Chargement arrêté.
+view.error_too_large	Cette page est trop volumineuse pour être ouverte.
+view.image	Image
+view.image_loading	(chargement…)
+view.image_unavailable	(image indisponible)
+view.js_step	Étape JS {steps} — touchez pour avancer
+view.retry	Réessayer

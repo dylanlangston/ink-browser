@@ -1,0 +1,147 @@
+alert.cancel	Abbrechen
+alert.close	Schließen
+alert.no	Nein
+alert.ok	OK
+alert.title	Hinweis
+alert.yes	Ja
+app.title	Ink-Browser
+book.by	von {author}
+book.download	Herunterladen
+book.downloading	Wird geladen…
+book.failed	Herunterladen fehlgeschlagen
+book.no_file	Keine Datei zum Laden
+book.redownload	{name} erneut herunterladen?
+book.saved	{name} gespeichert
+browser.address_title	Adresse öffnen oder suchen
+browser.enter_text	Text eingeben
+diag.clear	Protokolle löschen
+diag.export	Protokolle exportieren
+diag.exported	Protokolle gespeichert in {name}
+diag.level	Protokollstufe
+diag.lines	Zeilen: {count}
+diag.title	Diagnose
+download.done	{name} gespeichert ({size})
+download.error_auth	Der Server erfordert eine Anmeldung.
+download.error_cancelled	Download abgebrochen.
+download.error_http	Der Server hat HTTP {code} zurückgegeben.
+download.error_io	Die Datei konnte nicht gespeichert werden.
+download.error_network	Netzwerkfehler. Verbindung prüfen.
+download.error_other	Diese Datei konnte nicht heruntergeladen werden ({err}).
+download.error_redirects	Zu viele Weiterleitungen.
+download.error_too_large	Die Datei ist zu groß.
+download.failed_status	Download fehlgeschlagen: {error}
+download.file	Datei
+download.progress	{name} wird heruntergeladen…
+download.title_done	Download gespeichert
+download.title_failed	Download fehlgeschlagen
+download.title_saving	Wird heruntergeladen…
+form.search	Suchen
+form.text	Text
+home.settings	Einstellungen
+link.share_qr	Link als QR-Code teilen
+link.title	Verknüpfung
+menu.close_settings	Einstellungen schließen
+menu.desktop_off	Desktop-Website: aus
+menu.desktop_on	Desktop-Website: an
+menu.home	Startseite
+menu.reload	Neu laden
+menu.save_page	Seite speichern
+menu.share	Teilen
+menu.step_off	JS-Schritt: aus
+menu.step_on	JS-Schritt: an
+menu.zoom	Vergrößerung: {percent}%
+nav.auth	Benutzername oder Passwort falsch
+nav.back	Zurück
+nav.empty	Der Server hat eine leere Antwort gesendet
+nav.error	Fehler: {err}
+nav.http	Serverfehler {status}
+nav.io	Datei konnte nicht gelesen oder geschrieben werden
+nav.loading	Lädt…
+nav.network	Der Server ist nicht erreichbar
+nav.next	Weiter
+nav.no_url	Keine Katalogadresse
+nav.not_feed	Diese Adresse ist kein OPDS-Katalog
+nav.prev	Vorherige
+nav.retry	Erneut versuchen
+nav.too_large	Katalogseite zu groß
+placeholder.audio	Audio wird nicht unterstützt
+placeholder.canvas	Canvas wird nicht unterstützt
+placeholder.generic	Inhalt wird nicht unterstützt
+placeholder.iframe	Eingebetteter Rahmen wird nicht unterstützt
+placeholder.math	Mathe wird nicht unterstützt
+placeholder.object	Eingebettetes Objekt wird nicht unterstützt
+placeholder.video	Video wird nicht unterstützt
+search.empty	Keine Ergebnisse
+search.placeholder	Buch, Autor, Thema…
+search.title	Suche
+settings.adblock_blacklist	URL-Blacklist
+settings.adblock_builtin	Nur integrierte Regeln
+settings.adblock_clear	Filterliste leeren
+settings.adblock_clear_hint	Zwischengespeicherte Regeln entfernen
+settings.adblock_entries_invalid	Ungültige oder zu viele Einträge
+settings.adblock_error_empty	keine nutzbaren Regeln
+settings.adblock_error_io	Dateifehler
+settings.adblock_error_network	Netzwerkfehler
+settings.adblock_error_other	Fehler
+settings.adblock_error_too_large	Liste zu groß
+settings.adblock_error_url	Blocklist-URL festlegen
+settings.adblock_failed	Aktualisierung fehlgeschlagen: {err}
+settings.adblock_failed_kept	{err}; {counts} beibehalten
+settings.adblock_loaded	{hosts} Hosts, {network} Netzwerk, {hidden} ausgeblendet
+settings.adblock_loading	Aktualisieren…
+settings.adblock_none	Keine
+settings.adblock_off	Adblock: aus
+settings.adblock_on	Adblock: an
+settings.adblock_section	Werbeblocker
+settings.adblock_status	Filterliste
+settings.adblock_url	Blocklist-URL
+settings.adblock_url_invalid	Ungültige Blocklist-URL
+settings.adblock_url_none	Nicht festgelegt
+settings.adblock_whitelist	URL-Whitelist
+settings.add_source	Quelle hinzufügen
+settings.cache	Cover-Cache
+settings.catalog	Katalog
+settings.delete	Löschen
+settings.delete_confirm	{name} löschen?
+settings.diagnostics	Diagnose
+settings.done	Fertig
+settings.edit	Ändern
+settings.folder	Speicherort
+settings.home	Startseite
+settings.home_hint	Zum Ändern tippen; leer lassen zum Zurücksetzen.
+settings.language	Sprache
+settings.language_auto	Automatisch
+settings.name	Name
+settings.new_source	Neue Quelle
+settings.pass	Passwort
+settings.search_engine	Suchmaschine
+settings.sources	Quellen
+settings.theme	Darstellung
+settings.theme_auto	Automatisch
+settings.theme_dark	Dunkel
+settings.theme_light	Hell
+settings.title	Einstellungen
+settings.url	Katalogadresse
+settings.user	Benutzername
+share.caption_link	Mit dem Telefon scannen, um diesen Link zu öffnen.
+share.caption_page	Mit dem Telefon scannen, um diese Seite zu öffnen.
+share.link_title	Link teilen
+share.no_page_open	Keine Seite geöffnet
+share.no_url	Es gibt keine Seiten-URL zum Teilen.
+share.title	Teilen
+share.too_long	Diese URL ist zu lang für einen QR-Code.
+view.could_not_open	Seite konnte nicht geöffnet werden
+view.error_auth	Der Server erfordert eine Anmeldung.
+view.error_empty	Auf dieser Seite wurde kein lesbarer Text gefunden.
+view.error_http	Der Server hat HTTP {code} zurückgegeben.
+view.error_io	Die heruntergeladene Seite konnte nicht gelesen werden.
+view.error_network	Netzwerkfehler. Adresse und Verbindung prüfen.
+view.error_not_html	Diese Adresse ist keine lesbare Webseite.
+view.error_other	Diese Seite konnte nicht geöffnet werden ({err}).
+view.error_stopped	Laden gestoppt.
+view.error_too_large	Diese Seite ist zu groß zum Öffnen.
+view.image	Bild
+view.image_loading	(wird geladen…)
+view.image_unavailable	(Bild nicht verfügbar)
+view.js_step	JS-Schritt {steps} — zum Weiterschalten tippen
+view.retry	Erneut versuchen

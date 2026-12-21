@@ -1,0 +1,147 @@
+alert.cancel	취소
+alert.close	닫기
+alert.no	아니요
+alert.ok	확인
+alert.title	알림
+alert.yes	예
+app.title	Ink 브라우저
+book.by	{author} 지음
+book.download	다운로드
+book.downloading	다운로드 중…
+book.failed	다운로드 실패
+book.no_file	내려받을 파일이 없습니다
+book.redownload	{name}을(를) 다시 다운로드할까요?
+book.saved	{name} 저장됨
+browser.address_title	주소 열기 또는 검색
+browser.enter_text	텍스트 입력
+diag.clear	로그 지우기
+diag.export	로그 내보내기
+diag.exported	로그를 {name}에 저장했습니다
+diag.level	로그 수준
+diag.lines	줄: {count}
+diag.title	진단
+download.done	{name} 저장됨 ({size})
+download.error_auth	서버에 로그인이 필요합니다.
+download.error_cancelled	다운로드가 취소되었습니다.
+download.error_http	서버가 HTTP {code}을(를) 반환했습니다.
+download.error_io	파일을 저장할 수 없습니다.
+download.error_network	네트워크 오류입니다. 연결을 확인하세요.
+download.error_other	이 파일을 다운로드할 수 없습니다 ({err}).
+download.error_redirects	리디렉션이 너무 많습니다.
+download.error_too_large	파일이 너무 큽니다.
+download.failed_status	다운로드 실패: {error}
+download.file	파일
+download.progress	{name} 다운로드 중…
+download.title_done	다운로드 저장됨
+download.title_failed	다운로드 실패
+download.title_saving	다운로드 중…
+form.search	검색
+form.text	텍스트
+home.settings	설정
+link.share_qr	링크를 QR로 공유
+link.title	링크
+menu.close_settings	설정 닫기
+menu.desktop_off	데스크톱 사이트: 끔
+menu.desktop_on	데스크톱 사이트: 켬
+menu.home	홈
+menu.reload	새로 고침
+menu.save_page	페이지 저장
+menu.share	공유
+menu.step_off	JS 단계: 끔
+menu.step_on	JS 단계: 켬
+menu.zoom	확대/축소: {percent}%
+nav.auth	사용자 이름 또는 비밀번호가 틀렸습니다
+nav.back	뒤로
+nav.empty	서버가 빈 응답을 보냈습니다
+nav.error	오류: {err}
+nav.http	서버 오류 {status}
+nav.io	파일을 읽거나 쓸 수 없습니다
+nav.loading	불러오는 중…
+nav.network	서버에 연결할 수 없습니다
+nav.next	다음
+nav.no_url	카탈로그 주소 없음
+nav.not_feed	이 주소는 OPDS 카탈로그가 아닙니다
+nav.prev	이전
+nav.retry	다시 시도
+nav.too_large	카탈로그 페이지가 너무 큽니다
+placeholder.audio	오디오가 지원되지 않습니다
+placeholder.canvas	캔버스가 지원되지 않습니다
+placeholder.generic	콘텐츠가 지원되지 않습니다
+placeholder.iframe	포함된 프레임이 지원되지 않습니다
+placeholder.math	수학이 지원되지 않습니다
+placeholder.object	포함된 개체가 지원되지 않습니다
+placeholder.video	비디오가 지원되지 않습니다
+search.empty	결과 없음
+search.placeholder	책, 저자, 주제…
+search.title	검색
+settings.adblock_blacklist	URL 차단 목록
+settings.adblock_builtin	기본 제공 규칙만
+settings.adblock_clear	필터 목록 지우기
+settings.adblock_clear_hint	캐시된 규칙 제거
+settings.adblock_entries_invalid	잘못되었거나 너무 많은 항목
+settings.adblock_error_empty	사용 가능한 규칙 없음
+settings.adblock_error_io	파일 오류
+settings.adblock_error_network	네트워크 오류
+settings.adblock_error_other	오류
+settings.adblock_error_too_large	목록이 너무 큽니다
+settings.adblock_error_url	차단 목록 URL 설정
+settings.adblock_failed	업데이트 실패: {err}
+settings.adblock_failed_kept	{err}; {counts} 유지됨
+settings.adblock_loaded	호스트 {hosts}, 네트워크 {network}, 숨김 {hidden}
+settings.adblock_loading	업데이트 중…
+settings.adblock_none	없음
+settings.adblock_off	광고 차단: 끔
+settings.adblock_on	광고 차단: 켬
+settings.adblock_section	광고 차단
+settings.adblock_status	필터 목록
+settings.adblock_url	차단 목록 URL
+settings.adblock_url_invalid	잘못된 차단 목록 URL
+settings.adblock_url_none	설정 안 됨
+settings.adblock_whitelist	URL 허용 목록
+settings.add_source	소스 추가
+settings.cache	표지 캐시
+settings.catalog	카탈로그
+settings.delete	삭제
+settings.delete_confirm	{name}을(를) 삭제할까요?
+settings.diagnostics	진단
+settings.done	완료
+settings.edit	편집
+settings.folder	저장 위치
+settings.home	홈 페이지
+settings.home_hint	변경하려면 탭하세요. 비우면 초기화됩니다.
+settings.language	언어
+settings.language_auto	자동
+settings.name	이름
+settings.new_source	새 소스
+settings.pass	비밀번호
+settings.search_engine	검색 엔진
+settings.sources	소스
+settings.theme	테마
+settings.theme_auto	자동
+settings.theme_dark	다크
+settings.theme_light	라이트
+settings.title	설정
+settings.url	카탈로그 주소
+settings.user	사용자 이름
+share.caption_link	휴대전화로 스캔하여 이 링크 열기.
+share.caption_page	휴대전화로 스캔하여 이 페이지 열기.
+share.link_title	링크 공유
+share.no_page_open	열린 페이지 없음
+share.no_url	공유할 페이지 URL이 없습니다.
+share.title	공유
+share.too_long	이 URL은 QR 코드로 표시하기에 너무 깁니다.
+view.could_not_open	페이지를 열 수 없습니다
+view.error_auth	서버에 로그인이 필요합니다.
+view.error_empty	이 페이지에서 읽을 수 있는 텍스트를 찾지 못했습니다.
+view.error_http	서버가 HTTP {code}을(를) 반환했습니다.
+view.error_io	다운로드한 페이지를 읽을 수 없습니다.
+view.error_network	네트워크 오류입니다. 주소와 연결을 확인하세요.
+view.error_not_html	이 주소는 읽을 수 있는 웹 페이지가 아닙니다.
+view.error_other	이 페이지를 열 수 없습니다 ({err}).
+view.error_stopped	로딩이 중지되었습니다.
+view.error_too_large	이 페이지는 너무 커서 열 수 없습니다.
+view.image	이미지
+view.image_loading	(로딩 중…)
+view.image_unavailable	(이미지를 사용할 수 없음)
+view.js_step	JS 단계 {steps} — 탭하여 진행
+view.retry	다시 시도

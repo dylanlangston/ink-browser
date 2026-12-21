@@ -1,0 +1,147 @@
+alert.cancel	إلغاء
+alert.close	إغلاق
+alert.no	لا
+alert.ok	حسناً
+alert.title	تنبيه
+alert.yes	نعم
+app.title	متصفح Ink
+book.by	بقلم {author}
+book.download	تنزيل
+book.downloading	جارٍ التنزيل…
+book.failed	فشل التنزيل
+book.no_file	لا يوجد ملف للتنزيل
+book.redownload	إعادة تنزيل {name}؟
+book.saved	تم حفظ {name}
+browser.address_title	فتح عنوان أو بحث
+browser.enter_text	أدخل النص
+diag.clear	مسح السجلات
+diag.export	تصدير السجلات
+diag.exported	حُفظت السجلات في {name}
+diag.level	مستوى السجل
+diag.lines	الأسطر: {count}
+diag.title	التشخيص
+download.done	تم حفظ {name} ({size})
+download.error_auth	يتطلب الخادم تسجيل الدخول.
+download.error_cancelled	تم إلغاء التنزيل.
+download.error_http	أعاد الخادم HTTP {code}.
+download.error_io	تعذر حفظ الملف.
+download.error_network	خطأ في الشبكة. تحقق من الاتصال.
+download.error_other	تعذر تنزيل هذا الملف ({err}).
+download.error_redirects	عمليات إعادة توجيه كثيرة جدًا.
+download.error_too_large	الملف كبير جدًا.
+download.failed_status	فشل التنزيل: {error}
+download.file	ملف
+download.progress	جارٍ تنزيل {name}…
+download.title_done	تم حفظ التنزيل
+download.title_failed	فشل التنزيل
+download.title_saving	جارٍ التنزيل…
+form.search	بحث
+form.text	نص
+home.settings	الإعدادات
+link.share_qr	مشاركة الرابط كرمز QR
+link.title	رابط
+menu.close_settings	إغلاق الإعدادات
+menu.desktop_off	موقع سطح المكتب: متوقف
+menu.desktop_on	موقع سطح المكتب: مفعّل
+menu.home	الصفحة الرئيسية
+menu.reload	إعادة التحميل
+menu.save_page	حفظ الصفحة
+menu.share	مشاركة
+menu.step_off	خطوة JS: متوقفة
+menu.step_on	خطوة JS: مفعّلة
+menu.zoom	التكبير: {percent}%
+nav.auth	اسم المستخدم أو كلمة المرور غير صحيحة
+nav.back	رجوع
+nav.empty	أرسل الخادم استجابة فارغة
+nav.error	خطأ: {err}
+nav.http	خطأ الخادم {status}
+nav.io	تعذر قراءة ملف أو كتابته
+nav.loading	جارٍ التحميل…
+nav.network	تعذر الوصول إلى الخادم
+nav.next	التالي
+nav.no_url	لا يوجد عنوان كتالوج
+nav.not_feed	هذا العنوان ليس فهرس OPDS
+nav.prev	السابق
+nav.retry	إعادة المحاولة
+nav.too_large	صفحة الفهرس كبيرة جدًا
+placeholder.audio	الصوت غير مدعوم
+placeholder.canvas	اللوحة غير مدعومة
+placeholder.generic	المحتوى غير مدعوم
+placeholder.iframe	الإطار المضمّن غير مدعوم
+placeholder.math	الرياضيات غير مدعومة
+placeholder.object	الكائن المضمّن غير مدعوم
+placeholder.video	الفيديو غير مدعوم
+search.empty	لا نتائج
+search.placeholder	كتاب، مؤلف، موضوع…
+search.title	بحث
+settings.adblock_blacklist	قائمة عناوين URL المحظورة
+settings.adblock_builtin	القواعد المدمجة فقط
+settings.adblock_clear	مسح قائمة التصفية
+settings.adblock_clear_hint	إزالة القواعد المخزنة مؤقتًا
+settings.adblock_entries_invalid	إدخالات غير صالحة أو كثيرة جدًا
+settings.adblock_error_empty	لا توجد قواعد صالحة
+settings.adblock_error_io	خطأ في الملف
+settings.adblock_error_network	خطأ في الشبكة
+settings.adblock_error_other	خطأ
+settings.adblock_error_too_large	القائمة كبيرة جدًا
+settings.adblock_error_url	عيّن عنوان URL لقائمة الحظر
+settings.adblock_failed	فشل التحديث: {err}
+settings.adblock_failed_kept	{err}؛ تم الاحتفاظ بـ {counts}
+settings.adblock_loaded	{hosts} مضيف، {network} شبكة، {hidden} مخفي
+settings.adblock_loading	جارٍ التحديث…
+settings.adblock_none	لا شيء
+settings.adblock_off	حظر الإعلانات: متوقف
+settings.adblock_on	حظر الإعلانات: مفعّل
+settings.adblock_section	حظر الإعلانات
+settings.adblock_status	قائمة التصفية
+settings.adblock_url	عنوان URL لقائمة الحظر
+settings.adblock_url_invalid	عنوان URL لقائمة الحظر غير صالح
+settings.adblock_url_none	غير مضبوط
+settings.adblock_whitelist	قائمة عناوين URL المسموحة
+settings.add_source	إضافة مصدر
+settings.cache	ذاكرة الأغلفة
+settings.catalog	الكتالوج
+settings.delete	حذف
+settings.delete_confirm	حذف {name}؟
+settings.diagnostics	التشخيص
+settings.done	تم
+settings.edit	تعديل
+settings.folder	الحفظ في
+settings.home	الصفحة الرئيسية
+settings.home_hint	اضغط للتغيير؛ اتركه فارغًا لإعادة التعيين.
+settings.language	اللغة
+settings.language_auto	تلقائي
+settings.name	الاسم
+settings.new_source	مصدر جديد
+settings.pass	كلمة المرور
+settings.search_engine	محرك البحث
+settings.sources	المصادر
+settings.theme	السمة
+settings.theme_auto	تلقائي
+settings.theme_dark	داكن
+settings.theme_light	فاتح
+settings.title	الإعدادات
+settings.url	عنوان الكتالوج
+settings.user	اسم المستخدم
+share.caption_link	امسح باستخدام هاتف لفتح هذا الرابط.
+share.caption_page	امسح باستخدام هاتف لفتح هذه الصفحة.
+share.link_title	مشاركة الرابط
+share.no_page_open	لا توجد صفحة مفتوحة
+share.no_url	لا يوجد عنوان URL للصفحة للمشاركة.
+share.title	مشاركة
+share.too_long	عنوان URL هذا طويل جدًا لعرضه كرمز QR.
+view.could_not_open	تعذر فتح الصفحة
+view.error_auth	يتطلب الخادم تسجيل الدخول.
+view.error_empty	لم يتم العثور على نص قابل للقراءة في هذه الصفحة.
+view.error_http	أعاد الخادم HTTP {code}.
+view.error_io	تعذر قراءة الصفحة التي تم تنزيلها.
+view.error_network	خطأ في الشبكة. تحقق من العنوان والاتصال.
+view.error_not_html	هذا العنوان ليس صفحة ويب قابلة للقراءة.
+view.error_other	تعذر فتح هذه الصفحة ({err}).
+view.error_stopped	تم إيقاف التحميل.
+view.error_too_large	هذه الصفحة كبيرة جدًا لفتحها.
+view.image	صورة
+view.image_loading	(جارٍ التحميل…)
+view.image_unavailable	(الصورة غير متاحة)
+view.js_step	خطوة JS {steps} — اضغط للتقدم
+view.retry	إعادة المحاولة

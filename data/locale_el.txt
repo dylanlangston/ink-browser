@@ -1,0 +1,147 @@
+alert.cancel	Άκυρο
+alert.close	Κλείσιμο
+alert.no	Όχι
+alert.ok	Εντάξει
+alert.title	Ειδοποίηση
+alert.yes	Ναι
+app.title	Περιηγητής Ink
+book.by	από {author}
+book.download	Λήψη
+book.downloading	Λήψη…
+book.failed	Η λήψη απέτυχε
+book.no_file	Δεν υπάρχει αρχείο για λήψη
+book.redownload	Νέα λήψη του {name};
+book.saved	Αποθηκεύτηκε {name}
+browser.address_title	Άνοιγμα διεύθυνσης ή αναζήτηση
+browser.enter_text	Εισαγωγή κειμένου
+diag.clear	Διαγραφή καταγραφών
+diag.export	Εξαγωγή καταγραφών
+diag.exported	Οι καταγραφές αποθηκεύτηκαν στο {name}
+diag.level	Επίπεδο καταγραφής
+diag.lines	Γραμμές: {count}
+diag.title	Διάγνωση
+download.done	Αποθηκεύτηκε το {name} ({size})
+download.error_auth	Ο διακομιστής απαιτεί σύνδεση.
+download.error_cancelled	Η λήψη ακυρώθηκε.
+download.error_http	Ο διακομιστής επέστρεψε HTTP {code}.
+download.error_io	Δεν ήταν δυνατή η αποθήκευση του αρχείου.
+download.error_network	Σφάλμα δικτύου. Ελέγξτε τη σύνδεση.
+download.error_other	Δεν ήταν δυνατή η λήψη αυτού του αρχείου ({err}).
+download.error_redirects	Πάρα πολλές ανακατευθύνσεις.
+download.error_too_large	Το αρχείο είναι πολύ μεγάλο.
+download.failed_status	Η λήψη απέτυχε: {error}
+download.file	αρχείο
+download.progress	Λήψη {name}…
+download.title_done	Η λήψη αποθηκεύτηκε
+download.title_failed	Η λήψη απέτυχε
+download.title_saving	Λήψη…
+form.search	Αναζήτηση
+form.text	Κείμενο
+home.settings	Ρυθμίσεις
+link.share_qr	Κοινοποίηση συνδέσμου ως QR
+link.title	Σύνδεσμος
+menu.close_settings	Κλείσιμο ρυθμίσεων
+menu.desktop_off	Ιστότοπος υπολογιστή: ανενεργό
+menu.desktop_on	Ιστότοπος υπολογιστή: ενεργό
+menu.home	Αρχική
+menu.reload	Επαναφόρτωση
+menu.save_page	Αποθήκευση σελίδας
+menu.share	Κοινοποίηση
+menu.step_off	Βήμα JS: ανενεργό
+menu.step_on	Βήμα JS: ενεργό
+menu.zoom	Ζουμ: {percent}%
+nav.auth	Λάθος όνομα χρήστη ή κωδικός
+nav.back	Πίσω
+nav.empty	Ο διακομιστής έστειλε κενή απάντηση
+nav.error	Σφάλμα: {err}
+nav.http	Σφάλμα διακομιστή {status}
+nav.io	Δεν ήταν δυνατή η ανάγνωση ή εγγραφή αρχείου
+nav.loading	Φόρτωση…
+nav.network	Δεν ήταν δυνατή η σύνδεση με τον διακομιστή
+nav.next	Επόμενο
+nav.no_url	Δεν υπάρχει διεύθυνση καταλόγου
+nav.not_feed	Αυτή η διεύθυνση δεν είναι κατάλογος OPDS
+nav.prev	Προηγούμενο
+nav.retry	Δοκιμή ξανά
+nav.too_large	Η σελίδα του καταλόγου είναι πολύ μεγάλη
+placeholder.audio	Ο ήχος δεν υποστηρίζεται
+placeholder.canvas	Ο καμβάς δεν υποστηρίζεται
+placeholder.generic	Το περιεχόμενο δεν υποστηρίζεται
+placeholder.iframe	Το ενσωματωμένο πλαίσιο δεν υποστηρίζεται
+placeholder.math	Τα μαθηματικά δεν υποστηρίζονται
+placeholder.object	Το ενσωματωμένο αντικείμενο δεν υποστηρίζεται
+placeholder.video	Το βίντεο δεν υποστηρίζεται
+search.empty	Κανένα αποτέλεσμα
+search.placeholder	Βιβλίο, συγγραφέας, θέμα…
+search.title	Αναζήτηση
+settings.adblock_blacklist	Μαύρη λίστα URL
+settings.adblock_builtin	Μόνο ενσωματωμένοι κανόνες
+settings.adblock_clear	Εκκαθάριση λίστας φίλτρων
+settings.adblock_clear_hint	Αφαίρεση κανόνων από την προσωρινή μνήμη
+settings.adblock_entries_invalid	Μη έγκυρες ή πολλές καταχωρήσεις
+settings.adblock_error_empty	δεν υπάρχουν χρησιμοποιήσιμοι κανόνες
+settings.adblock_error_io	σφάλμα αρχείου
+settings.adblock_error_network	σφάλμα δικτύου
+settings.adblock_error_other	σφάλμα
+settings.adblock_error_too_large	η λίστα είναι πολύ μεγάλη
+settings.adblock_error_url	ορίστε ένα URL λίστας αποκλεισμού
+settings.adblock_failed	Η ενημέρωση απέτυχε: {err}
+settings.adblock_failed_kept	{err}; διατηρήθηκαν {counts}
+settings.adblock_loaded	{hosts} κεντρικοί, {network} δίκτυο, {hidden} κρυμμένα
+settings.adblock_loading	Ενημέρωση…
+settings.adblock_none	Κανένα
+settings.adblock_off	Adblock: ανενεργό
+settings.adblock_on	Adblock: ενεργό
+settings.adblock_section	Αποκλεισμός διαφημίσεων
+settings.adblock_status	Λίστα φίλτρων
+settings.adblock_url	URL λίστας αποκλεισμού
+settings.adblock_url_invalid	Μη έγκυρο URL λίστας αποκλεισμού
+settings.adblock_url_none	Δεν έχει οριστεί
+settings.adblock_whitelist	Λευκή λίστα URL
+settings.add_source	Προσθήκη πηγής
+settings.cache	Προσωρινή μνήμη εξωφύλλων
+settings.catalog	Κατάλογος
+settings.delete	Διαγραφή
+settings.delete_confirm	Διαγραφή {name};
+settings.diagnostics	Διάγνωση
+settings.done	Τέλος
+settings.edit	Επεξεργασία
+settings.folder	Αποθήκευση σε
+settings.home	Αρχική σελίδα
+settings.home_hint	Πατήστε για αλλαγή· αφήστε κενό για επαναφορά.
+settings.language	Γλώσσα
+settings.language_auto	Αυτόματο
+settings.name	Όνομα
+settings.new_source	Νέα πηγή
+settings.pass	Κωδικός
+settings.search_engine	Μηχανή αναζήτησης
+settings.sources	Πηγές
+settings.theme	Θέμα
+settings.theme_auto	Αυτόματο
+settings.theme_dark	Σκοτεινό
+settings.theme_light	Φωτεινό
+settings.title	Ρυθμίσεις
+settings.url	Διεύθυνση καταλόγου
+settings.user	Όνομα χρήστη
+share.caption_link	Σαρώστε με τηλέφωνο για άνοιγμα αυτού του συνδέσμου.
+share.caption_page	Σαρώστε με τηλέφωνο για άνοιγμα αυτής της σελίδας.
+share.link_title	Κοινοποίηση συνδέσμου
+share.no_page_open	Δεν υπάρχει ανοιχτή σελίδα
+share.no_url	Δεν υπάρχει URL σελίδας για κοινοποίηση.
+share.title	Κοινοποίηση
+share.too_long	Αυτό το URL είναι πολύ μεγάλο για εμφάνιση ως κωδικός QR.
+view.could_not_open	Δεν ήταν δυνατό το άνοιγμα της σελίδας
+view.error_auth	Ο διακομιστής απαιτεί σύνδεση.
+view.error_empty	Δεν βρέθηκε αναγνώσιμο κείμενο σε αυτή τη σελίδα.
+view.error_http	Ο διακομιστής επέστρεψε HTTP {code}.
+view.error_io	Δεν ήταν δυνατή η ανάγνωση της ληφθείσας σελίδας.
+view.error_network	Σφάλμα δικτύου. Ελέγξτε τη διεύθυνση και τη σύνδεση.
+view.error_not_html	Αυτή η διεύθυνση δεν είναι αναγνώσιμη ιστοσελίδα.
+view.error_other	Δεν ήταν δυνατό το άνοιγμα αυτής της σελίδας ({err}).
+view.error_stopped	Η φόρτωση σταμάτησε.
+view.error_too_large	Αυτή η σελίδα είναι πολύ μεγάλη για άνοιγμα.
+view.image	Εικόνα
+view.image_loading	(φόρτωση…)
+view.image_unavailable	(η εικόνα δεν είναι διαθέσιμη)
+view.js_step	Βήμα JS {steps} — πατήστε για προχώρηση
+view.retry	Δοκιμή ξανά

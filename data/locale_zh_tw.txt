@@ -1,0 +1,147 @@
+alert.cancel	取消
+alert.close	關閉
+alert.no	否
+alert.ok	確定
+alert.title	提示
+alert.yes	是
+app.title	Ink 瀏覽器
+book.by	作者：{author}
+book.download	下載
+book.downloading	正在下載…
+book.failed	下載失敗
+book.no_file	沒有可下載的檔案
+book.redownload	重新下載 {name}？
+book.saved	已儲存 {name}
+browser.address_title	開啟網址或搜尋
+browser.enter_text	輸入文字
+diag.clear	清除日誌
+diag.export	匯出日誌
+diag.exported	日誌已儲存至 {name}
+diag.level	日誌等級
+diag.lines	行數：{count}
+diag.title	診斷
+download.done	已儲存 {name}（{size}）
+download.error_auth	伺服器需要登入。
+download.error_cancelled	下載已取消。
+download.error_http	伺服器回傳了 HTTP {code}。
+download.error_io	無法儲存檔案。
+download.error_network	網路錯誤。請檢查連線。
+download.error_other	無法下載此檔案（{err}）。
+download.error_redirects	重新導向過多。
+download.error_too_large	檔案過大。
+download.failed_status	下載失敗：{error}
+download.file	檔案
+download.progress	正在下載 {name}…
+download.title_done	下載已儲存
+download.title_failed	下載失敗
+download.title_saving	正在下載…
+form.search	搜尋
+form.text	文字
+home.settings	設定
+link.share_qr	將連結分享為 QR 碼
+link.title	連結
+menu.close_settings	關閉設定
+menu.desktop_off	桌面版網站：關閉
+menu.desktop_on	桌面版網站：開啟
+menu.home	首頁
+menu.reload	重新載入
+menu.save_page	儲存頁面
+menu.share	分享
+menu.step_off	JS 步進：關閉
+menu.step_on	JS 步進：開啟
+menu.zoom	縮放：{percent}%
+nav.auth	使用者名稱或密碼錯誤
+nav.back	返回
+nav.empty	伺服器傳回了空回應
+nav.error	錯誤：{err}
+nav.http	伺服器錯誤 {status}
+nav.io	無法讀寫檔案
+nav.loading	載入中…
+nav.network	無法連線至伺服器
+nav.next	下一頁
+nav.no_url	沒有目錄網址
+nav.not_feed	此位址不是 OPDS 目錄
+nav.prev	上一頁
+nav.retry	重試
+nav.too_large	目錄頁面過大
+placeholder.audio	不支援音訊
+placeholder.canvas	不支援 Canvas
+placeholder.generic	不支援內容
+placeholder.iframe	不支援內嵌框架
+placeholder.math	不支援數學公式
+placeholder.object	不支援內嵌物件
+placeholder.video	不支援影片
+search.empty	沒有結果
+search.placeholder	書名、作者、主題…
+search.title	搜尋
+settings.adblock_blacklist	URL 黑名單
+settings.adblock_builtin	僅使用內建規則
+settings.adblock_clear	清除篩選清單
+settings.adblock_clear_hint	移除快取的規則
+settings.adblock_entries_invalid	項目無效或過多
+settings.adblock_error_empty	沒有可用規則
+settings.adblock_error_io	檔案錯誤
+settings.adblock_error_network	網路錯誤
+settings.adblock_error_other	錯誤
+settings.adblock_error_too_large	清單過大
+settings.adblock_error_url	設定封鎖清單 URL
+settings.adblock_failed	更新失敗：{err}
+settings.adblock_failed_kept	{err}；保留 {counts}
+settings.adblock_loaded	{hosts} 個主機，{network} 個網路，{hidden} 個隱藏
+settings.adblock_loading	正在更新…
+settings.adblock_none	無
+settings.adblock_off	廣告封鎖：關閉
+settings.adblock_on	廣告封鎖：開啟
+settings.adblock_section	廣告封鎖
+settings.adblock_status	篩選清單
+settings.adblock_url	封鎖清單 URL
+settings.adblock_url_invalid	無效的封鎖清單 URL
+settings.adblock_url_none	未設定
+settings.adblock_whitelist	URL 白名單
+settings.add_source	新增來源
+settings.cache	封面快取
+settings.catalog	目錄
+settings.delete	刪除
+settings.delete_confirm	刪除 {name}？
+settings.diagnostics	診斷
+settings.done	完成
+settings.edit	編輯
+settings.folder	儲存至
+settings.home	首頁
+settings.home_hint	點擊變更；留空則重設。
+settings.language	語言
+settings.language_auto	自動
+settings.name	名稱
+settings.new_source	新來源
+settings.pass	密碼
+settings.search_engine	搜尋引擎
+settings.sources	來源
+settings.theme	主題
+settings.theme_auto	自動
+settings.theme_dark	深色
+settings.theme_light	淺色
+settings.title	設定
+settings.url	目錄位址
+settings.user	使用者名稱
+share.caption_link	用手機掃描以開啟此連結。
+share.caption_page	用手機掃描以開啟此頁面。
+share.link_title	分享連結
+share.no_page_open	沒有開啟的頁面
+share.no_url	沒有可分享的頁面網址。
+share.title	分享
+share.too_long	此網址過長，無法顯示為 QR 碼。
+view.could_not_open	無法開啟頁面
+view.error_auth	伺服器需要登入。
+view.error_empty	此頁面上找不到可讀文字。
+view.error_http	伺服器回傳了 HTTP {code}。
+view.error_io	無法讀取已下載的頁面。
+view.error_network	網路錯誤。請檢查網址和連線。
+view.error_not_html	此網址不是可讀的網頁。
+view.error_other	無法開啟此頁面（{err}）。
+view.error_stopped	載入已停止。
+view.error_too_large	此頁面過大，無法開啟。
+view.image	圖片
+view.image_loading	（載入中…）
+view.image_unavailable	（圖片無法使用）
+view.js_step	JS 步進 {steps} — 點擊步進
+view.retry	重試

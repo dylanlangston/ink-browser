@@ -1,0 +1,147 @@
+alert.cancel	འདོར་བ།
+alert.close	ཁ་བརྒྱབ།
+alert.no	མིན།
+alert.ok	ལགས་སོ།
+alert.title	དྲན་སྐུལ།
+alert.yes	ཡིན།
+app.title	སྨྱུག་ཚོན་དྲ་བརྙན་ལྟ་ཆས།
+book.by	{author} ནས།
+book.download	ཕབ་ལེན།
+book.downloading	ཕབ་ལེན་བྱེད་བཞིན་པ།
+book.failed	ཕབ་ལེན་ཕམ་སོང་།
+book.no_file	ཕབ་ལེན་བྱེད་རྒྱུའི་ཡིག་ཆ་མེད།
+book.redownload	{name} ཡང་བསྐྱར་ཕབ་ལེན་བྱེད་དམ།
+book.saved	{name} ཉར་བཞག་སོང་།
+browser.address_title	ཁ་བྱང་ཁ་ཕྱེ་ཡང་ན་འཚོལ་བ།
+browser.enter_text	ཡིག་ཚིག་འཇུག་པ།
+diag.clear	ཐོ་ཡིག་གཙང་སེལ།
+diag.export	ཐོ་ཡིག་ཕྱིར་འདྲེན།
+diag.exported	ཐོ་ཡིག་ {name} ལ་ཉར་བཞག་སོང་།
+diag.level	ཐོ་ཡིག་གི་ཚད།
+diag.lines	ཕྲེང་ཕྲེང་: {count}
+diag.title	ཞིབ་བཤེར།
+download.done	{name} ཉར་བཞག་སོང་། ({size})
+download.error_auth	ཞབས་ཞུ་འཕྲུལ་ཆས་ལ་ནང་འཛུལ་དགོས།
+download.error_cancelled	ཕབ་ལེན་འདོར་བ་བྱས་སོང་།
+download.error_http	ཞབས་ཞུ་འཕྲུལ་ཆས་ཀྱིས་ HTTP {code} སྤྲོད་སོང་།
+download.error_io	ཡིག་ཆ་ཉར་བཞག་མ་ཐུབ།
+download.error_network	དྲ་བའི་ནོར་འཁྲུལ། སྦྲེལ་མཐུད་ལ་གཟིགས།
+download.error_other	ཡིག་ཆ་འདི་ཕབ་ལེན་མ་ཐུབ། ({err})
+download.error_redirects	ཕྱོགས་སྒྱུར་མང་དྲགས།
+download.error_too_large	ཡིག་ཆ་ཆེ་དྲགས།
+download.failed_status	ཕབ་ལེན་ཕམ་སོང་།: {error}
+download.file	ཡིག་ཆ།
+download.progress	{name} ཕབ་ལེན་བྱེད་བཞིན་པ…
+download.title_done	ཕབ་ལེན་ཉར་བཞག་སོང་།
+download.title_failed	ཕབ་ལེན་ཕམ་སོང་།
+download.title_saving	ཕབ་ལེན་བྱེད་བཞིན་པ།
+form.search	འཚོལ་བ།
+form.text	ཡིག་ཚིག
+home.settings	སྒྲིག་བཀོད།
+link.share_qr	སྦྲེལ་ཐག་ QR ལ་བགོ་བཤའ།
+link.title	སྦྲེལ་ཐག
+menu.close_settings	སྒྲིག་བཀོད་ཁ་བརྒྱབ།
+menu.desktop_off	ཁྲི་སྟེང་དྲ་ཚིགས།: ཁ་ཕྱེ་མེད།
+menu.desktop_on	ཁྲི་སྟེང་དྲ་ཚིགས།: ཁ་ཕྱེ་ཡོད།
+menu.home	གཙོ་ངོས།
+menu.reload	ཡང་བསྐྱར་འགུགས།
+menu.save_page	དྲ་ངོས་ཉར་བཞག
+menu.share	བགོ་བཤའ།
+menu.step_off	JS གོམ་པ།: ཁ་ཕྱེ་མེད།
+menu.step_on	JS གོམ་པ།: ཁ་ཕྱེ་ཡོད།
+menu.zoom	ཆེ་ཆུང་: {percent}%
+nav.auth	ལག་ཁྱེར་མིང་དང་གསང་ཚིག་ནོར་འཁྲུལ།
+nav.back	ཕྱིར།
+nav.empty	ཞབས་ཞུ་འཕྲུལ་ཆས་ཀྱིས་ལན་སྟོང་པ་སྤྲོད་སོང་།
+nav.error	ནོར་འཁྲུལ།: {err}
+nav.http	ཞབས་ཞུ་འཕྲུལ་ཆས་ཀྱི་ནོར་འཁྲུལ། {status}
+nav.io	ཡིག་ཆ་ཀློག་པའམ་འབྲི་བ་མ་ཐུབ།
+nav.loading	འགུགས་བཞིན་པ…
+nav.network	ཞབས་ཞུ་འཕྲུལ་ཆས་ལ་སྦྲེལ་མ་ཐུབ།
+nav.next	རྗེས་མ།
+nav.no_url	དཀར་ཆག་གི་ཁ་བྱང་མེད།
+nav.not_feed	ཁ་བྱང་འདི་ OPDS དཀར་ཆག་མིན།
+nav.prev	སྔོན་མ།
+nav.retry	ཡང་བསྐྱར་ཚོད་ལྟ།
+nav.too_large	དཀར་ཆག་དྲ་ངོས་ཆེ་དྲགས།
+placeholder.audio	སྒྲ་རྒྱབ་སྐྱོར་མེད།
+placeholder.canvas	Canvas རྒྱབ་སྐྱོར་མེད།
+placeholder.generic	ནང་དོན་རྒྱབ་སྐྱོར་མེད།
+placeholder.iframe	ནང་བསྒྲུགས་སྒྲོམ་རྒྱབ་སྐྱོར་མེད།
+placeholder.math	རྩིས་རིག་རྒྱབ་སྐྱོར་མེད།
+placeholder.object	ནང་བསྒྲུགས་དངོས་པོ་རྒྱབ་སྐྱོར་མེད།
+placeholder.video	བརྙན་འཕྲིན་རྒྱབ་སྐྱོར་མེད།
+search.empty	གྲུབ་འབྲས་མེད།
+search.placeholder	དཔེ་དེབ། རྩོམ་པ་པོ། བརྗོད་གཞི…
+search.title	འཚོལ་བ།
+settings.adblock_blacklist	URL ནག་ཐོ།
+settings.adblock_builtin	ནང་བསྐྱོད་སྒྲིག་ཁྲིམས་ཁོ་ན།
+settings.adblock_clear	ཚགས་ཐོ་གཙང་སེལ།
+settings.adblock_clear_hint	ཉར་ཚགས་སྒྲིག་ཁྲིམས་སེལ་བ།
+settings.adblock_entries_invalid	ཐོ་འགོད་མི་འགྲིག་པའམ་མང་དྲགས།
+settings.adblock_error_empty	བེད་སྤྱོད་རུང་བའི་སྒྲིག་ཁྲིམས་མེད།
+settings.adblock_error_io	ཡིག་ཆའི་ནོར་འཁྲུལ།
+settings.adblock_error_network	དྲ་བའི་ནོར་འཁྲུལ།
+settings.adblock_error_other	ནོར་འཁྲུལ།
+settings.adblock_error_too_large	ཐོ་ཡིག་ཆེ་དྲགས།
+settings.adblock_error_url	བཀག་ཐོའི་ URL སྒྲིག་པ།
+settings.adblock_failed	གསར་བཅོས་ཕམ་སོང་།: {err}
+settings.adblock_failed_kept	{err}; {counts} ཉར་བཞག་སོང་།
+settings.adblock_loaded	{hosts} ཧོསཊ། {network} དྲ་བ། {hidden} གསང་བ།
+settings.adblock_loading	གསར་བཅོས་བྱེད་བཞིན་པ…
+settings.adblock_none	མེད།
+settings.adblock_off	ཁྱབ་བསྒྲགས་བཀག་སྡོམ།: ཁ་ཕྱེ་མེད།
+settings.adblock_on	ཁྱབ་བསྒྲགས་བཀག་སྡོམ།: ཁ་ཕྱེ་ཡོད།
+settings.adblock_section	ཁྱབ་བསྒྲགས་བཀག་སྡོམ།
+settings.adblock_status	ཚགས་ཐོ།
+settings.adblock_url	བཀག་ཐོའི་ URL
+settings.adblock_url_invalid	བཀག་ཐོའི་ URL མི་འགྲིག
+settings.adblock_url_none	མ་བཀོད།
+settings.adblock_whitelist	URL དཀར་ཐོ།
+settings.add_source	ཡོང་ཁུངས་སྣོན་པ།
+settings.cache	ཁ་བརྙན་ཉར་ཚགས།
+settings.catalog	དཀར་ཆག
+settings.delete	སེལ་བ།
+settings.delete_confirm	{name} སེལ་བ་བྱེད་དམ།
+settings.diagnostics	ཞིབ་བཤེར།
+settings.done	གྲུབ་སོང་།
+settings.edit	བཟོ་བཅོས།
+settings.folder	ཉར་ས།
+settings.home	གཙོ་ངོས།
+settings.home_hint	བརྗེ་བར་རེག་ནས། སྟོང་པར་བཞག་ན་སླར་གསོ་བྱེད།
+settings.language	སྐད་ཡིག
+settings.language_auto	རང་འགུལ།
+settings.name	མིང་།
+settings.new_source	ཡོང་ཁུངས་གསར་པ།
+settings.pass	གསང་ཚིག
+settings.search_engine	འཚོལ་ཞིབ་འཕྲུལ་ཆས།
+settings.sources	ཡོང་ཁུངས།
+settings.theme	རྣམ་པ།
+settings.theme_auto	རང་འགུལ།
+settings.theme_dark	ནག་པོ།
+settings.theme_light	གསལ་པོ།
+settings.title	སྒྲིག་བཀོད།
+settings.url	དཀར་ཆག་གི་ཁ་བྱང་།
+settings.user	བེད་སྤྱོད་པའི་མིང་།
+share.caption_link	ཁ་པར་གྱིས་སྦྲེལ་ཐག་འདི་ཁ་ཕྱེ་བར་བརྙན་འཕྲིན་བྱེད།
+share.caption_page	ཁ་པར་གྱིས་དྲ་ངོས་འདི་ཁ་ཕྱེ་བར་བརྙན་འཕྲིན་བྱེད།
+share.link_title	སྦྲེལ་ཐག་བགོ་བཤའ།
+share.no_page_open	དྲ་ངོས་ཁ་ཕྱེ་བ་མེད།
+share.no_url	བགོ་བཤའ་བྱེད་རྒྱུའི་དྲ་ངོས་ཀྱི་ URL མེད།
+share.title	བགོ་བཤའ།
+share.too_long	URL འདི་ QR ཨང་རྟགས་སུ་བསྟན་པར་རིང་དྲགས།
+view.could_not_open	དྲ་ངོས་ཁ་ཕྱེ་མ་ཐུབ།
+view.error_auth	ཞབས་ཞུ་འཕྲུལ་ཆས་ལ་ནང་འཛུལ་དགོས།
+view.error_empty	དྲ་ངོས་འདིར་ཀློག་རུང་བའི་ཡིག་ཚིག་མ་རྙེད།
+view.error_http	ཞབས་ཞུ་འཕྲུལ་ཆས་ཀྱིས་ HTTP {code} སྤྲོད་སོང་།
+view.error_io	ཕབ་ལེན་བྱས་པའི་དྲ་ངོས་ཀློག་མ་ཐུབ།
+view.error_network	དྲ་བའི་ནོར་འཁྲུལ། ཁ་བྱང་དང་སྦྲེལ་མཐུད་ལ་གཟིགས།
+view.error_not_html	ཁ་བྱང་འདི་ཀློག་རུང་བའི་དྲ་ངོས་མིན།
+view.error_other	དྲ་ངོས་འདི་ཁ་ཕྱེ་མ་ཐུབ། ({err})
+view.error_stopped	འགུགས་པ་མཚམས་བཞག་སོང་།
+view.error_too_large	དྲ་ངོས་འདི་ཁ་ཕྱེ་བར་ཆེ་དྲགས།
+view.image	པར།
+view.image_loading	(འགུགས་བཞིན་པ…)
+view.image_unavailable	(པར་མི་འཐུབ།)
+view.js_step	JS གོམ་པ་ {steps} — གོམ་པ་སྐྱོད་པར་རེག
+view.retry	ཡང་བསྐྱར་ཚོད་ལྟ།

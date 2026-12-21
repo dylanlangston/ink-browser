@@ -1419,13 +1419,13 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         host.tap(*MENU)
         host.draw()
         self.assertTrue(any('الإعدادات' in t for t in host.texts()), host.texts())
-        share_pos = host.find_text('Share')
+        share_pos = host.find_text('مشاركة')
         self.assertIsNotNone(share_pos)
         self.assertLess(share_pos[0], host.width / 2, 'RTL menu sits on the left')
         host.tap_label('الإعدادات')
         host.draw()
         texts = host.texts()
-        for label in ('اللغة', 'السمة', 'التشخيص', 'Search engine'):
+        for label in ('اللغة', 'السمة', 'التشخيص', 'محرك البحث'):
             self.assertTrue(any(label in t for t in texts), (label, texts))
         title_pos = None
         for c in text_calls(host):
@@ -1471,7 +1471,7 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         error_host = boot(router({HOME: (500, b'boom', {})}), locale='ar')
         width = error_host.width
         for c in text_calls(error_host):
-            if c[3].decode('utf-8') == 'Could not open page':
+            if c[3].decode('utf-8') == 'تعذر فتح الصفحة':
                 self.assertGreater(int(c[1]), width / 3, 'RTL center title is right aligned')
                 break
         else:
@@ -1487,11 +1487,41 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         pump(notice_host)
         for c in text_calls(notice_host):
             s = c[3].decode('utf-8')
-            if s.startswith('Saved file.pdf'):
+            if s.startswith('تم حفظ file.pdf'):
                 self.assertGreater(int(c[1]), notice_host.width / 3, 'RTL notice text is right aligned')
                 break
         else:
             raise AssertionError(notice_host.texts())
+
+    def test_locale_data_section_override_and_missing_fallback(self):
+        missing = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-no-data-'))
+        host = Host(ROOT, missing, net=router(portal_routes()), locale='tr', data_dir=missing / 'absent')
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        texts = host.texts()
+        self.assertTrue(any('Settings' in t for t in texts), texts)
+        self.assertFalse(any('Ayarlar' in t for t in texts), texts)
+
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-locale-override-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'locale_tr.txt').write_text(
+            'app.title\tUygulama X\nhome.settings\tAyarlar X\nsettings.title\tAyarlar X\nsettings.theme\tTema X\n',
+            encoding='utf-8',
+        )
+        host = Host(ROOT, work, net=router(portal_routes()), locale='tr')
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        texts = host.texts()
+        self.assertTrue(any('Ayarlar X' in t for t in texts), texts)
+        host.tap_label('Ayarlar X')
+        host.draw()
+        texts = host.texts()
+        self.assertIn('Ayarlar X', texts)
+        self.assertTrue(any('Dil' in t for t in texts), texts)
+        self.assertTrue(any('Tema X' in t for t in texts), texts)
+
 
     def test_diagnostics_log_cycle_export_clear_and_navigation(self):
         work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-diag-'))
@@ -1786,6 +1816,43 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertGreaterEqual(score, 50, 'the Lua JS subset passes a solid chunk of Acid3')
         self.assertFalse(any('Scripting must be enabled' in t for t in texts), texts)
         self.assertFalse(any('FAIL' == t for t in texts), texts)
+
+
+class PackageDataTest(unittest.TestCase):
+    def test_data_section_carries_all_locale_catalogs(self):
+        import json
+        import struct
+
+        import xtpack
+
+        files = xtpack.collect_data_files(ROOT)
+        by_name = dict(files)
+        self.assertIn('banks.tsv', by_name)
+        locale_files = sorted(p.name for p in (ROOT / 'data').glob('*.txt'))
+        self.assertEqual(len(locale_files), 24)
+        rows = {line.split('\t')[0]: line.split('\t') for line in by_name['banks.tsv'].decode().splitlines()}
+        for name in locale_files:
+            raw = (ROOT / 'data' / name).read_bytes()
+            self.assertEqual(by_name.get(name), raw)
+            self.assertEqual(rows[name][2], '0', f'{name} must not be stride-reduced')
+            self.assertEqual(int(rows[name][1]), len(raw.decode('utf-8').splitlines()))
+        blob = xtpack.build_xtdt(files)
+        got = dict(xtpack.read_xtdt(blob))
+        for name in locale_files:
+            self.assertEqual(got[name], by_name[name])
+        manifest = json.loads((ROOT / 'manifest.json').read_text())
+        pkg, dek = xtpack.build_container(manifest, xtpack.device_pubkey(), [('index.lua', b'return 1')], files)
+        sec = xtpack.xtapp.licorice_sections(pkg)
+        self.assertTrue(sec['feature_mask'] & xtpack.FEATURE_DATA)
+        self.assertGreater(sec['data'][1], 0)
+        man_len = struct.unpack_from('<I', pkg, 0x14)[0]
+        obj = json.loads(pkg[0x80:0x80 + man_len])
+        self.assertIn('iv_data', obj)
+        self.assertIn('hmac_data', obj)
+        off, length = sec['data']
+        plain = xtpack.xtapp.licorice_ctr(dek, bytes.fromhex(obj['iv_data']), pkg[off:off + length])
+        unpacked = dict(xtpack.read_xtdt(plain))
+        self.assertEqual(unpacked['locale_tr.txt'], by_name['locale_tr.txt'])
 
 
 if __name__ == '__main__':

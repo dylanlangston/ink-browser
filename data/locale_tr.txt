@@ -1,0 +1,147 @@
+alert.cancel	İptal
+alert.close	Kapat
+alert.no	Hayır
+alert.ok	Tamam
+alert.title	Uyarı
+alert.yes	Evet
+app.title	Ink Tarayıcı
+book.by	{author} tarafından
+book.download	İndir
+book.downloading	İndiriliyor…
+book.failed	İndirme başarısız
+book.no_file	İndirilebilir dosya yok
+book.redownload	{name} yeniden indirilsin mi?
+book.saved	{name} kaydedildi
+browser.address_title	Adres aç veya ara
+browser.enter_text	Metin girin
+diag.clear	Günlükleri temizle
+diag.export	Günlükleri dışa aktar
+diag.exported	Günlükler {name} dosyasına kaydedildi
+diag.level	Günlük düzeyi
+diag.lines	Satırlar: {count}
+diag.title	Tanılama
+download.done	{name} kaydedildi ({size})
+download.error_auth	Sunucu oturum açmayı gerektiriyor.
+download.error_cancelled	İndirme iptal edildi.
+download.error_http	Sunucu HTTP {code} döndürdü.
+download.error_io	Dosya kaydedilemedi.
+download.error_network	Ağ hatası. Bağlantıyı kontrol edin.
+download.error_other	Bu dosya indirilemedi ({err}).
+download.error_redirects	Çok fazla yönlendirme.
+download.error_too_large	Dosya çok büyük.
+download.failed_status	İndirme başarısız: {error}
+download.file	dosya
+download.progress	{name} indiriliyor…
+download.title_done	İndirme kaydedildi
+download.title_failed	İndirme başarısız
+download.title_saving	İndiriliyor…
+form.search	Ara
+form.text	Metin
+home.settings	Ayarlar
+link.share_qr	Bağlantıyı QR olarak paylaş
+link.title	Bağlantı
+menu.close_settings	Ayarları kapat
+menu.desktop_off	Masaüstü sitesi: kapalı
+menu.desktop_on	Masaüstü sitesi: açık
+menu.home	Ana sayfa
+menu.reload	Yeniden yükle
+menu.save_page	Sayfayı kaydet
+menu.share	Paylaş
+menu.step_off	JS adımı: kapalı
+menu.step_on	JS adımı: açık
+menu.zoom	Yakınlaştır: {percent}%
+nav.auth	Kullanıcı adı veya parola yanlış
+nav.back	Geri
+nav.empty	Sunucu boş bir yanıt gönderdi
+nav.error	Hata: {err}
+nav.http	Sunucu hatası {status}
+nav.io	Dosya okunamadı veya yazılamadı
+nav.loading	Yükleniyor…
+nav.network	Sunucuya ulaşılamadı
+nav.next	Sonraki
+nav.no_url	Katalog adresi yok
+nav.not_feed	Bu adres bir OPDS kataloğu değil
+nav.prev	Önceki
+nav.retry	Tekrar dene
+nav.too_large	Katalog sayfası çok büyük
+placeholder.audio	Ses desteklenmiyor
+placeholder.canvas	Canvas desteklenmiyor
+placeholder.generic	İçerik desteklenmiyor
+placeholder.iframe	Gömülü çerçeve desteklenmiyor
+placeholder.math	Matematik desteklenmiyor
+placeholder.object	Gömülü nesne desteklenmiyor
+placeholder.video	Video desteklenmiyor
+search.empty	Sonuç yok
+search.placeholder	Kitap, yazar, konu…
+search.title	Arama
+settings.adblock_blacklist	URL kara listesi
+settings.adblock_builtin	Yalnızca yerleşik kurallar
+settings.adblock_clear	Filtre listesini temizle
+settings.adblock_clear_hint	Önbelleğe alınan kuralları kaldır
+settings.adblock_entries_invalid	Geçersiz veya çok fazla girdi
+settings.adblock_error_empty	kullanılabilir kural yok
+settings.adblock_error_io	dosya hatası
+settings.adblock_error_network	ağ hatası
+settings.adblock_error_other	hata
+settings.adblock_error_too_large	liste çok büyük
+settings.adblock_error_url	engelleme listesi URL'si ayarlayın
+settings.adblock_failed	Güncelleme başarısız: {err}
+settings.adblock_failed_kept	{err}; {counts} korundu
+settings.adblock_loaded	{hosts} sunucu, {network} ağ, {hidden} gizli
+settings.adblock_loading	Güncelleniyor…
+settings.adblock_none	Yok
+settings.adblock_off	Reklam engelleme: kapalı
+settings.adblock_on	Reklam engelleme: açık
+settings.adblock_section	Reklam engelleme
+settings.adblock_status	Filtre listesi
+settings.adblock_url	Engelleme listesi URL'si
+settings.adblock_url_invalid	Geçersiz engelleme listesi URL'si
+settings.adblock_url_none	Ayarlanmadı
+settings.adblock_whitelist	URL beyaz listesi
+settings.add_source	Kaynak ekle
+settings.cache	Kapak önbelleği
+settings.catalog	Katalog
+settings.delete	Sil
+settings.delete_confirm	{name} silinsin mi?
+settings.diagnostics	Tanılama
+settings.done	Tamam
+settings.edit	Düzenle
+settings.folder	Kayıt klasörü
+settings.home	Ana sayfa
+settings.home_hint	Değiştirmek için dokunun; sıfırlamak için boş bırakın.
+settings.language	Dil
+settings.language_auto	Otomatik
+settings.name	Ad
+settings.new_source	Yeni kaynak
+settings.pass	Parola
+settings.search_engine	Arama motoru
+settings.sources	Kaynaklar
+settings.theme	Tema
+settings.theme_auto	Otomatik
+settings.theme_dark	Koyu
+settings.theme_light	Açık
+settings.title	Ayarlar
+settings.url	Katalog adresi
+settings.user	Kullanıcı adı
+share.caption_link	Bağlantıyı açmak için telefonla tarayın.
+share.caption_page	Sayfayı açmak için telefonla tarayın.
+share.link_title	Bağlantıyı paylaş
+share.no_page_open	Açık sayfa yok
+share.no_url	Paylaşılacak sayfa URL'si yok.
+share.title	Paylaş
+share.too_long	Bu URL QR kodu olarak gösterilemeyecek kadar uzun.
+view.could_not_open	Sayfa açılamadı
+view.error_auth	Sunucu oturum açmayı gerektiriyor.
+view.error_empty	Bu sayfada okunabilir metin bulunamadı.
+view.error_http	Sunucu HTTP {code} döndürdü.
+view.error_io	İndirilen sayfa okunamadı.
+view.error_network	Ağ hatası. Adresi ve bağlantıyı kontrol edin.
+view.error_not_html	Bu adres okunabilir bir web sayfası değil.
+view.error_other	Bu sayfa açılamadı ({err}).
+view.error_stopped	Yükleme durduruldu.
+view.error_too_large	Bu sayfa açılamayacak kadar büyük.
+view.image	Görsel
+view.image_loading	(yükleniyor…)
+view.image_unavailable	(görsel kullanılamıyor)
+view.js_step	JS adımı {steps} — adımlamak için dokunun
+view.retry	Tekrar dene

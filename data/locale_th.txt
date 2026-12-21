@@ -1,0 +1,147 @@
+alert.cancel	ยกเลิก
+alert.close	ปิด
+alert.no	ไม่
+alert.ok	ตกลง
+alert.title	การแจ้งเตือน
+alert.yes	ใช่
+app.title	เบราว์เซอร์ Ink
+book.by	โดย {author}
+book.download	ดาวน์โหลด
+book.downloading	กำลังดาวน์โหลด…
+book.failed	ดาวน์โหลดล้มเหลว
+book.no_file	ไม่มีไฟล์ให้ดาวน์โหลด
+book.redownload	ดาวน์โหลด {name} อีกครั้งหรือไม่
+book.saved	บันทึก {name} แล้ว
+browser.address_title	เปิดที่อยู่หรือค้นหา
+browser.enter_text	ป้อนข้อความ
+diag.clear	ล้างบันทึก
+diag.export	ส่งออกบันทึก
+diag.exported	บันทึกถูกเก็บไว้ที่ {name}
+diag.level	ระดับบันทึก
+diag.lines	บรรทัด: {count}
+diag.title	การวินิจฉัย
+download.done	บันทึก {name} แล้ว ({size})
+download.error_auth	เซิร์ฟเวอร์ต้องการการลงชื่อเข้าใช้
+download.error_cancelled	ยกเลิกการดาวน์โหลดแล้ว
+download.error_http	เซิร์ฟเวอร์ส่งคืน HTTP {code}
+download.error_io	ไม่สามารถบันทึกไฟล์
+download.error_network	ข้อผิดพลาดเครือข่าย ตรวจสอบการเชื่อมต่อ
+download.error_other	ไม่สามารถดาวน์โหลดไฟล์นี้ ({err})
+download.error_redirects	การเปลี่ยนเส้นทางมากเกินไป
+download.error_too_large	ไฟล์มีขนาดใหญ่เกินไป
+download.failed_status	ดาวน์โหลดล้มเหลว: {error}
+download.file	ไฟล์
+download.progress	กำลังดาวน์โหลด {name}…
+download.title_done	บันทึกการดาวน์โหลดแล้ว
+download.title_failed	ดาวน์โหลดล้มเหลว
+download.title_saving	กำลังดาวน์โหลด…
+form.search	ค้นหา
+form.text	ข้อความ
+home.settings	การตั้งค่า
+link.share_qr	แชร์ลิงก์เป็น QR
+link.title	ลิงก์
+menu.close_settings	ปิดการตั้งค่า
+menu.desktop_off	เว็บไซต์เดสก์ท็อป: ปิด
+menu.desktop_on	เว็บไซต์เดสก์ท็อป: เปิด
+menu.home	หน้าแรก
+menu.reload	โหลดใหม่
+menu.save_page	บันทึกหน้า
+menu.share	แชร์
+menu.step_off	ขั้น JS: ปิด
+menu.step_on	ขั้น JS: เปิด
+menu.zoom	ซูม: {percent}%
+nav.auth	ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง
+nav.back	กลับ
+nav.empty	เซิร์ฟเวอร์ส่งการตอบกลับว่างเปล่า
+nav.error	ข้อผิดพลาด: {err}
+nav.http	ข้อผิดพลาดเซิร์ฟเวอร์ {status}
+nav.io	ไม่สามารถอ่านหรือเขียนไฟล์
+nav.loading	กำลังโหลด…
+nav.network	ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้
+nav.next	ถัดไป
+nav.no_url	ไม่มีที่อยู่แคตตาล็อก
+nav.not_feed	ที่อยู่นี้ไม่ใช่แคตตาล็อก OPDS
+nav.prev	ก่อนหน้า
+nav.retry	ลองอีกครั้ง
+nav.too_large	หน้าของแคตตาล็อกใหญ่เกินไป
+placeholder.audio	ไม่รองรับเสียง
+placeholder.canvas	ไม่รองรับ Canvas
+placeholder.generic	ไม่รองรับเนื้อหา
+placeholder.iframe	ไม่รองรับเฟรมฝังตัว
+placeholder.math	ไม่รองรับคณิตศาสตร์
+placeholder.object	ไม่รองรับออบเจ็กต์ฝังตัว
+placeholder.video	ไม่รองรับวิดีโอ
+search.empty	ไม่พบผลลัพธ์
+search.placeholder	หนังสือ ผู้แต่ง หัวข้อ…
+search.title	ค้นหา
+settings.adblock_blacklist	บัญชีดำ URL
+settings.adblock_builtin	ใช้เฉพาะกฎในตัว
+settings.adblock_clear	ล้างรายการตัวกรอง
+settings.adblock_clear_hint	ลบกฎที่แคชไว้
+settings.adblock_entries_invalid	รายการไม่ถูกต้องหรือมากเกินไป
+settings.adblock_error_empty	ไม่มีกฎที่ใช้งานได้
+settings.adblock_error_io	ข้อผิดพลาดไฟล์
+settings.adblock_error_network	ข้อผิดพลาดเครือข่าย
+settings.adblock_error_other	ข้อผิดพลาด
+settings.adblock_error_too_large	รายการใหญ่เกินไป
+settings.adblock_error_url	ตั้งค่า URL รายการบล็อก
+settings.adblock_failed	อัปเดตล้มเหลว: {err}
+settings.adblock_failed_kept	{err}; เก็บไว้ {counts}
+settings.adblock_loaded	{hosts} โฮสต์, {network} เครือข่าย, {hidden} ซ่อนอยู่
+settings.adblock_loading	กำลังอัปเดต…
+settings.adblock_none	ไม่มี
+settings.adblock_off	Adblock: ปิด
+settings.adblock_on	Adblock: เปิด
+settings.adblock_section	การบล็อกโฆษณา
+settings.adblock_status	รายการตัวกรอง
+settings.adblock_url	URL รายการบล็อก
+settings.adblock_url_invalid	URL รายการบล็อกไม่ถูกต้อง
+settings.adblock_url_none	ยังไม่ได้ตั้งค่า
+settings.adblock_whitelist	บัญชีขาว URL
+settings.add_source	เพิ่มแหล่ง
+settings.cache	แคชปก
+settings.catalog	แคตตาล็อก
+settings.delete	ลบ
+settings.delete_confirm	ลบ {name}?
+settings.diagnostics	การวินิจฉัย
+settings.done	เสร็จสิ้น
+settings.edit	แก้ไข
+settings.folder	บันทึกไปที่
+settings.home	หน้าแรก
+settings.home_hint	แตะเพื่อเปลี่ยน เว้นว่างไว้เพื่อรีเซ็ต
+settings.language	ภาษา
+settings.language_auto	อัตโนมัติ
+settings.name	ชื่อ
+settings.new_source	แหล่งใหม่
+settings.pass	รหัสผ่าน
+settings.search_engine	เครื่องมือค้นหา
+settings.sources	แหล่ง
+settings.theme	ธีม
+settings.theme_auto	อัตโนมัติ
+settings.theme_dark	มืด
+settings.theme_light	สว่าง
+settings.title	การตั้งค่า
+settings.url	ที่อยู่แคตตาล็อก
+settings.user	ชื่อผู้ใช้
+share.caption_link	สแกนด้วยโทรศัพท์เพื่อเปิดลิงก์นี้
+share.caption_page	สแกนด้วยโทรศัพท์เพื่อเปิดหน้านี้
+share.link_title	แชร์ลิงก์
+share.no_page_open	ไม่มีหน้าที่เปิดอยู่
+share.no_url	ไม่มี URL หน้าที่จะแชร์
+share.title	แชร์
+share.too_long	URL นี้ยาวเกินไปที่จะแสดงเป็นคิวอาร์โค้ด
+view.could_not_open	ไม่สามารถเปิดหน้า
+view.error_auth	เซิร์ฟเวอร์ต้องการการลงชื่อเข้าใช้
+view.error_empty	ไม่พบข้อความที่อ่านได้ในหน้านี้
+view.error_http	เซิร์ฟเวอร์ส่งคืน HTTP {code}
+view.error_io	ไม่สามารถอ่านหน้าที่ดาวน์โหลดไว้
+view.error_network	ข้อผิดพลาดเครือข่าย ตรวจสอบที่อยู่และการเชื่อมต่อ
+view.error_not_html	ที่อยู่นี้ไม่ใช่หน้าเว็บที่อ่านได้
+view.error_other	ไม่สามารถเปิดหน้านี้ ({err})
+view.error_stopped	หยุดการโหลดแล้ว
+view.error_too_large	หน้านี้มีขนาดใหญ่เกินไปที่จะเปิด
+view.image	รูปภาพ
+view.image_loading	(กำลังโหลด…)
+view.image_unavailable	(ไม่สามารถใช้รูปภาพได้)
+view.js_step	ขั้น JS {steps} — แตะเพื่อไปต่อ
+view.retry	ลองอีกครั้ง

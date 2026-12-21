@@ -1,0 +1,147 @@
+alert.cancel	Zrušit
+alert.close	Zavřít
+alert.no	Ne
+alert.ok	OK
+alert.title	Upozornění
+alert.yes	Ano
+app.title	Prohlížeč Ink
+book.by	{author}
+book.download	Stáhnout
+book.downloading	Stahování…
+book.failed	Stahování selhalo
+book.no_file	Žádný soubor ke stažení
+book.redownload	Stáhnout {name} znovu?
+book.saved	{name} uloženo
+browser.address_title	Otevřít adresu nebo hledat
+browser.enter_text	Zadejte text
+diag.clear	Smazat protokol
+diag.export	Exportovat protokol
+diag.exported	Protokol uložen do {name}
+diag.level	Úroveň protokolu
+diag.lines	Řádky: {count}
+diag.title	Diagnostika
+download.done	{name} uloženo ({size})
+download.error_auth	Server vyžaduje přihlášení.
+download.error_cancelled	Stahování zrušeno.
+download.error_http	Server vrátil HTTP {code}.
+download.error_io	Soubor se nepodařilo uložit.
+download.error_network	Chyba sítě. Zkontrolujte připojení.
+download.error_other	Tento soubor se nepodařilo stáhnout ({err}).
+download.error_redirects	Příliš mnoho přesměrování.
+download.error_too_large	Soubor je příliš velký.
+download.failed_status	Stahování selhalo: {error}
+download.file	soubor
+download.progress	Stahování {name}…
+download.title_done	Stahování uloženo
+download.title_failed	Stahování selhalo
+download.title_saving	Stahování…
+form.search	Hledat
+form.text	Text
+home.settings	Nastavení
+link.share_qr	Sdílet odkaz jako QR
+link.title	Odkaz
+menu.close_settings	Zavřít nastavení
+menu.desktop_off	Počítačová verze: vypnuto
+menu.desktop_on	Počítačová verze: zapnuto
+menu.home	Domů
+menu.reload	Znovu načíst
+menu.save_page	Uložit stránku
+menu.share	Sdílet
+menu.step_off	Krok JS: vypnuto
+menu.step_on	Krok JS: zapnuto
+menu.zoom	Přiblížení: {percent}%
+nav.auth	Nesprávné uživatelské jméno nebo heslo
+nav.back	Zpět
+nav.empty	Server vrátil prázdnou odpověď
+nav.error	Chyba: {err}
+nav.http	Chyba serveru {status}
+nav.io	Soubor se nepodařilo přečíst nebo zapsat
+nav.loading	Načítání…
+nav.network	Server je nedostupný
+nav.next	Další
+nav.no_url	Žádná adresa katalogu
+nav.not_feed	Tato adresa není OPDS katalog
+nav.prev	Předchozí
+nav.retry	Zkusit znovu
+nav.too_large	Stránka katalogu je příliš velká
+placeholder.audio	Zvuk není podporován
+placeholder.canvas	Canvas není podporován
+placeholder.generic	Obsah není podporován
+placeholder.iframe	Vložený rámec není podporován
+placeholder.math	Matematika není podporována
+placeholder.object	Vložený objekt není podporován
+placeholder.video	Video není podporováno
+search.empty	Žádné výsledky
+search.placeholder	Kniha, autor, téma…
+search.title	Hledat
+settings.adblock_blacklist	Černá listina URL
+settings.adblock_builtin	Pouze vestavěná pravidla
+settings.adblock_clear	Vymazat seznam filtrů
+settings.adblock_clear_hint	Odebrat pravidla z mezipaměti
+settings.adblock_entries_invalid	Neplatné nebo příliš mnoho položek
+settings.adblock_error_empty	žádná použitelná pravidla
+settings.adblock_error_io	chyba souboru
+settings.adblock_error_network	chyba sítě
+settings.adblock_error_other	chyba
+settings.adblock_error_too_large	seznam je příliš velký
+settings.adblock_error_url	nastavte URL seznamu blokování
+settings.adblock_failed	Aktualizace selhala: {err}
+settings.adblock_failed_kept	{err}; ponecháno {counts}
+settings.adblock_loaded	{hosts} hostitelů, {network} síť, {hidden} skrytých
+settings.adblock_loading	Aktualizace…
+settings.adblock_none	Žádné
+settings.adblock_off	Adblock: vypnuto
+settings.adblock_on	Adblock: zapnuto
+settings.adblock_section	Blokování reklam
+settings.adblock_status	Seznam filtrů
+settings.adblock_url	URL seznamu blokování
+settings.adblock_url_invalid	Neplatná URL seznamu blokování
+settings.adblock_url_none	Nenastaveno
+settings.adblock_whitelist	Bílá listina URL
+settings.add_source	Přidat zdroj
+settings.cache	Mezipaměť obálek
+settings.catalog	Katalog
+settings.delete	Smazat
+settings.delete_confirm	Smazat {name}?
+settings.diagnostics	Diagnostika
+settings.done	Hotovo
+settings.edit	Upravit
+settings.folder	Uložit do
+settings.home	Domovská stránka
+settings.home_hint	Klepnutím změníte; prázdné pole obnoví výchozí.
+settings.language	Jazyk
+settings.language_auto	Automaticky
+settings.name	Název
+settings.new_source	Nový zdroj
+settings.pass	Heslo
+settings.search_engine	Vyhledávač
+settings.sources	Zdroje
+settings.theme	Motiv
+settings.theme_auto	Automaticky
+settings.theme_dark	Tmavý
+settings.theme_light	Světlý
+settings.title	Nastavení
+settings.url	Adresa katalogu
+settings.user	Uživatelské jméno
+share.caption_link	Naskenujte telefonem pro otevření tohoto odkazu.
+share.caption_page	Naskenujte telefonem pro otevření této stránky.
+share.link_title	Sdílet odkaz
+share.no_page_open	Žádná otevřená stránka
+share.no_url	Není k dispozici žádná URL stránky ke sdílení.
+share.title	Sdílet
+share.too_long	Tato URL je příliš dlouhá pro zobrazení jako QR kód.
+view.could_not_open	Stránku se nepodařilo otevřít
+view.error_auth	Server vyžaduje přihlášení.
+view.error_empty	Na této stránce nebyl nalezen žádný čitelný text.
+view.error_http	Server vrátil HTTP {code}.
+view.error_io	Staženou stránku se nepodařilo přečíst.
+view.error_network	Chyba sítě. Zkontrolujte adresu a připojení.
+view.error_not_html	Tato adresa není čitelná webová stránka.
+view.error_other	Tuto stránku se nepodařilo otevřít ({err}).
+view.error_stopped	Načítání zastaveno.
+view.error_too_large	Tato stránka je příliš velká na otevření.
+view.image	Obrázek
+view.image_loading	(načítání…)
+view.image_unavailable	(obrázek není k dispozici)
+view.js_step	Krok JS {steps} — klepnutím přejdete dál
+view.retry	Zkusit znovu

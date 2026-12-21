@@ -1,0 +1,147 @@
+alert.cancel	Batal
+alert.close	Tutup
+alert.no	Tidak
+alert.ok	OK
+alert.title	Peringatan
+alert.yes	Ya
+app.title	Peramban Ink
+book.by	oleh {author}
+book.download	Unduh
+book.downloading	Mengunduh…
+book.failed	Unduhan gagal
+book.no_file	Tidak ada berkas untuk diunduh
+book.redownload	Unduh ulang {name}?
+book.saved	{name} tersimpan
+browser.address_title	Buka alamat atau cari
+browser.enter_text	Masukkan teks
+diag.clear	Hapus log
+diag.export	Ekspor log
+diag.exported	Log disimpan ke {name}
+diag.level	Tingkat log
+diag.lines	Baris: {count}
+diag.title	Diagnostik
+download.done	{name} disimpan ({size})
+download.error_auth	Server memerlukan masuk.
+download.error_cancelled	Unduhan dibatalkan.
+download.error_http	Server mengembalikan HTTP {code}.
+download.error_io	Tidak dapat menyimpan file.
+download.error_network	Kesalahan jaringan. Periksa koneksi.
+download.error_other	Tidak dapat mengunduh file ini ({err}).
+download.error_redirects	Terlalu banyak pengalihan.
+download.error_too_large	File terlalu besar.
+download.failed_status	Unduhan gagal: {error}
+download.file	berkas
+download.progress	Mengunduh {name}…
+download.title_done	Unduhan disimpan
+download.title_failed	Unduhan gagal
+download.title_saving	Mengunduh…
+form.search	Cari
+form.text	Teks
+home.settings	Pengaturan
+link.share_qr	Bagikan tautan sebagai QR
+link.title	Tautan
+menu.close_settings	Tutup pengaturan
+menu.desktop_off	Situs desktop: nonaktif
+menu.desktop_on	Situs desktop: aktif
+menu.home	Beranda
+menu.reload	Muat ulang
+menu.save_page	Simpan halaman
+menu.share	Bagikan
+menu.step_off	Langkah JS: nonaktif
+menu.step_on	Langkah JS: aktif
+menu.zoom	Perbesaran: {percent}%
+nav.auth	Nama pengguna atau kata sandi salah
+nav.back	Kembali
+nav.empty	Server mengirim respons kosong
+nav.error	Galat: {err}
+nav.http	Kesalahan server {status}
+nav.io	Tidak dapat membaca atau menulis file
+nav.loading	Memuat…
+nav.network	Tidak dapat terhubung ke server
+nav.next	Berikutnya
+nav.no_url	Tidak ada alamat katalog
+nav.not_feed	Alamat ini bukan katalog OPDS
+nav.prev	Sebelumnya
+nav.retry	Coba lagi
+nav.too_large	Halaman katalog terlalu besar
+placeholder.audio	Audio tidak didukung
+placeholder.canvas	Canvas tidak didukung
+placeholder.generic	Konten tidak didukung
+placeholder.iframe	Bingkai tersemat tidak didukung
+placeholder.math	Matematika tidak didukung
+placeholder.object	Objek tersemat tidak didukung
+placeholder.video	Video tidak didukung
+search.empty	Tidak ada hasil
+search.placeholder	Buku, penulis, subjek…
+search.title	Cari
+settings.adblock_blacklist	Daftar hitam URL
+settings.adblock_builtin	Hanya aturan bawaan
+settings.adblock_clear	Hapus daftar filter
+settings.adblock_clear_hint	Hapus aturan yang di-cache
+settings.adblock_entries_invalid	Entri tidak valid atau terlalu banyak
+settings.adblock_error_empty	tidak ada aturan yang dapat digunakan
+settings.adblock_error_io	kesalahan file
+settings.adblock_error_network	kesalahan jaringan
+settings.adblock_error_other	kesalahan
+settings.adblock_error_too_large	daftar terlalu besar
+settings.adblock_error_url	atur URL daftar blokir
+settings.adblock_failed	Pembaruan gagal: {err}
+settings.adblock_failed_kept	{err}; menyimpan {counts}
+settings.adblock_loaded	{hosts} host, {network} jaringan, {hidden} tersembunyi
+settings.adblock_loading	Memperbarui…
+settings.adblock_none	Tidak ada
+settings.adblock_off	Adblock: nonaktif
+settings.adblock_on	Adblock: aktif
+settings.adblock_section	Pemblokiran iklan
+settings.adblock_status	Daftar filter
+settings.adblock_url	URL daftar blokir
+settings.adblock_url_invalid	URL daftar blokir tidak valid
+settings.adblock_url_none	Belum diatur
+settings.adblock_whitelist	Daftar putih URL
+settings.add_source	Tambah sumber
+settings.cache	Cache sampul
+settings.catalog	Katalog
+settings.delete	Hapus
+settings.delete_confirm	Hapus {name}?
+settings.diagnostics	Diagnostik
+settings.done	Selesai
+settings.edit	Ubah
+settings.folder	Simpan ke
+settings.home	Halaman beranda
+settings.home_hint	Ketuk untuk mengubah; kosongkan untuk mengatur ulang.
+settings.language	Bahasa
+settings.language_auto	Otomatis
+settings.name	Nama
+settings.new_source	Sumber baru
+settings.pass	Kata sandi
+settings.search_engine	Mesin pencari
+settings.sources	Sumber
+settings.theme	Tema
+settings.theme_auto	Otomatis
+settings.theme_dark	Gelap
+settings.theme_light	Terang
+settings.title	Pengaturan
+settings.url	Alamat katalog
+settings.user	Nama pengguna
+share.caption_link	Pindai dengan ponsel untuk membuka tautan ini.
+share.caption_page	Pindai dengan ponsel untuk membuka halaman ini.
+share.link_title	Bagikan tautan
+share.no_page_open	Tidak ada halaman terbuka
+share.no_url	Tidak ada URL halaman untuk dibagikan.
+share.title	Bagikan
+share.too_long	URL ini terlalu panjang untuk ditampilkan sebagai kode QR.
+view.could_not_open	Tidak dapat membuka halaman
+view.error_auth	Server memerlukan masuk.
+view.error_empty	Tidak ditemukan teks yang dapat dibaca di halaman ini.
+view.error_http	Server mengembalikan HTTP {code}.
+view.error_io	Tidak dapat membaca halaman yang diunduh.
+view.error_network	Kesalahan jaringan. Periksa alamat dan koneksi.
+view.error_not_html	Alamat ini bukan halaman web yang dapat dibaca.
+view.error_other	Tidak dapat membuka halaman ini ({err}).
+view.error_stopped	Pemuatan dihentikan.
+view.error_too_large	Halaman ini terlalu besar untuk dibuka.
+view.image	Gambar
+view.image_loading	(memuat…)
+view.image_unavailable	(gambar tidak tersedia)
+view.js_step	Langkah JS {steps} — ketuk untuk melangkah
+view.retry	Coba lagi

@@ -60,6 +60,15 @@ On the Licorice 26121904 emulator with the network agent:
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot
   to override the home page and search engine; the Settings view showed the
   persisted home page and selected FrogFind engine.
+- On Licorice 26121904 (API 2.43) `ctx.data` is nil and package DATA files are
+  exposed through `ctx.package` (`exists`, `size`, `read`, `open_text`); an API
+  probe read `locale_tr.txt` (5139 B) and `banks.tsv` from the packaged data
+  section. A build with `lang=tr` in `settings.cfg` rendered `Yükleniyor…` from
+  the packaged `data/locale_tr.txt`, and an optional
+  `/AppFiles/inkbrowser/locale_tr.txt` override changed `home.settings` and
+  `settings.title` to `Ayarlar X` while unoverridden keys came from the
+  packaged catalog. The data section held 24 locale catalogs plus `banks.tsv`
+  (128,736 B) while the code section dropped to ~346 KB.
 - Google's current pages are JS-only (or an unsupported-browser page for old
   user agents) and old Reddit returned HTTP 403 from this network, so neither
   was validated as working.

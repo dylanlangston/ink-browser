@@ -1,6 +1,7 @@
 import base64
 import io
 import os
+import re
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -111,6 +112,41 @@ ctx.files = {
   size = function(self, n) return py_storage_size(n) end,
   folder = function(self, name) return py_folder(name) end,
 }
+local function data_reader(text)
+  local pos = 0
+  return {
+    read_line = function(self)
+      if pos >= #text then return nil end
+      local nl = text:find('\n', pos + 1, true)
+      local line
+      if nl then line, pos = text:sub(pos + 1, nl), nl else line, pos = text:sub(pos + 1), #text end
+      return line
+    end,
+    tell = function(self) return pos end,
+    seek = function(self, n) pos = math.max(0, math.min(#text, n or 0)); return pos end,
+    close = function(self) end,
+  }
+end
+ctx.package = {
+  exists = function(self, n) return py_data_exists(n) end,
+  size = function(self, n) return py_data_size(n) end,
+  read = function(self, n) return py_data_read_text(n) end,
+  open_text = function(self, n)
+    local text, err = py_data_read_text(n)
+    if text == nil then return nil, err end
+    return data_reader(text)
+  end,
+}
+ctx.data = {
+  exists = function(self, n) return py_data_exists(n) end,
+  size = function(self, n) return py_data_size(n) end,
+  read_text = function(self, n) return py_data_read_text(n) end,
+  open_text = function(self, n)
+    local text, err = py_data_read_text(n)
+    if text == nil then return nil, err end
+    return data_reader(text)
+  end,
+}
 ctx.net = {
   request = function(self, opts, fn)
     local status, body, blob, nbytes, err, saved, ok = py_net_request(opts)
@@ -213,8 +249,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Host:
-    def __init__(self, app_dir, workdir, net=None, locale='en', width=WIDTH, height=HEIGHT, dark=False, occlusion=None, pattern=True):
+    def __init__(self, app_dir, workdir, net=None, locale='en', width=WIDTH, height=HEIGHT, dark=False, occlusion=None, pattern=True, data_dir=None):
         self.app = Path(app_dir)
+        self.data_dir = Path(data_dir) if data_dir is not None else self.app / 'data'
         self.workdir = Path(workdir)
         self.net = net
         self.dark = dark
@@ -247,6 +284,9 @@ class Host:
             'py_storage_remove': self.storage_remove,
             'py_storage_list': self.storage_list,
             'py_storage_size': self.storage_size,
+            'py_data_exists': self.data_exists,
+            'py_data_size': self.data_size,
+            'py_data_read_text': self.data_read_text,
             'py_folder': self.folder,
             'py_folder_exists': lambda p, n: self.folder_path(p, n).exists(),
             'py_folder_write': lambda p, n, d: self.folder_write(p, n, d, append=False),
@@ -331,6 +371,28 @@ class Host:
     def storage_size(self, name):
         p = self.sandbox_path(name)
         return p.stat().st_size if p.exists() else 0
+
+    def data_path(self, name):
+        name = text(name)
+        if not re.fullmatch(r'[a-z0-9_.-]{1,64}', name) or '..' in name or not name.endswith(('.txt', '.tsv')):
+            return None
+        return self.data_dir / name
+
+    def data_exists(self, name):
+        p = self.data_path(name)
+        return bool(p and p.is_file())
+
+    def data_size(self, name):
+        p = self.data_path(name)
+        return p.stat().st_size if p and p.is_file() else 0
+
+    def data_read_text(self, name):
+        p = self.data_path(name)
+        if p is None:
+            return None, b'invalid_name'
+        if not p.is_file():
+            return None, b'not_found'
+        return p.read_bytes()
 
     def folder_path(self, prefix, name):
         return self.user_root / text(prefix) / text(name)

@@ -26,6 +26,10 @@ hardware.
 - Lua modules are tested directly with `tests/test_*.lua` using the small
   `check`/`eq` helpers. Run one file with
   `.venv/bin/python tests/run_tests.py tests/test_html.lua`.
+- User-visible strings live in `data/locale_*.txt` (`key<TAB>value`, one
+  catalog per language); update every locale and the inline English fallback
+  in `src/i18n_data/en.lua`. `make package` copies `data/` into the package
+  DATA section, and the i18n parity test checks missing or extra keys.
 - End-to-end UI behavior lives in `tests/test_ui.py` and uses
   `tools/harness.py`. Add a route to the fake network and assert on drawn text,
   requests, hits and image limits.
