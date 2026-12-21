@@ -94,10 +94,15 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   480 px). GIF and WebP are decoded by the bundled Lua codecs to BMP/PNG and
   then decoded natively; lossless WebP (VP8L) is not supported. Data-URI images
   are decoded locally through the same native path without network I/O. SVG
-  images (network or data URI, up to 256 KB) are rasterized by the bounded Lua
-  painter in `src/image/svg.lua` to a grayscale BMP and then handed to the
-  native decoder; basic shapes, paths, transforms and fills/strokes are
-  painted, while SVG text, gradients, filters and CSS are ignored.
+  images (network or data URI, up to 256 KB, detected after realistic XML
+  comments/DOCTYPE prologs up to 16 KB) are rasterized by the bounded scanline
+  painter in `src/image/svg.lua` into incremental grayscale BMP rows and then
+  handed to the native decoder; parsing stores flat shape records capped at 128
+  shapes, 2048 points and 256 subpaths, and rendering uses fixed row bands with
+  `Async.checkpoint()` between rows so heap use stays bounded and the image
+  task stays cancellable. Basic shapes, paths, transforms and fills/strokes are
+  painted, while SVG text, gradients, filters and CSS are ignored; malformed,
+  oversized or unsupported SVGs return nil and degrade to the image placeholder.
 - **Fonts:** `ctx.fonts.small/medium/large` have `measure(text)` and
   `line_height` (built-ins are 20/24/30 px high on XTOS Licorice 26121904, with
   `.px` nil). `ctx.fonts:size(px [, sample])` accepts `8..96` inclusive and

@@ -1,5 +1,7 @@
 local Svg = dofile('src/image/svg.lua')
 local CssImage = dofile('src/css_image.lua')
+local Image = dofile('src/image.lua')
+local Async = dofile('src/async.lua')
 
 local rect = Svg.decode(
   [[
@@ -17,6 +19,41 @@ local function alpha(img, x, y)
 end
 local function red(img, x, y)
   return img.pixels:byte((y * img.w + x) * 4 + 1)
+end
+local function pixel(img, x, y)
+  local p = (y * img.w + x) * 4
+  return img.pixels:byte(p + 1), img.pixels:byte(p + 2), img.pixels:byte(p + 3), img.pixels:byte(p + 4)
+end
+local function bmp_matches(img, bmp)
+  if type(bmp) ~= 'string' or bmp:sub(1, 2) ~= 'BM' then
+    return false
+  end
+  local stride = math.floor((img.w + 3) / 4) * 4
+  local offset = 54 + 1024
+  if #bmp ~= offset + stride * img.h then
+    return false
+  end
+  for y = 0, img.h - 1 do
+    for x = 0, img.w - 1 do
+      local p = (y * img.w + x) * 4
+      local a = img.pixels:byte(p + 4) or 0
+      local expect
+      if a < 128 then
+        expect = 255
+      else
+        expect = math.floor(
+          0.299 * (img.pixels:byte(p + 1) or 0)
+            + 0.587 * (img.pixels:byte(p + 2) or 0)
+            + 0.114 * (img.pixels:byte(p + 3) or 0)
+            + 0.5
+        )
+      end
+      if bmp:byte(offset + (img.h - 1 - y) * stride + x + 1) ~= expect then
+        return false
+      end
+    end
+  end
+  return true
 end
 eq(alpha(rect, 5, 5), 255, 'rect interior painted')
 eq(red(rect, 5, 5), 0, 'rect black fill')
@@ -55,3 +92,230 @@ check(data and alpha(data, 5, 5) == 255, 'css data uri svg painted')
 
 eq(Svg.decode('not svg'), nil, 'non-svg rejected')
 eq(Svg.decode(string.rep('x', 262145)), nil, 'oversized svg rejected')
+
+local tiny = Svg.decode(
+  [[
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4" width="4" height="4">
+  <rect x="1" y="1" width="2" height="2" fill="black"/>
+</svg>
+]],
+  { max_w = 4, max_h = 4 }
+)
+check(tiny ~= nil, 'tiny svg decoded')
+local tr, tg, tb, ta = pixel(tiny, 1, 1)
+eq(tr, 0, 'tiny interior red')
+eq(tg, 0, 'tiny interior green')
+eq(tb, 0, 'tiny interior blue')
+eq(ta, 255, 'tiny interior alpha')
+eq(alpha(tiny, 0, 0), 0, 'tiny outside transparent')
+local tiny_bmp, tiny_w, tiny_h = Svg.decode_bmp(
+  [[
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4" width="4" height="4">
+  <rect x="1" y="1" width="2" height="2" fill="black"/>
+</svg>
+]],
+  { max_w = 4, max_h = 4 }
+)
+eq(tiny_w, 4, 'bmp width')
+eq(tiny_h, 4, 'bmp height')
+check(bmp_matches(tiny, tiny_bmp), 'bmp rows match rgba pixels')
+local bmp_offset = 54 + 1024
+eq(tiny_bmp:byte(bmp_offset + 1), 255, 'bmp bottom row paper')
+eq(tiny_bmp:byte(bmp_offset + 4 + 1), 255, 'bmp second row left paper')
+eq(tiny_bmp:byte(bmp_offset + 4 + 2), 0, 'bmp second row interior ink')
+eq(tiny_bmp:byte(bmp_offset + 4 + 3), 0, 'bmp second row interior ink right')
+eq(tiny_bmp:byte(bmp_offset + 4 + 4), 255, 'bmp second row right paper')
+
+local complex_svg = [[
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <ellipse cx="16" cy="16" rx="12" ry="7" fill="rgba(255,0,0,0.5)" stroke="#00f" stroke-width="2"/>
+  <polygon points="2,30 10,20 18,30" fill="rgb(0,128,0)"/>
+  <polyline points="1,1 10,1 10,10" fill="none" stroke="black" stroke-width="1.5"/>
+  <g transform="translate(4 4) scale(1.1) rotate(8)">
+    <rect x="0" y="0" width="8" height="6" fill="#222" fill-opacity="0.75"/>
+    <path d="M1 1 h5 v5 H1 z" fill="#f00" opacity="0.6"/>
+  </g>
+</svg>
+]]
+local complex = Svg.decode(complex_svg, { max_w = 32, max_h = 32 })
+local complex_bmp, complex_w, complex_h = Svg.decode_bmp(complex_svg, { max_w = 32, max_h = 32 })
+check(complex ~= nil and complex_bmp ~= nil, 'complex svg decoded')
+eq(complex_w, complex.w, 'complex bmp width')
+eq(complex_h, complex.h, 'complex bmp height')
+check(bmp_matches(complex, complex_bmp), 'complex bmp matches rgba pixels')
+local chunks = {}
+local chunk_max = 0
+local stream_w, stream_h = Svg.bmp(complex_svg, { max_w = 32, max_h = 32 }, function(chunk)
+  chunks[#chunks + 1] = chunk
+  if #chunk > chunk_max then
+    chunk_max = #chunk
+  end
+end)
+eq(stream_w, complex.w, 'stream width')
+eq(stream_h, complex.h, 'stream height')
+eq(#chunks, complex.h + 1, 'stream emits header plus rows')
+eq(table.concat(chunks), complex_bmp, 'stream chunks equal bmp bytes')
+check(chunk_max <= 2048, 'stream chunk stays bounded')
+
+local overlap = Svg.decode(
+  [[
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="12" height="12">
+  <rect x="1" y="1" width="8" height="8" fill="rgba(255,0,0,0.5)"/>
+  <rect x="3" y="3" width="8" height="8" fill="rgba(0,0,255,0.5)"/>
+</svg>
+]],
+  { max_w = 12, max_h = 12 }
+)
+local or_, og, ob, oa = pixel(overlap, 5, 5)
+eq(or_, 85, 'alpha overlap red')
+eq(og, 0, 'alpha overlap green')
+eq(ob, 170, 'alpha overlap blue')
+eq(oa, 192, 'alpha overlap alpha')
+
+local faded = Svg.decode(
+  [[
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4" width="4" height="4">
+  <rect width="4" height="4" fill="#000" fill-opacity="0.5"/>
+</svg>
+]],
+  { max_w = 4, max_h = 4 }
+)
+eq(alpha(faded, 1, 1), 128, 'fill-opacity applies alpha')
+
+local long_prolog = '<?xml version="1.0" encoding="UTF-8"?>\n'
+  .. '<!--'
+  .. string.rep('prolog padding ', 160)
+  .. '-->\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+  .. '"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [<!ENTITY x "y">]>\n'
+  .. '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+  .. '<rect x="2" y="2" width="6" height="6" fill="black"/></svg>'
+check(#long_prolog > 2048, 'prolog test exceeds 1 KB')
+eq(Image.format(long_prolog), 'svg', 'prolog svg detected by format')
+check(Svg.is_svg(long_prolog), 'prolog svg detected by svg module')
+local prolog_img = Svg.decode(long_prolog, { max_w = 10, max_h = 10 })
+check(prolog_img ~= nil and alpha(prolog_img, 5, 5) == 255, 'prolog svg decoded')
+local encoded = long_prolog:gsub('([^%w])', function(c)
+  return string.format('%%%02X', c:byte())
+end)
+local css_prolog = CssImage.decode_data_uri('data:image/svg+xml,' .. encoded)
+check(css_prolog ~= nil and alpha(css_prolog, 5, 5) == 255, 'css data uri prolog svg decoded')
+
+local bad = {
+  'not svg',
+  '<html><body><svg><rect width="5" height="5"/></svg></body></html>',
+  '<svg viewBox="0 0 10 10"><rect width="5" height="5"/>',
+  '<svg viewBox="0 0 10 10"><text>unsupported</text></svg>',
+  '<svg',
+  '',
+  string.rep('x', 262145),
+}
+for i, src in ipairs(bad) do
+  eq(Svg.decode(src), nil, 'malformed svg rejected ' .. i)
+  eq(Svg.decode_bmp(src), nil, 'malformed svg bmp rejected ' .. i)
+end
+eq(
+  CssImage.decode_data_uri(
+    'data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2010%2010%22%3E%3Ctext%3Ehi%3C%2Ftext%3E%3C%2Fsvg%3E'
+  ),
+  nil,
+  'css data uri unsupported svg rejected'
+)
+
+local huge = Svg.decode(
+  [[
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="100000" height="100000">
+  <rect width="10" height="10" fill="black"/>
+</svg>
+]],
+  { max_w = 480, max_h = 480 }
+)
+check(huge ~= nil, 'huge dimension svg decoded')
+check(huge.w <= 384 and huge.h <= 384 and huge.w * huge.h <= 65536, 'huge dimension svg capped')
+local wide = Svg.decode(
+  [[
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100000 10" width="100000" height="10">
+  <rect width="100000" height="10" fill="black"/>
+</svg>
+]],
+  { max_w = 480, max_h = 480 }
+)
+check(wide ~= nil, 'wide dimension svg decoded')
+check(wide.w <= 384 and wide.h <= 384 and wide.w * wide.h <= 65536, 'wide dimension svg capped')
+local many_path_points = 'M0 0 ' .. string.rep('L10 10 ', 3000)
+local capped_path = Svg.decode(
+  '<svg viewBox="0 0 10 10"><path d="' .. many_path_points .. '" fill="black"/></svg>',
+  { max_w = 10, max_h = 10 }
+)
+check(capped_path ~= nil, 'path point cap degrades safely')
+local many_shapes = string.rep('<rect x="1" y="1" width="2" height="2" fill="black"/>', 200)
+local capped_shapes =
+  Svg.decode('<svg viewBox="0 0 10 10">' .. many_shapes .. '</svg>', { max_w = 10, max_h = 10 })
+check(capped_shapes ~= nil and alpha(capped_shapes, 1, 1) == 255, 'shape cap degrades safely')
+
+local clock = { ms = 0, timers = {} }
+function clock:millis()
+  return self.ms
+end
+function clock:after(delay, fn)
+  self.timers[#self.timers + 1] = { at = self.ms + delay, fn = fn }
+end
+function clock:advance(to)
+  local guard = 0
+  while true do
+    guard = guard + 1
+    check(guard < 10000, 'svg clock advance progress')
+    local best
+    for i, t in ipairs(self.timers) do
+      if t.at <= to and (not best or t.at < self.timers[best].at) then
+        best = i
+      end
+    end
+    if not best then
+      break
+    end
+    local t = table.remove(self.timers, best)
+    self.ms = t.at
+    t.fn(self)
+  end
+  self.ms = to
+end
+clock.budget = {
+  extend = function() end,
+}
+clock.clock = clock
+Async.bind(clock)
+local async_svg = [[
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="1" y="1" width="62" height="62" fill="black"/>
+</svg>
+]]
+local async_chunks = 0
+local async_done = false
+local async_task = Async.spawn(function()
+  local w, h = Svg.bmp(async_svg, { max_w = 64, max_h = 64 }, function()
+    async_chunks = async_chunks + 1
+  end)
+  async_done = w == 64 and h == 64
+end)
+check(not async_done, 'async bmp yields before finishing')
+check(async_chunks > 0 and async_chunks < 65, 'async bmp emitted partial rows before yield')
+clock:advance(1000)
+check(async_done and async_task.done, 'async bmp completes across slices')
+eq(async_chunks, 65, 'async bmp emits header and rows')
+local cancel_chunks = 0
+local cancel_done = false
+local cancel_task = Async.spawn(function()
+  local w = Svg.bmp(async_svg, { max_w = 64, max_h = 64 }, function()
+    cancel_chunks = cancel_chunks + 1
+  end)
+  cancel_done = w == 64
+end)
+local before_cancel = cancel_chunks
+check(before_cancel > 0 and before_cancel < 65, 'async bmp partially emitted before cancel')
+check(not cancel_task.done, 'cancellable raster task still pending')
+Async.cancel(cancel_task)
+clock:advance(clock.ms + 100)
+check(cancel_task.cancelled and cancel_task.done, 'cancelled raster task finishes')
+check(cancel_chunks <= before_cancel + 1, 'cancelled raster stops emitting rows')
+check(not cancel_done, 'cancelled raster does not complete')
+eq(Async.pending(), 0, 'no raster tasks remain pending')

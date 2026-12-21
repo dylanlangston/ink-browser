@@ -96,3 +96,31 @@ eq(RasterCache.get(lru_ctx, k1), nil, 'removed entry is gone')
 check(RasterCache.clear(lru_ctx), 'raster cache clears all entries')
 eq(RasterCache.stats(lru_ctx).count, 0, 'clear resets entry count')
 eq(RasterCache.stats(lru_ctx).total, 0, 'clear resets total bytes')
+
+local Svg = dofile('src/image/svg.lua')
+local svg_source = [[
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <rect x="2" y="2" width="12" height="12" fill="black"/>
+</svg>
+]]
+local svg_bmp, svg_w, svg_h = Svg.decode_bmp(svg_source, { max_w = 16, max_h = 16 })
+check(svg_bmp ~= nil and svg_w == 16 and svg_h == 16, 'svg produces raster bmp bytes')
+check(svg_bmp and svg_bmp:sub(1, 2) == 'BM', 'svg raster is a bmp')
+local svg_store = {}
+local svg_ctx = { files = files_for(svg_store) }
+local svg_key = RasterCache.key('https://cdn.example/logo.svg', 16, 16)
+check(RasterCache.put(svg_ctx, svg_key, svg_bmp), 'raster cache stores produced svg bmp')
+local svg_ctx2 = { files = files_for(svg_store) }
+eq(RasterCache.get(svg_ctx2, svg_key), svg_bmp, 'raster cache reuses produced svg bmp')
+local svg_file
+for name in pairs(svg_store) do
+  if name:match('^ir_') then
+    svg_file = name
+  end
+end
+check(svg_file ~= nil, 'produced svg raster is persisted')
+if svg_file then
+  svg_store[svg_file] = 'BM'
+  eq(RasterCache.get(svg_ctx, svg_key), nil, 'truncated svg raster cache is ignored')
+  check(svg_store[svg_file] == nil, 'truncated svg raster cache file removed')
+end

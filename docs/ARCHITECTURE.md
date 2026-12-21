@@ -182,11 +182,17 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   rendering without consuming host runtime-image slots.
 - **`src/image/svg.lua`** rasterizes a bounded SVG subset (rect/circle/ellipse/
   line/polyline/polygon/path, transforms, viewBox, fill/stroke/opacity and
-  nested inheritance) to RGBA pixels; text, gradients, filters, CSS styling
-  and external SVG resources are ignored. **`src/image/raster_cache.lua`**
-  keeps a bounded persistent LRU cache of raster BMP output bytes keyed by
-  source URL and target dimensions so SVG fetches/rasterization are skipped on
-  reloads and revisits.
+  nested inheritance) from compact flat shape records (128 shapes / 2048 points
+  / 256 subpaths) using fixed row-band buffers instead of a per-pixel table.
+  It emits grayscale BMP header/rows incrementally (`Svg.bmp` /
+  `Svg.decode_bmp`) for the native image path and streams RGBA rows for the CSS
+  data-URI path, calling `Async.checkpoint()` between rows so large rasters stay
+  cancellable; text, gradients, filters, CSS styling and external SVG resources
+  are ignored, and malformed/oversized/unsupported inputs return nil so images
+  fall back to placeholders. **`src/image/raster_cache.lua`** keeps a bounded
+  persistent LRU cache of the produced raster BMP bytes keyed by source URL and
+  target dimensions so SVG fetches/rasterization are skipped on reloads and
+  revisits; corrupt entries are dropped and refetched.
 - **`src/css_inline.lua`**, **`src/css_box.lua`**, **`src/css_paint.lua`**
   and **`src/css_layout.lua`** build the box tree, calculate content-box
   margins, padding, borders and fixed/percentage dimensions, collapse margins
@@ -220,9 +226,10 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/images.lua`** downloads image URLs sequentially (or decodes data
   URIs locally), decodes JPEG/PNG/BMP up to 512 KB input natively at the layout
   box size (capped at 480 px), handles WebP/GIF with the Lua codecs and
-  rasterizes SVG through `src/image/svg.lua` into a grayscale BMP for the
-  native decoder; it tracks live images, logs/flushes each batch and releases
-  them on navigation.
+  rasterizes SVG through `src/image/svg.lua` into incremental grayscale BMP
+  bytes for the native decoder (with SVG format sniffing after XML prologs up to
+  16 KB and cancellation cleanup for temp files); it tracks live images,
+  logs/flushes each batch and releases them on navigation.
 - **`src/js/*`** is the Lua JavaScript subset: an optimized byte-scanning
   `lexer.lua`, `compiler.lua` (single-pass bytecode compiler), `values.lua`
   (value/object/operator model), `builtins.lua`/`builtins_extra.lua` (modern

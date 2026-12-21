@@ -19,12 +19,15 @@ for i = 0, 255 do
 end
 palette = table.concat(palette)
 
-BMPWrite.gray = function(w, h, rows)
-  local stride = math.floor((w + 3) / 4) * 4
-  local pad = stride > w and string.rep('\0', stride - w) or ''
+BMPWrite.stride = function(w)
+  return math.floor((w + 3) / 4) * 4
+end
+
+BMPWrite.header = function(w, h)
+  local stride = BMPWrite.stride(w)
   local offset = 54 + 1024
   local size = offset + stride * h
-  local parts = {
+  return table.concat({
     'BM',
     u32(size),
     '\0\0\0\0',
@@ -41,13 +44,26 @@ BMPWrite.gray = function(w, h, rows)
     u32(256),
     u32(256),
     palette,
-  }
+  })
+end
+
+BMPWrite.row = function(w, row)
+  local stride = BMPWrite.stride(w)
+  row = tostring(row or '')
+  if #row < w then
+    row = row .. string.rep('\0', w - #row)
+  end
+  row = row:sub(1, w)
+  if stride > w then
+    row = row .. string.rep('\0', stride - w)
+  end
+  return row
+end
+
+BMPWrite.gray = function(w, h, rows)
+  local parts = { BMPWrite.header(w, h) }
   for y = h, 1, -1 do
-    local row = rows[y] or ''
-    if #row < w then
-      row = row .. string.rep('\0', w - #row)
-    end
-    parts[#parts + 1] = row:sub(1, w) .. pad
+    parts[#parts + 1] = BMPWrite.row(w, rows[y] or '')
   end
   return table.concat(parts)
 end

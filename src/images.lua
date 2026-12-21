@@ -83,31 +83,14 @@ end
 local function svg_bmp(source, w, h)
   local web = Lazy.web()
   local Svg = web and web.svg
-  if not Svg then
+  if not Svg or not Svg.decode_bmp then
     return nil
   end
-  local img = Svg.decode(source, { max_w = w or 256, max_h = h or 256 })
-  if not img then
+  local bmp, iw, ih = Svg.decode_bmp(source, { max_w = w or 256, max_h = h or 256 })
+  if not bmp or not iw or not ih then
     return nil
   end
-  local rows = {}
-  local pixels = img.pixels
-  for y = 0, img.h - 1 do
-    local row = {}
-    for x = 0, img.w - 1 do
-      local p = (y * img.w + x) * 4
-      local a = pixels:byte(p + 4) or 0
-      if a < 128 then
-        row[x + 1] = string.char(255)
-      else
-        local r, g, b = pixels:byte(p + 1) or 0, pixels:byte(p + 2) or 0, pixels:byte(p + 3) or 0
-        local lum = math.floor(0.299 * r + 0.587 * g + 0.114 * b + 0.5)
-        row[x + 1] = string.char(lum)
-      end
-    end
-    rows[y + 1] = table.concat(row)
-  end
-  return BMPWrite.gray(img.w, img.h, rows), img.w, img.h
+  return bmp, iw, ih
 end
 
 local function decode_lua(src, fmt)
@@ -262,6 +245,9 @@ function Images.start()
   counter = counter + 1
   local temp = 'i' .. tostring(counter % 1000) .. '.tmp'
   local task = Async.spawn(function()
+    Async.on_cancel(function()
+      remove(temp)
+    end)
     local loaded = 0
     local ok = true
     for _, rec in ipairs(doc.images) do
@@ -278,13 +264,13 @@ function Images.start()
         if not cache_key or not Heap.allows(S.ctx, 131072) then
           return nil
         end
-        local cached = RasterCache.get(S.ctx, cache_key)
-        if cached then
+        local got_ok, cached = pcall(RasterCache.get, S.ctx, cache_key)
+        if got_ok and cached then
           local decoded = decode_native(cached, tw, th)
           if decoded then
             return decoded
           end
-          RasterCache.remove(S.ctx, cache_key)
+          pcall(RasterCache.remove, S.ctx, cache_key)
         end
         return nil
       end
@@ -324,7 +310,7 @@ function Images.start()
             size = tonumber(files:size(temp) or 0)
           end)
           if size > 0 then
-            local head = files:read(temp, 0, 512) or ''
+            local head = files:read(temp, 0, Image.SNIFF_BYTES or 16384) or ''
             local fmt = Image.format(head)
             if (fmt == 'jpeg' or fmt == 'png' or fmt == 'bmp') and size <= Images.MAX_NATIVE_BYTES then
               if Heap.allows(S.ctx, size + 65536) then

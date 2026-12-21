@@ -3839,6 +3839,165 @@ body{margin:0}
         self.assertEqual(len(kinds(host, 'image')), 2)
         self.assertEqual(len(host.live_images), 2)
 
+    def test_svg_malformed_oversized_unsupported_and_prolog_images(self):
+        prolog = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n<!--'
+            + ('prolog padding ' * 120)
+            + '-->\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+            '"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [<!ENTITY x "y">]>\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+            '<rect x="4" y="4" width="24" height="24" fill="black"/></svg>'
+        ).encode()
+        malformed = (
+            b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+            b'<rect x="4" y="4" width="24" height="24" fill="black"/>'
+        )
+        unsupported = (
+            b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+            b'<text>Hello</text></svg>'
+        )
+        oversized = (
+            b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><!--'
+            + b'x' * 262200
+            + b'--></svg>'
+        )
+        self.assertGreater(len(oversized), 262144)
+        page = (
+            b'<html><head><title>SVG fallback</title></head><body><main><p>SVG page</p>'
+            b'<img src="https://cdn.example/prolog.svg" width="220" height="60" alt="Prolog">'
+            b'<img src="https://cdn.example/bad.svg" width="220" height="60" alt="Malformed">'
+            b'<img src="https://cdn.example/text.svg" width="220" height="60" alt="Unsupported">'
+            b'<img src="https://cdn.example/junk.svg" width="220" height="60" alt="Junk">'
+            b'<img src="https://cdn.example/huge.svg" width="220" height="60" alt="Huge">'
+            b'</main></body></html>'
+        )
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://cdn.example/prolog.svg': (200, prolog, {'content-type': 'image/svg+xml'}),
+            'https://cdn.example/bad.svg': (200, malformed, {'content-type': 'image/svg+xml'}),
+            'https://cdn.example/text.svg': (200, unsupported, {'content-type': 'image/svg+xml'}),
+            'https://cdn.example/junk.svg': (200, b'not an svg image', {'content-type': 'image/svg+xml'}),
+            'https://cdn.example/huge.svg': (200, oversized, {'content-type': 'image/svg+xml'}),
+        }
+        host = boot(router(routes), settings=settings_cfg(log='debug'))
+        pump(host, 2000)
+        host.draw()
+        texts = host.texts()
+        joined = ' | '.join(texts)
+        self.assertIn('SVG page', joined)
+        self.assertEqual(len(kinds(host, 'image')), 1, texts)
+        for alt in ('Malformed', 'Unsupported', 'Junk', 'Huge'):
+            self.assertIn(alt, joined)
+        self.assertGreaterEqual(joined.count('unavailable'), 4, texts)
+        self.assertNotIn('page: failed', (host.sandbox / 'browser.log').read_text())
+
+    def test_svg_corrupt_raster_cache_recovers_without_failure(self):
+        svg = (
+            b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+            b'<rect x="4" y="4" width="40" height="40" fill="black"/></svg>'
+        )
+        page = (
+            b'<html><head><title>SVG cache</title></head><body><main>'
+            b'<p>Logo below</p><img src="https://cdn.example/icon.svg" width="64" height="64" alt="Icon">'
+            b'</main></body></html>'
+        )
+        requests = []
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://cdn.example/icon.svg': (200, svg, {'content-type': 'image/svg+xml'}),
+        }
+        host = boot(router(routes, requests), settings=settings_cfg(log='debug'))
+        pump(host, 1500)
+        host.draw()
+        self.assertTrue(kinds(host, 'image'), host.texts())
+        self.assertEqual(requests.count('https://cdn.example/icon.svg'), 1)
+        cache_files = list(host.sandbox.glob('ir_*_*.bmp'))
+        self.assertTrue(cache_files)
+        original = cache_files[0].read_bytes()
+        self.assertTrue(original.startswith(b'BM'))
+        cache_files[0].write_bytes(b'BM' + b'\0' * (len(original) - 2))
+        host.tap(*RELOAD)
+        pump(host, 1500)
+        host.draw()
+        self.assertTrue(kinds(host, 'image'), host.texts())
+        self.assertEqual(requests.count('https://cdn.example/icon.svg'), 2)
+        cache_files = list(host.sandbox.glob('ir_*_*.bmp'))
+        self.assertTrue(cache_files)
+        cache_files[0].write_bytes(b'BM')
+        host.tap(*RELOAD)
+        pump(host, 1500)
+        host.draw()
+        self.assertTrue(kinds(host, 'image'), host.texts())
+        self.assertEqual(requests.count('https://cdn.example/icon.svg'), 3)
+
+    def test_svg_raster_heap_stays_bounded_with_host_lua_gc(self):
+        host = boot(
+            router({
+                HOME: (
+                    200,
+                    b'<html><head><title>Home</title></head><body><main><p>Home</p></main></body></html>',
+                    {'content-type': 'text/html'},
+                ),
+            })
+        )
+        host.L.execute("__web = require('lazy_web')")
+        setattr(host.g, '__gc_fn', host._gc)
+        parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">']
+        for i in range(1, 97):
+            x = (i * 37) % 220
+            y = (i * 53) % 220
+            if i % 3 == 0:
+                parts.append(
+                    f'<rect x="{x}" y="{y}" width="30" height="24" '
+                    f'fill="#{(i * 17) % 256:02x}{(i * 31) % 256:02x}{(i * 47) % 256:02x}"/>'
+                )
+            elif i % 3 == 1:
+                parts.append(
+                    f'<circle cx="{x + 10}" cy="{y + 10}" r="14" fill="black" '
+                    'stroke="red" stroke-width="2"/>'
+                )
+            else:
+                parts.append(
+                    f'<path d="M{x} {y} L{x + 30} {y + 5} Q{x + 20} {y + 25} {x + 5} {y + 20} Z" '
+                    'fill="#333" stroke="#fff" stroke-width="1"/>'
+                )
+        parts.append('</svg>')
+        setattr(host.g, '__svg', ''.join(parts).encode())
+
+        def measure(dim):
+            host.L.execute("__chunks = 0; __peak = 0; __big = false; __dims = ''")
+            base = host.lua_gc()
+            host.L.execute(
+                f'''
+                local w, h = __web.svg.bmp(__svg, {{ max_w = {dim}, max_h = {dim} }}, function(chunk)
+                  __chunks = __chunks + 1
+                  if #chunk > 2048 then __big = true end
+                  if __chunks % 16 == 1 then
+                    __gc_fn('collect')
+                    local m = __gc_fn('count') * 1024
+                    if m > __peak then __peak = m end
+                  end
+                end)
+                __dims = tostring(w) .. 'x' .. tostring(h)
+                '''
+            )
+            dims = host.L.eval('__dims')
+            if isinstance(dims, bytes):
+                dims = dims.decode()
+            return host.L.eval('__peak') - base, int(host.L.eval('__chunks')), dims, host.lua_gc() - base
+
+        small_peak, small_chunks, small_dims, small_after = measure(32)
+        large_peak, large_chunks, large_dims, large_after = measure(256)
+        self.assertEqual(small_dims, '32x32')
+        self.assertEqual(small_chunks, 33)
+        self.assertEqual(large_dims, '256x256')
+        self.assertEqual(large_chunks, 257)
+        self.assertFalse(bool(host.L.eval('__big')))
+        self.assertLess(large_peak, 320 * 1024)
+        self.assertLess(large_peak - small_peak, 128 * 1024)
+        self.assertLess(abs(small_after), 32 * 1024)
+        self.assertLess(abs(large_after), 32 * 1024)
+
     def test_segmented_mode_and_js_toggles_show_active_option(self):
         host = boot(router(portal_routes()))
         host.tap(*MENU)
