@@ -89,10 +89,11 @@ fixtures remain for deterministic unit/UI edge-case tests).
   following it; **Share link as QR** opens the same alert/QR flow for that link
   URL instead of the current page. Cancel, back or tapping outside closes the
   menu; normal link taps and scrolling are unchanged.
-- **Configurable ad/tracker blocking**: a bounded bundled fallback set
-  (73 host suffixes, 30 path patterns, 26 query keys plus `utm_*`, 24 classes,
-  14 ids and 5 data attributes) blocks common ad/tracker hosts, paths, query
-  parameters and elements before images or external scripts are fetched. The
+- **Configurable ad/tracker blocking**: a bounded fallback set stored in the
+  package DATA file `data/adblock.tsv` (73 host suffixes, 30 path patterns, 26
+  query keys plus `utm_*`, 24 classes, 14 ids and 5 data attributes) blocks
+  common ad/tracker hosts, paths, query parameters and elements before images
+  or external scripts are fetched. The
   Wikimedia/Wikipedia image `utm_*` exemption is preserved. Settings adds a
   remote **Blocklist URL** that downloads standard Adblock Plus / EasyList or
   hosts-file text through the saved-file network path and caches it in

@@ -41,6 +41,9 @@ for _, lang in ipairs(NAMES) do
   names[#names + 1] = name
 end
 table.sort(names)
+for _, name in ipairs({ 'adblock.tsv', 'icons.tsv' }) do
+  data[name] = read_file('data/' .. name)
+end
 
 fixture.data = data
 fixture.names = names

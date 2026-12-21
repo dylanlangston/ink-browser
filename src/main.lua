@@ -10,6 +10,7 @@ local Icons = dofile('src/ui/icons.lua')
 local View = dofile('src/view.lua')
 local Browser = dofile('src/browser.lua')
 local Settings = dofile('src/settings.lua')
+local Adblock = dofile('src/adblock.lua')
 local Store = dofile('src/adblock/store.lua')
 
 local function hit(hits, x, y, field)
@@ -44,6 +45,7 @@ function on_load(ctx)
   S.page_fonts = nil
   S.zoom = 100
   S.settings_engines = Settings.ENGINES
+  Adblock.load(ctx)
   S.settings = Settings.load(ctx)
   local locale = I18N.locale_of(ctx)
   S.t = I18N.new({ setting = S.settings.lang, locale = locale, ctx = ctx })

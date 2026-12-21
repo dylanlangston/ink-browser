@@ -1,6 +1,9 @@
 local S = dofile('src/state.lua')
 local Async = dofile('src/async.lua')
 local Adblock = dofile('src/adblock.lua')
+local Rules = dofile('src/adblock/rules.lua')
+local Fixture = dofile('tests/data_fixture.lua')
+Adblock.set_builtin(Rules.load(Fixture.ctx()))
 if package and package.loaded then
   package.loaded['src/state.lua'] = S
   package.loaded['src/async.lua'] = Async

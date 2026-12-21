@@ -1,196 +1,60 @@
--- Bounded static ad/tracker rules: hosts are suffix matches, paths/query are URL matches.
+local Data = dofile('src/data.lua')
+
 local Rules = {}
 
-Rules.hosts = {
-  '2mdn.net',
-  '2o7.net',
-  'adform.net',
-  'adnxs.com',
-  'adroll.com',
-  'ads.linkedin.com',
-  'ads.pinterest.com',
-  'ads.tiktok.com',
-  'ads.twitter.com',
-  'ads.yahoo.com',
-  'adsafeprotected.com',
-  'adservice.google.com',
-  'adsrvr.org',
-  'advertising.com',
-  'amazon-adsystem.com',
-  'analytics.yahoo.com',
-  'bat.bing.com',
-  'bluekai.com',
-  'casalemedia.com',
-  'chartbeat.com',
-  'clarity.ms',
-  'connect.facebook.net',
-  'contextweb.com',
-  'criteo.com',
-  'criteo.net',
-  'ct.pinterest.com',
-  'demdex.net',
-  'districtm.io',
-  'doubleclick.net',
-  'doubleverify.com',
-  'everesttech.net',
-  'flashtalking.com',
-  'fullstory.com',
-  'geo.yahoo.com',
-  'google-analytics.com',
-  'googleadservices.com',
-  'googlesyndication.com',
-  'googletagmanager.com',
-  'googletagservices.com',
-  'gumgum.com',
-  'hm.baidu.com',
-  'hotjar.com',
-  'indexww.com',
-  'innovid.com',
-  'krxd.net',
-  'lijit.com',
-  'mc.yandex.ru',
-  'media.net',
-  'mgid.com',
-  'mixpanel.com',
-  'moatads.com',
-  'mouseflow.com',
-  'omtrdc.net',
-  'openx.net',
-  'outbrain.com',
-  'pubmatic.com',
-  'quantserve.com',
-  'revcontent.com',
-  'rubiconproject.com',
-  'scorecardresearch.com',
-  'segment.com',
-  'segment.io',
-  'serving-sys.com',
-  'sharethrough.com',
-  'smartadserver.com',
-  'sovrn.com',
-  'spotxchange.com',
-  'static.ads-twitter.com',
-  'taboola.com',
-  'teads.tv',
-  'triplelift.com',
-  'yieldmo.com',
-  'zergnet.com',
+Rules.FILE = 'adblock.tsv'
+Rules.MAX_BYTES = 16384
+Rules.MAX_ITEM = 128
+Rules.LIMITS = {
+  host = 80,
+  path = 32,
+  query = 32,
+  prefix = 16,
+  class = 32,
+  id = 24,
+  attr = 8,
+}
+Rules.FIELDS = {
+  host = 'hosts',
+  path = 'paths',
+  query = 'query',
+  prefix = 'query_prefixes',
+  class = 'classes',
+  id = 'ids',
+  attr = 'attrs',
 }
 
-Rules.paths = {
-  '/ad/',
-  '/ad-banner',
-  '/adbanner',
-  '/ads.js',
-  '/ads/',
-  '/adsbygoogle',
-  '/adserver/',
-  '/adservice/',
-  '/adservices/',
-  '/advert/',
-  '/adverts/',
-  '/advertising/',
-  '/analytics.js',
-  '/analytics/',
-  '/banner_ad',
-  '/beacon.js',
-  '/beacon/',
-  '/doubleclick',
-  '/googleads',
-  '/outbrain',
-  '/pagead/',
-  '/pixel.gif',
-  '/pixel.png',
-  '/popunder',
-  '/taboola',
-  '/telemetry/',
-  '/track.js',
-  '/tracker/',
-  '/tracking.js',
-  '/tracking/',
-}
+function Rules.empty()
+  return { hosts = {}, paths = {}, query = {}, query_prefixes = {}, classes = {}, ids = {}, attrs = {} }
+end
 
-Rules.query = {
-  '_ga',
-  '_gl',
-  'ad_id',
-  'ad_ids',
-  'ad_slot',
-  'ad_unit',
-  'adgroup',
-  'adgroup_id',
-  'adserver',
-  'adslot',
-  'adunit',
-  'dclid',
-  'fbclid',
-  'gclid',
-  'mc_cid',
-  'mc_eid',
-  'msclkid',
-  'mtm_campaign',
-  'mtm_medium',
-  'mtm_source',
-  'pk_campaign',
-  'pk_medium',
-  'pk_source',
-  'ttclid',
-  'twclid',
-  'yclid',
-}
+function Rules.parse(text)
+  local out = Rules.empty()
+  if type(text) ~= 'string' or text == '' or #text > Rules.MAX_BYTES then
+    return out
+  end
+  for raw in text:gmatch('[^\n]+') do
+    local line = raw:gsub('\r$', '')
+    if line ~= '' and line:sub(1, 1) ~= '#' then
+      local kind, value = line:match('^([^\t]+)\t(.+)$')
+      local field = kind and Rules.FIELDS[kind]
+      if field and #value <= Rules.MAX_ITEM and not value:find('[%c]') then
+        local list = out[field]
+        if #list < Rules.LIMITS[kind] then
+          list[#list + 1] = value
+        end
+      end
+    end
+  end
+  return out
+end
 
-Rules.query_prefixes = { 'utm_' }
-
-Rules.classes = {
-  'ad',
-  'ad-banner',
-  'ad-box',
-  'ad-container',
-  'ad-placeholder',
-  'ad-slot',
-  'ad-unit',
-  'ad-wrapper',
-  'ads',
-  'ads-banner',
-  'ads-container',
-  'ads-wrapper',
-  'adsbygoogle',
-  'advert',
-  'advert-container',
-  'advertisement',
-  'advertisements',
-  'adverts',
-  'google-ad',
-  'google-ads',
-  'outbrain',
-  'sponsored',
-  'sponsored-content',
-  'taboola',
-}
-
-Rules.ids = {
-  'ad',
-  'ad-banner',
-  'ad-container',
-  'ad-slot',
-  'ad-unit',
-  'ad-wrapper',
-  'ads',
-  'adsbygoogle',
-  'advert',
-  'advertisement',
-  'google_ads',
-  'google_ads_iframe',
-  'outbrain',
-  'taboola',
-}
-
-Rules.attrs = {
-  'data-ad',
-  'data-ad-client',
-  'data-ad-region',
-  'data-ad-slot',
-  'data-ad-unit',
-}
+function Rules.load(ctx)
+  local ok, text = pcall(Data.read, ctx, Rules.FILE, Rules.MAX_BYTES)
+  if not ok or type(text) ~= 'string' then
+    return Rules.empty()
+  end
+  return Rules.parse(text)
+end
 
 return Rules

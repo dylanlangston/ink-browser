@@ -18,15 +18,31 @@ local function set_of(list)
   return out
 end
 
-local HOSTS = set_of(Rules.hosts)
-local QUERY = set_of(Rules.query)
-local CLASSES = set_of(Rules.classes)
-local IDS = set_of(Rules.ids)
-local ATTRS = set_of(Rules.attrs)
-local PREFIXES = Rules.query_prefixes or {}
+local BUILTIN = Rules.empty()
+local HOSTS, QUERY, CLASSES, IDS, ATTRS, PREFIXES = {}, {}, {}, {}, {}, {}
 local STRUCTURAL = { html = true, head = true, body = true, title = true, main = true }
 
+local function set_builtin(rules)
+  BUILTIN = rules or Rules.empty()
+  HOSTS = set_of(BUILTIN.hosts)
+  QUERY = set_of(BUILTIN.query)
+  CLASSES = set_of(BUILTIN.classes)
+  IDS = set_of(BUILTIN.ids)
+  ATTRS = set_of(BUILTIN.attrs)
+  PREFIXES = BUILTIN.query_prefixes or {}
+end
+
 local active = Parse.empty()
+
+function Adblock.load(ctx)
+  set_builtin(Rules.load(ctx))
+  return Adblock
+end
+
+function Adblock.set_builtin(rules)
+  set_builtin(rules)
+  return Adblock
+end
 
 local function host_blocked(host, page_host)
   if host == page_host then
@@ -119,7 +135,7 @@ function Adblock.match(url, opts)
     return true
   end
   local path_match = ctx.path .. '/'
-  for _, pattern in ipairs(Rules.paths) do
+  for _, pattern in ipairs(BUILTIN.paths) do
     if path_match:find(pattern, 1, true) then
       return true
     end

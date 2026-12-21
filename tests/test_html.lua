@@ -1,6 +1,10 @@
 local Layout = dofile('src/layout.lua')
 local Parser = dofile('src/html/parser.lua')
 local Entities = dofile('src/html/entities.lua')
+local Adblock = dofile('src/adblock.lua')
+local Rules = dofile('src/adblock/rules.lua')
+local Fixture = dofile('tests/data_fixture.lua')
+Adblock.set_builtin(Rules.load(Fixture.ctx()))
 
 eq(Entities.decode('A &amp; B &lt;3'), 'A & B <3', 'named entities decoded')
 eq(Entities.decode('&#65;&#x42;&#x1F600;'), 'AB\240\159\152\128', 'numeric entities decoded to utf-8')

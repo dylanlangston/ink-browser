@@ -1,5 +1,8 @@
 local Adblock = dofile('src/adblock.lua')
 local Rules = dofile('src/adblock/rules.lua')
+local Fixture = dofile('tests/data_fixture.lua')
+local builtin = Rules.load(Fixture.ctx())
+Adblock.set_builtin(builtin)
 
 local page = 'https://example.org/article/1'
 check(Adblock.enabled(nil), 'adblock defaults on without settings')
@@ -98,9 +101,9 @@ check(not Adblock.hidden('div', {}, { 'header', 'content' }), 'normal classes ke
 check(not Adblock.hidden('main', { class = 'ad' }, { 'ad' }), 'structural main never hidden')
 check(not Adblock.hidden('div', { id = 'header' }, {}), 'normal id kept')
 
-check(#Rules.hosts <= 80, 'host rules bounded')
-check(#Rules.paths <= 32, 'path rules bounded')
-check(#Rules.query <= 32, 'query rules bounded')
-check(#Rules.classes <= 32, 'class rules bounded')
-check(#Rules.ids <= 24, 'id rules bounded')
-check(#Rules.attrs <= 8, 'attribute rules bounded')
+check(#builtin.hosts <= 80, 'host rules bounded')
+check(#builtin.paths <= 32, 'path rules bounded')
+check(#builtin.query <= 32, 'query rules bounded')
+check(#builtin.classes <= 32, 'class rules bounded')
+check(#builtin.ids <= 24, 'id rules bounded')
+check(#builtin.attrs <= 8, 'attribute rules bounded')

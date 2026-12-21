@@ -99,9 +99,11 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   provides it; on-device toast behavior has not been verified. Settings,
   Ad blocking, Search engine and diagnostics rows fit 480x800 with scrollable
   panels; Diagnostics sits at the bottom of the main Settings list.
-- **Ad blocking:** bundled static rule tables (73 host suffixes, 30 path
-  patterns, 26 query keys plus `utm_*`, 24 classes, 14 ids and 5 data
-  attributes) remain the default fallback. Settings can download a standard
+- **Ad blocking:** the bundled fallback rules live in package DATA
+  `data/adblock.tsv` (73 host suffixes, 30 path patterns, 26 query keys plus
+  `utm_*`, 24 classes, 14 ids and 5 data attributes) and are loaded through
+  `Data.read` with an empty fallback when the file is unavailable. Settings can
+  download a standard
   Adblock Plus / EasyList / hosts-file list through `NET.get` saved-file mode
   and cache its raw text in `ctx.files` as `adblock.txt` (256 KB cap, 512
   network/host/exception rules and 256 basic cosmetic rules) so later starts

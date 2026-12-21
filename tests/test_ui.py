@@ -2239,9 +2239,12 @@ class PackageDataTest(unittest.TestCase):
         self.assertIn('icons.tsv', by_name)
         self.assertEqual(rows['icons.tsv'][2], '0', 'icons.tsv must not be stride-reduced')
         self.assertIn(b'search_engine', by_name['icons.tsv'])
+        self.assertIn('adblock.tsv', by_name)
+        self.assertEqual(rows['adblock.tsv'][2], '0', 'adblock.tsv must not be stride-reduced')
+        self.assertIn(b'host\tdoubleclick.net', by_name['adblock.tsv'])
         blob = xtpack.build_xtdt(files)
         got = dict(xtpack.read_xtdt(blob))
-        for name in locale_files + ['icons.tsv']:
+        for name in locale_files + ['icons.tsv', 'adblock.tsv']:
             self.assertEqual(got[name], by_name[name])
         manifest = json.loads((ROOT / 'manifest.json').read_text())
         pkg, dek = xtpack.build_container(manifest, xtpack.device_pubkey(), [('index.lua', b'return 1')], files)
@@ -2257,6 +2260,7 @@ class PackageDataTest(unittest.TestCase):
         unpacked = dict(xtpack.read_xtdt(plain))
         self.assertEqual(unpacked['locale_tr.txt'], by_name['locale_tr.txt'])
         self.assertEqual(unpacked['icons.tsv'], by_name['icons.tsv'])
+        self.assertEqual(unpacked['adblock.tsv'], by_name['adblock.tsv'])
 
     def test_streamed_code_section_above_in_ram_limit(self):
         import json

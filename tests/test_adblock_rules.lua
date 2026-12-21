@@ -3,16 +3,25 @@ local Pattern = dofile('src/adblock/pattern.lua')
 local Parse = dofile('src/adblock/parse.lua')
 local Lists = dofile('src/adblock/lists.lua')
 local Adblock = dofile('src/adblock.lua')
+local Fixture = dofile('tests/data_fixture.lua')
+local builtin = Rules.load(Fixture.ctx())
+Adblock.set_builtin(builtin)
 
 Adblock.set_rules(nil)
-eq(#Rules.hosts, 73, '73 built-in host suffixes kept')
-eq(#Rules.paths, 30, '30 built-in path patterns kept')
-eq(#Rules.query, 26, '26 built-in query keys kept')
-eq(#Rules.query_prefixes, 1, 'utm query prefix kept')
-eq(Rules.query_prefixes[1], 'utm_', 'utm query prefix value kept')
-eq(#Rules.classes, 24, '24 built-in class rules kept')
-eq(#Rules.ids, 14, '14 built-in id rules kept')
-eq(#Rules.attrs, 5, '5 built-in data attributes kept')
+eq(#builtin.hosts, 73, '73 built-in host suffixes kept')
+eq(#builtin.paths, 30, '30 built-in path patterns kept')
+eq(#builtin.query, 26, '26 built-in query keys kept')
+eq(#builtin.query_prefixes, 1, 'utm query prefix kept')
+eq(builtin.query_prefixes[1], 'utm_', 'utm query prefix value kept')
+eq(#builtin.classes, 24, '24 built-in class rules kept')
+eq(#builtin.ids, 14, '14 built-in id rules kept')
+eq(#builtin.attrs, 5, '5 built-in data attributes kept')
+eq(#Rules.load(Fixture.ctx({ data = {} })).hosts, 0, 'missing data file falls back empty')
+eq(#Rules.load({ package = {
+  read = function()
+    return string.rep('x', Rules.MAX_BYTES + 1)
+  end,
+} }).hosts, 0, 'oversized rules ignored')
 
 local text = table.concat({
   '! comment',
