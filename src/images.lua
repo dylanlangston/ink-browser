@@ -265,7 +265,7 @@ function Images.start()
       local img = nil
       local tw, th = target_size(rec)
       local cache_key = RasterCache.key(rec.url, tw, th)
-      local cache_reserve = math.min(131072, 65536 + tw * th)
+      local cache_reserve = math.min(131072, 2048 + tw * th * 2)
       local function cached_raster()
         if not cache_key or not Heap.allows(S.ctx, cache_reserve) then
           return nil
