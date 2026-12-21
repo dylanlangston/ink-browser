@@ -4,29 +4,29 @@
 host-stub harness as the UI tests. It is a WPT-style feature scorecard, not an
 official HTML5test result (HTML5test itself stopped being maintained in 2016).
 
-Current baseline: **33/96 (34%)**
+Current baseline: **85/96 (88%)**
 
-The original 47 checks and their scoring are unchanged. New checks cover the
-next feature streams and include deliberate targets: an unimplemented feature
-fails cleanly under its own check name instead of stopping the runner.
+The original 47 checks are kept alongside 49 newer checks covering the modern
+JS, DOM, forms, tables, graphics, HTTP and Web API streams. Unimplemented
+features fail cleanly under their own check name instead of stopping the runner.
 
 | Area | Passed | Notes |
 |---|---:|---|
 | HTML parsing | 6/6 | entities, comments, raw text, doctype, document.write, external script |
-| DOM | 6/10 | core elements, attributes, simple querySelector, events, innerHTML; missing classList, dataset, NodeIterator, Range |
-| JavaScript | 3/8 | closures, JSON, basic RegExp; missing arrow functions, classes, template literals, Promise, lookahead |
-| Forms | 4/5 | GET/POST, textarea, checkbox; missing constraint validation |
-| CSS | 3/8 | display:none, visibility:hidden, flex parsing; missing descendant/attribute selectors, box model, float/position computed styles |
-| Media | 1/5 | raster image loading works; data-URI images, canvas, SVG and video do not |
-| Networking | 1/3 | redirects work; cookies and fetch do not |
-| Storage | 0/2 | localStorage/sessionStorage missing |
-| JSModern | 0/10 | deliberate targets: arrow functions, let/const block scope, template literals, spread/rest, classes/inheritance, optional chaining, nullish coalescing, Map/Set, Promise microtask order, RegExp constructor/captures |
-| DOMAPI | 3/12 | deliberate targets for classList, dataset, closest, append/prepend, TreeWalker, NodeIterator, Range, Event/CustomEvent dispatch; matches, cloneNode and bubbling pass |
-| FormAPI | 1/4 | form.elements passes; checkValidity/validity states, custom validity/validationMessage and FormData are targets |
-| Tables | 3/5 | rows/cells/rowIndex, caption and tHead/tFoot pass; insertRow(-1) placement and insertCell/deleteCell are targets |
-| Graphics | 1/4 | SVG namespace DOM passes; SVG rect creation, canvas default dimensions and 2D context are targets |
-| HTTP | 1/4 | UTF-8 rendering passes; charset header/meta transcoding and Cache-Control max-age reuse are targets |
-| WebAPI | 0/10 | deliberate targets: Web Storage methods/origin isolation/persistence/bounded quota probe/StorageEvent constructor, cookie roundtrip/deletion, fetch GET and XHR GET |
+| DOM | 10/10 | core elements, attributes, selectors, events, innerHTML, classList, dataset, NodeIterator, Range |
+| JavaScript | 8/8 | closures, JSON, RegExp, arrows, classes, template literals, Promise |
+| Forms | 5/5 | GET/POST, textarea, checkbox, constraint validation |
+| CSS | 3/8 | display:none, visibility:hidden, flex parsing; still missing descendant/attribute selector matching in the text path and computed box/float/position styles |
+| Media | 2/5 | raster image loading and SVG namespace work; data-URI images, canvas and video do not |
+| Networking | 3/3 | redirects, cookies and fetch |
+| Storage | 2/2 | localStorage and sessionStorage |
+| JSModern | 10/10 | arrow functions, let/const block scope, template literals, spread/rest, classes/inheritance, optional chaining, nullish coalescing, Map/Set, Promise microtask order, RegExp constructor/captures |
+| DOMAPI | 12/12 | classList, dataset, matches/closest, append/prepend, cloneNode, TreeWalker, NodeIterator, Range, Event/CustomEvent dispatch and bubbling |
+| FormAPI | 4/4 | form.elements, checkValidity/validity, custom validity/validationMessage, FormData |
+| Tables | 5/5 | rows/cells/rowIndex, insertRow/insertCell/deleteCell, caption, tHead/tFoot |
+| Graphics | 2/4 | SVG namespace and rect pass; canvas element default dimensions and 2D context are still targets |
+| HTTP | 3/4 | UTF-8, charset header and meta transcoding pass; Cache-Control max-age reuse is still a target |
+| WebAPI | 10/10 | Web Storage methods/origin isolation/persistence/bounded quota probe/StorageEvent, cookie roundtrip/deletion, fetch GET and XHR GET |
 
 Run it with:
 

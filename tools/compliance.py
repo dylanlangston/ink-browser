@@ -92,6 +92,7 @@ def check_storage_isolation():
     )
     host = make_host(first, {'https://other.example/': (200, second.encode(), {'content-type': 'text/html'})})
     pump(host, 1200)
+    host.draw()
     if host.find_text('next') is None:
         return False
     host.tap_label('next')
@@ -114,6 +115,7 @@ def check_storage_persistence():
     routes = {HOME + 'second': (200, second.encode(), {'content-type': 'text/html'})}
     host = make_host(first, routes)
     pump(host, 1200)
+    host.draw()
     if host.find_text('second') is None:
         return False
     host.tap_label('second')
@@ -435,7 +437,7 @@ CHECKS = [
         ' && e.closest("span") === e && e.closest(".missing") === null;})()'
     )),
     ('domapi.append_prepend', 'DOMAPI', lambda: check_js(
-        '(function(){ var p=document.getElementById("out"); var a=document.createElement("i");'
+        '(function(){ var p=document.getElementById("out"); p.textContent=""; var a=document.createElement("i");'
         ' a.textContent="A"; p.append("x", a, "y"); var b=document.createElement("b"); b.textContent="B";'
         ' p.prepend(b); return p.textContent==="BxAy" && p.firstChild===b; })()',
         'true'

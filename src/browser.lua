@@ -597,9 +597,11 @@ local function run_page_scripts(page)
                     return ran
                   end
                   JSVM.step(state, 1)
+                  pcall(JSVM.drain_microtasks, page.rt)
                   invalidate()
                 else
                   JSVM.step(state, 2000)
+                  pcall(JSVM.drain_microtasks, page.rt)
                   Async.yield()
                 end
                 if state.steps > Browser.MAX_SCRIPT_STEPS then
