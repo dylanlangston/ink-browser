@@ -129,6 +129,11 @@ js(
   '3,true',
   'const binding'
 )
+js(
+  'function f(){ const x=3; x=9; return x; } var e=""; try { f(); } catch (err) { e=err instanceof TypeError; } result=e;',
+  'true',
+  'const binding in function scope'
+)
 js('const f=(a,b=2)=>a+b; result=f(3);', '5', 'arrow default parameter')
 js('var o={n:5,f:function(){return (x=>x+this.n)(2);}}; result=o.f();', '7', 'arrow lexical this')
 js('function f(){return (()=>arguments[0])();} result=f(8);', '8', 'arrow lexical arguments')

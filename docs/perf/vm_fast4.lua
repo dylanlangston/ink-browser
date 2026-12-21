@@ -328,7 +328,11 @@ local function execute(state, limit)
                       local n = #stack; local val = stack[n]; stack[n] = nil
                       local name = consts[code[fr.pc]]; fr.pc = fr.pc + 1
                       local env = fr.env
-                      if rawget(env.vars, name) ~= nil then env.vars[name] = val else set_var(rt, env, name, val) end
+                      if rawget(env.vars, name) ~= nil and not (env.immutable and env.immutable[name]) then
+                        env.vars[name] = val
+                      else
+                        set_var(rt, env, name, val)
+                      end
                       stack[#stack+1] = val
                 end
               else

@@ -247,414 +247,926 @@ local function ushr(a, b)
   return math.floor(n / (2 ^ k))
 end
 
-local function execute(state, fr)
+local function execute(state, limit)
   local rt, stack = state.rt, state.stack
-  local code = fr.chunk.code
-  local consts = fr.chunk.consts
-  local pc = fr.pc
-  local op = code[pc]
-  fr.pc = pc + 1
+  local UNDEF, NULL = V.UNDEF, V.NULL
+  local fr, code, consts
   local function operand()
     local v = code[fr.pc]
     fr.pc = fr.pc + 1
     return v
   end
+  local ran = 0
+  while ran < limit and not state.done and state.pending == nil do
+    fr = state.frames[#state.frames]
+    if not fr then
+      break
+    end
+    code = fr.chunk.code
+    consts = fr.chunk.consts
+    local op = code[fr.pc]
+    fr.pc = fr.pc + 1
 
-  if op == Op.PUSH_UNDEF then
-    push(stack, V.UNDEF)
-  elseif op == Op.PUSH_NULL then
-    push(stack, V.NULL)
-  elseif op == Op.PUSH_TRUE then
-    push(stack, true)
-  elseif op == Op.PUSH_FALSE or op == Op.DELETE_VAR then
-    push(stack, false)
-  elseif op == Op.PUSH_NUM then
-    push(stack, operand())
-  elseif op == Op.PUSH_STR then
-    push(stack, consts[operand()])
-  elseif op == Op.PUSH_REGEX then
-    local c = consts[operand()]
-    push(stack, rt.make_regexp(c.pattern, c.flags))
-  elseif op == Op.POP then
-    pop(stack)
-  elseif op == Op.DUP then
-    local n = #stack
-    push(stack, stack[n])
-  elseif op == Op.SWAP then
-    local n = #stack
-    stack[n], stack[n - 1] = stack[n - 1], stack[n]
-  elseif op == Op.ROT3 then
-    local n = #stack
-    stack[n], stack[n - 1], stack[n - 2] = stack[n - 1], stack[n - 2], stack[n]
-  elseif op == Op.GET_VAR then
-    push(stack, lookup_var(rt, fr.env, consts[operand()]))
-  elseif op == Op.SET_VAR then
-    local val = pop(stack)
-    set_var(rt, fr.env, consts[operand()], val)
-    push(stack, val)
-  elseif op == Op.DECL_VAR or op == Op.DECL_CONST then
-    local val = pop(stack)
-    local name = consts[operand()]
-    fr.env.vars[name] = val
-    if op == Op.DECL_CONST then
-      fr.env.immutable = fr.env.immutable or {}
-      fr.env.immutable[name] = 'const'
-    end
-    push(stack, val)
-  elseif op == Op.TYPEOF_VAR then
-    local v = lookup_var(rt, fr.env, consts[operand()], true)
-    push(stack, V.typeof(v))
-  elseif op == Op.GET_PROP or op == Op.GET_ELEM then
-    local key = pop(stack)
-    local obj = pop(stack)
-    push(stack, V.get(rt, obj, key))
-  elseif op == Op.GET_PROP_RECEIVER then
-    local receiver = pop(stack)
-    local key = pop(stack)
-    local obj = pop(stack)
-    push(stack, V.get(rt, obj, key, receiver))
-  elseif op == Op.SET_PARENT_VAR then
-    local val = pop(stack)
-    local name = consts[operand()]
-    local parent = fr.env.parent or fr.env
-    parent.vars[name] = val
-  elseif op == Op.GET_METHOD then
-    local key = pop(stack)
-    local obj = pop(stack)
-    push(stack, V.get(rt, obj, key))
-    push(stack, obj)
-  elseif op == Op.GET_PROP_KEEP or op == Op.GET_ELEM_KEEP then
-    local key = stack[#stack]
-    local obj = stack[#stack - 1]
-    push(stack, V.get(rt, obj, key))
-  elseif op == Op.SET_PROP or op == Op.SET_ELEM then
-    local val = pop(stack)
-    local key = pop(stack)
-    local obj = pop(stack)
-    V.set(rt, obj, key, val)
-    push(stack, val)
-  elseif op == Op.DEL_PROP then
-    local key = pop(stack)
-    local obj = pop(stack)
-    push(stack, V.del(rt, obj, key))
-  elseif op == Op.NEW_OBJECT then
-    push(stack, V.new_object(rt, rt.Object_proto, 'Object'))
-  elseif op == Op.NEW_ARRAY then
-    push(stack, V.new_array(rt))
-  elseif op == Op.INIT_PROP then
-    local val = pop(stack)
-    local key = pop(stack)
-    local obj = pop(stack)
-    V.set(rt, obj, key, val)
-    push(stack, obj)
-  elseif op == Op.ARRAY_PUSH then
-    local val = pop(stack)
-    local arr = pop(stack)
-    V.array_push(arr, val)
-    push(stack, arr)
-  elseif op == Op.ARRAY_SPREAD then
-    local iterable = pop(stack)
-    local arr = pop(stack)
-    local vals = V.iter_values(rt, iterable, 4096)
-    for i = 1, #vals do
-      V.array_push(arr, vals[i])
-    end
-    push(stack, arr)
-  elseif op == Op.ARRAY_REST then
-    local start = pop(stack)
-    local src = pop(stack)
-    local vals = V.iter_values(rt, src, 4096)
-    local out = V.new_array(rt)
-    for i = math.floor(V.to_number(rt, start)) + 1, #vals do
-      V.array_push(out, vals[i])
-    end
-    push(stack, out)
-  elseif op == Op.OBJECT_SPREAD then
-    local src = pop(stack)
-    local obj = pop(stack)
-    if V.is_object(src) then
-      for _, k in ipairs(V.keys(rt, src)) do
-        V.set(rt, obj, k, V.get(rt, src, k))
-      end
-    end
-    push(stack, obj)
-  elseif op == Op.SET_PROTO then
-    local proto = pop(stack)
-    local obj = pop(stack)
-    if V.is_object(obj) then
-      if proto == V.NULL or proto == V.UNDEF then
-        obj.proto = nil
-      else
-        obj.proto = proto
-      end
-    end
-    push(stack, obj)
-  elseif op == Op.INIT_GETTER or op == Op.INIT_SETTER then
-    local fn = pop(stack)
-    local key = V.to_key(rt, pop(stack))
-    local obj = pop(stack)
-    if V.is_object(obj) then
-      if op == Op.INIT_GETTER then
-        obj.getters = obj.getters or {}
-        obj.getters[key] = fn
-      else
-        obj.setters = obj.setters or {}
-        obj.setters[key] = fn
-      end
-    end
-    push(stack, obj)
-  elseif op == Op.GET_THIS then
-    push(stack, fr.this)
-  elseif op == Op.MAKE_FUNCTION then
-    local chunk = consts[operand()]
-    local fn = V.new_function(rt, chunk, fr.env)
-    if chunk.is_arrow then
-      fn.arrow_this = fr.this
-    end
-    push(stack, fn)
-  elseif op == Op.CALL then
-    local argc = operand()
-    local n = #stack
-    local callee = stack[n - argc - 1]
-    local this = stack[n - argc]
-    local args = {}
-    for i = 1, argc do
-      args[i] = stack[n - argc + i]
-    end
-    for i = n, n - argc - 1, -1 do
-      stack[i] = nil
-    end
-    local res, pushed = perform_call(state, callee, this, args, false)
-    if not pushed then
-      push(stack, res)
-    end
-  elseif op == Op.CALL_SPREAD then
-    local args_arr = pop(stack)
-    local this = pop(stack)
-    local callee = pop(stack)
-    local args = V.iter_values(rt, args_arr, 4096)
-    local res, pushed = perform_call(state, callee, this, args, false)
-    if not pushed then
-      push(stack, res)
-    end
-  elseif op == Op.CALL_SUPER then
-    local argc = operand()
-    local args
-    local callee, this
-    if argc < 0 then
-      local args_arr = pop(stack)
-      this = pop(stack)
-      callee = pop(stack)
-      args = V.iter_values(rt, args_arr, 4096)
-    else
-      local n = #stack
-      callee = stack[n - argc - 1]
-      this = stack[n - argc]
-      args = {}
-      for i = 1, argc do
-        args[i] = stack[n - argc + i]
-      end
-      for i = n, n - argc - 1, -1 do
-        stack[i] = nil
-      end
-    end
-    local res, pushed = perform_call(state, callee, this, args, false, true)
-    if not pushed then
-      push(stack, res)
-    end
-  elseif op == Op.NEW then
-    local argc = operand()
-    local n = #stack
-    local callee = stack[n - argc]
-    local args = {}
-    for i = 1, argc do
-      args[i] = stack[n - argc + i]
-    end
-    for i = n, n - argc, -1 do
-      stack[i] = nil
-    end
-    if not V.is_function(callee) then
-      V.throw(rt, V.type_error(rt, V.to_string(rt, callee) .. ' is not a constructor'))
-    end
-    local res, pushed = perform_call(state, callee, nil, args, true)
-    if not pushed then
-      push(stack, res)
-    end
-  elseif op == Op.NEW_SPREAD then
-    local args_arr = pop(stack)
-    local callee = pop(stack)
-    if not V.is_function(callee) then
-      V.throw(rt, V.type_error(rt, V.to_string(rt, callee) .. ' is not a constructor'))
-    end
-    local args = V.iter_values(rt, args_arr, 4096)
-    local res, pushed = perform_call(state, callee, nil, args, true)
-    if not pushed then
-      push(stack, res)
-    end
-  elseif op == Op.RETURN then
-    local ret = pop(stack)
-    local frame = state.frames[#state.frames]
-    state.frames[#state.frames] = nil
-    if frame.construct and not V.is_object(ret) then
-      ret = frame.this
-    end
-    if #state.frames == 0 then
-      state.done = true
-      state.result = ret
-    else
-      push(stack, ret)
-    end
-  elseif op == Op.JFALSE then
-    local target = operand()
-    if not V.truthy(pop(stack)) then
-      fr.pc = target
-    end
-  elseif op == Op.JTRUE then
-    local target = operand()
-    if V.truthy(pop(stack)) then
-      fr.pc = target
-    end
-  elseif op == Op.JUMP then
-    fr.pc = operand()
-  elseif op == Op.JNULLISH then
-    local target = operand()
-    local v = pop(stack)
-    if v == V.UNDEF or v == V.NULL then
-      fr.pc = target
-    end
-  elseif op == Op.ADD then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.add(rt, a, b))
-  elseif op == Op.SUB then
-    local b, a = pop(stack), pop(stack)
-    push(stack, to_num(rt, a) - to_num(rt, b))
-  elseif op == Op.MUL then
-    local b, a = pop(stack), pop(stack)
-    push(stack, to_num(rt, a) * to_num(rt, b))
-  elseif op == Op.DIV then
-    local b, a = pop(stack), pop(stack)
-    push(stack, to_num(rt, a) / to_num(rt, b))
-  elseif op == Op.MOD then
-    local b, a = pop(stack), pop(stack)
-    push(stack, to_num(rt, a) % to_num(rt, b))
-  elseif op == Op.POW then
-    local b, a = pop(stack), pop(stack)
-    push(stack, to_num(rt, a) ^ to_num(rt, b))
-  elseif op == Op.EQ then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.equals(rt, a, b))
-  elseif op == Op.NEQ then
-    local b, a = pop(stack), pop(stack)
-    push(stack, not V.equals(rt, a, b))
-  elseif op == Op.SEQ then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.strict_eq(a, b))
-  elseif op == Op.SNEQ then
-    local b, a = pop(stack), pop(stack)
-    push(stack, not V.strict_eq(a, b))
-  elseif op == Op.LT then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.relational(rt, a, b, 'lt'))
-  elseif op == Op.LE then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.relational(rt, a, b, 'le'))
-  elseif op == Op.GT then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.relational(rt, a, b, 'gt'))
-  elseif op == Op.GE then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.relational(rt, a, b, 'ge'))
-  elseif op == Op.BAND then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.band(a, b))
-  elseif op == Op.BOR then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.bor(a, b))
-  elseif op == Op.BXOR then
-    local b, a = pop(stack), pop(stack)
-    push(stack, V.bxor(a, b))
-  elseif op == Op.SHL then
-    local b, a = pop(stack), pop(stack)
-    push(stack, shl(a, b))
-  elseif op == Op.SHR then
-    local b, a = pop(stack), pop(stack)
-    push(stack, shr(a, b))
-  elseif op == Op.USHR then
-    local b, a = pop(stack), pop(stack)
-    push(stack, ushr(a, b))
-  elseif op == Op.NEG then
-    push(stack, -to_num(rt, pop(stack)))
-  elseif op == Op.POS then
-    push(stack, to_num(rt, pop(stack)))
-  elseif op == Op.NOT then
-    push(stack, not V.truthy(pop(stack)))
-  elseif op == Op.BITNOT then
-    push(stack, V.to_int32(4294967295 - V.to_uint32(pop(stack))))
-  elseif op == Op.TYPEOF then
-    push(stack, V.typeof(pop(stack)))
-  elseif op == Op.VOID then
-    pop(stack)
-    push(stack, V.UNDEF)
-  elseif op == Op.IN then
-    local obj = pop(stack)
-    local key = pop(stack)
-    if not V.is_object(obj) then
-      V.throw(rt, V.type_error(rt, "Cannot use 'in' operator"))
-    end
-    local k = V.to_key(rt, key)
-    local cur = obj
-    local found = false
-    while cur do
-      if rawget(cur.props, k) ~= nil then
-        found = true
-        break
-      end
-      cur = cur.proto
-    end
-    push(stack, found)
-  elseif op == Op.INSTANCEOF then
-    local ctor = pop(stack)
-    local obj = pop(stack)
-    local ok = false
-    if V.is_function(ctor) then
-      local target = rawget(ctor.props, 'prototype')
-      local cur = V.is_object(obj) and obj.proto or nil
-      while cur do
-        if cur == target then
-          ok = true
-          break
+    if op >= 1 and op <= 86 then
+      if op <= 43 then
+        if op <= 22 then
+          if op <= 11 then
+            if op <= 6 then
+              if op <= 3 then
+                if op <= 2 then
+                  if op <= 1 then
+                    stack[#stack + 1] = UNDEF
+                  else
+                    stack[#stack + 1] = NULL
+                  end
+                else
+                  stack[#stack + 1] = true
+                end
+              else
+                if op <= 5 then
+                  if op <= 4 then
+                    stack[#stack + 1] = false
+                  else
+                    local v = code[fr.pc]
+                    fr.pc = fr.pc + 1
+                    stack[#stack + 1] = v
+                  end
+                else
+                  local idx = code[fr.pc]
+                  fr.pc = fr.pc + 1
+                  stack[#stack + 1] = consts[idx]
+                end
+              end
+            else
+              if op <= 9 then
+                if op <= 8 then
+                  if op <= 7 then
+                    local c = consts[operand()]
+                    push(stack, rt.make_regexp(c.pattern, c.flags))
+                  else
+                    stack[#stack] = nil
+                  end
+                else
+                  local n = #stack
+                  push(stack, stack[n])
+                end
+              else
+                if op <= 10 then
+                  local n = #stack
+                  stack[n], stack[n - 1] = stack[n - 1], stack[n]
+                else
+                  local n = #stack
+                  stack[n], stack[n - 1], stack[n - 2] = stack[n - 1], stack[n - 2], stack[n]
+                end
+              end
+            end
+          else
+            if op <= 17 then
+              if op <= 14 then
+                if op <= 13 then
+                  if op <= 12 then
+                    local name = consts[code[fr.pc]]
+                    fr.pc = fr.pc + 1
+                    local env = fr.env
+                    local v = rawget(env.vars, name)
+                    if v == nil then
+                      v = lookup_var(rt, env, name)
+                    end
+                    stack[#stack + 1] = v
+                  else
+                    local n = #stack
+                    local val = stack[n]
+                    stack[n] = nil
+                    local name = consts[code[fr.pc]]
+                    fr.pc = fr.pc + 1
+                    local env = fr.env
+                    if rawget(env.vars, name) ~= nil and not (env.immutable and env.immutable[name]) then
+                      env.vars[name] = val
+                    else
+                      set_var(rt, env, name, val)
+                    end
+                    stack[#stack + 1] = val
+                  end
+                else
+                  local val = pop(stack)
+                  local name = consts[operand()]
+                  fr.env.vars[name] = val
+                  if op == Op.DECL_CONST then
+                    fr.env.immutable = fr.env.immutable or {}
+                    fr.env.immutable[name] = 'const'
+                  end
+                  push(stack, val)
+                end
+              else
+                if op <= 16 then
+                  if op <= 15 then
+                    push(stack, false)
+                  else
+                    local v = lookup_var(rt, fr.env, consts[operand()], true)
+                    push(stack, V.typeof(v))
+                  end
+                else
+                  local key = pop(stack)
+                  local obj = pop(stack)
+                  if
+                    type(obj) == 'table'
+                    and obj.__js_obj
+                    and obj.host == nil
+                    and obj.getters == nil
+                    and not obj.__js_symbol
+                  then
+                    local p = obj.props
+                    if p ~= nil then
+                      local v = rawget(p, key)
+                      if v ~= nil then
+                        stack[#stack + 1] = v
+                        goto get_prop_done
+                      end
+                    end
+                    if obj.class == 'Array' and key == 'length' then
+                      stack[#stack + 1] = obj.array_len or 0
+                      goto get_prop_done
+                    end
+                  end
+                  stack[#stack + 1] = V.get(rt, obj, key)
+                  ::get_prop_done::
+                end
+              end
+            else
+              if op <= 20 then
+                if op <= 19 then
+                  if op <= 18 then
+                    local key = stack[#stack]
+                    local obj = stack[#stack - 1]
+                    if
+                      type(obj) == 'table'
+                      and obj.__js_obj
+                      and obj.host == nil
+                      and obj.getters == nil
+                      and not obj.__js_symbol
+                    then
+                      local p = obj.props
+                      if p ~= nil then
+                        local v = rawget(p, key)
+                        if v ~= nil then
+                          stack[#stack + 1] = v
+                          goto get_prop_keep_done
+                        end
+                      end
+                      if obj.class == 'Array' and key == 'length' then
+                        stack[#stack + 1] = obj.array_len or 0
+                        goto get_prop_keep_done
+                      end
+                    end
+                    stack[#stack + 1] = V.get(rt, obj, key)
+                    ::get_prop_keep_done::
+                  else
+                    local val = pop(stack)
+                    local key = pop(stack)
+                    local obj = pop(stack)
+                    if
+                      type(obj) == 'table'
+                      and obj.__js_obj
+                      and obj.host == nil
+                      and obj.setters == nil
+                      and obj.getters == nil
+                      and obj.extensible ~= false
+                      and obj.class ~= 'Array'
+                    then
+                      local p = obj.props
+                      if p ~= nil then
+                        local old = rawget(p, key)
+                        if old ~= nil then
+                          p[key] = val
+                          stack[#stack + 1] = val
+                          goto set_prop_done
+                        end
+                        if obj.proto == nil or obj.proto == rt.Object_proto then
+                          obj.order[#obj.order + 1] = key
+                          p[key] = val
+                          stack[#stack + 1] = val
+                          goto set_prop_done
+                        end
+                      end
+                    end
+                    V.set(rt, obj, key, val)
+                    stack[#stack + 1] = val
+                    ::set_prop_done::
+                  end
+                else
+                  local key = pop(stack)
+                  local obj = pop(stack)
+                  push(stack, V.del(rt, obj, key))
+                end
+              else
+                if op <= 21 then
+                  local key = pop(stack)
+                  local obj = pop(stack)
+                  if
+                    type(obj) == 'table'
+                    and obj.__js_obj
+                    and obj.host == nil
+                    and obj.getters == nil
+                    and not obj.__js_symbol
+                  then
+                    local k = key
+                    if type(k) == 'number' then
+                      k = tostring(k)
+                    end
+                    local p = obj.props
+                    if p ~= nil then
+                      local v = rawget(p, k)
+                      if v ~= nil then
+                        stack[#stack + 1] = v
+                        goto get_elem_done
+                      end
+                    end
+                    if obj.class == 'Array' and k == 'length' then
+                      stack[#stack + 1] = obj.array_len or 0
+                      goto get_elem_done
+                    end
+                  end
+                  stack[#stack + 1] = V.get(rt, obj, key)
+                  ::get_elem_done::
+                else
+                  local key = stack[#stack]
+                  local obj = stack[#stack - 1]
+                  push(stack, V.get(rt, obj, key))
+                end
+              end
+            end
+          end
+        else
+          if op <= 33 then
+            if op <= 28 then
+              if op <= 25 then
+                if op <= 24 then
+                  if op <= 23 then
+                    local val = pop(stack)
+                    local key = pop(stack)
+                    local obj = pop(stack)
+                    if
+                      type(obj) == 'table'
+                      and obj.__js_obj
+                      and obj.host == nil
+                      and obj.setters == nil
+                      and obj.getters == nil
+                      and obj.extensible ~= false
+                      and obj.class ~= 'Array'
+                    then
+                      local k = type(key) == 'number' and tostring(key) or key
+                      local p = obj.props
+                      if p ~= nil then
+                        local old = rawget(p, k)
+                        if old ~= nil then
+                          p[k] = val
+                          stack[#stack + 1] = val
+                          goto set_elem_done
+                        end
+                        if obj.proto == nil or obj.proto == rt.Object_proto then
+                          obj.order[#obj.order + 1] = k
+                          p[k] = val
+                          stack[#stack + 1] = val
+                          goto set_elem_done
+                        end
+                      end
+                    end
+                    V.set(rt, obj, key, val)
+                    stack[#stack + 1] = val
+                    ::set_elem_done::
+                  else
+                    error('unknown opcode ' .. tostring(op))
+                  end
+                else
+                  push(stack, V.new_object(rt, rt.Object_proto, 'Object'))
+                end
+              else
+                if op <= 27 then
+                  if op <= 26 then
+                    push(stack, V.new_array(rt))
+                  else
+                    local val = pop(stack)
+                    local key = pop(stack)
+                    local obj = pop(stack)
+                    V.set(rt, obj, key, val)
+                    push(stack, obj)
+                  end
+                else
+                  local val = pop(stack)
+                  local arr = pop(stack)
+                  V.array_push(arr, val)
+                  push(stack, arr)
+                end
+              end
+            else
+              if op <= 31 then
+                if op <= 30 then
+                  if op <= 29 then
+                    push(stack, fr.this)
+                  else
+                    local chunk = consts[operand()]
+                    local fn = V.new_function(rt, chunk, fr.env)
+                    if chunk.is_arrow then
+                      fn.arrow_this = fr.this
+                    end
+                    push(stack, fn)
+                  end
+                else
+                  local argc = operand()
+                  local n = #stack
+                  local callee = stack[n - argc - 1]
+                  local this = stack[n - argc]
+                  local args = {}
+                  for i = 1, argc do
+                    args[i] = stack[n - argc + i]
+                  end
+                  for i = n, n - argc - 1, -1 do
+                    stack[i] = nil
+                  end
+                  local res, pushed = perform_call(state, callee, this, args, false)
+                  if not pushed then
+                    push(stack, res)
+                  end
+                end
+              else
+                if op <= 32 then
+                  local argc = operand()
+                  local n = #stack
+                  local callee = stack[n - argc]
+                  local args = {}
+                  for i = 1, argc do
+                    args[i] = stack[n - argc + i]
+                  end
+                  for i = n, n - argc, -1 do
+                    stack[i] = nil
+                  end
+                  if not V.is_function(callee) then
+                    V.throw(rt, V.type_error(rt, V.to_string(rt, callee) .. ' is not a constructor'))
+                  end
+                  local res, pushed = perform_call(state, callee, nil, args, true)
+                  if not pushed then
+                    push(stack, res)
+                  end
+                else
+                  local ret = pop(stack)
+                  local frame = state.frames[#state.frames]
+                  state.frames[#state.frames] = nil
+                  if frame.construct and not V.is_object(ret) then
+                    ret = frame.this
+                  end
+                  if #state.frames == 0 then
+                    state.done = true
+                    state.result = ret
+                  else
+                    push(stack, ret)
+                  end
+                end
+              end
+            end
+          else
+            if op <= 38 then
+              if op <= 36 then
+                if op <= 35 then
+                  if op <= 34 then
+                    local target = code[fr.pc]
+                    fr.pc = fr.pc + 1
+                    local n = #stack
+                    local v = stack[n]
+                    stack[n] = nil
+                    local tr
+                    if v == nil or v == UNDEF or v == NULL or v == false then
+                      tr = false
+                    elseif type(v) == 'number' then
+                      tr = (v ~= 0 and v == v)
+                    elseif type(v) == 'string' then
+                      tr = (#v > 0)
+                    else
+                      tr = true
+                    end
+                    if not tr then
+                      fr.pc = target
+                    end
+                  else
+                    local target = code[fr.pc]
+                    fr.pc = fr.pc + 1
+                    local n = #stack
+                    local v = stack[n]
+                    stack[n] = nil
+                    local tr
+                    if v == nil or v == UNDEF or v == NULL or v == false then
+                      tr = false
+                    elseif type(v) == 'number' then
+                      tr = (v ~= 0 and v == v)
+                    elseif type(v) == 'string' then
+                      tr = (#v > 0)
+                    else
+                      tr = true
+                    end
+                    if tr then
+                      fr.pc = target
+                    end
+                  end
+                else
+                  fr.pc = code[fr.pc]
+                end
+              else
+                if op <= 37 then
+                  local target = operand()
+                  local v = pop(stack)
+                  if v == V.UNDEF or v == V.NULL then
+                    fr.pc = target
+                  end
+                else
+                  local n = #stack
+                  local b = stack[n]
+                  local a = stack[n - 1]
+                  stack[n] = nil
+                  stack[n - 1] = nil
+                  if type(a) == 'number' and type(b) == 'number' then
+                    stack[#stack + 1] = a + b
+                  else
+                    stack[#stack + 1] = V.add(rt, a, b)
+                  end
+                end
+              end
+            else
+              if op <= 41 then
+                if op <= 40 then
+                  if op <= 39 then
+                    local n = #stack
+                    local b = stack[n]
+                    local a = stack[n - 1]
+                    stack[n] = nil
+                    stack[n - 1] = nil
+                    local na = type(a) == 'number' and a or V.to_number(rt, a)
+                    local nb = type(b) == 'number' and b or V.to_number(rt, b)
+                    stack[#stack + 1] = na - nb
+                  else
+                    local n = #stack
+                    local b = stack[n]
+                    local a = stack[n - 1]
+                    stack[n] = nil
+                    stack[n - 1] = nil
+                    local na = type(a) == 'number' and a or V.to_number(rt, a)
+                    local nb = type(b) == 'number' and b or V.to_number(rt, b)
+                    stack[#stack + 1] = na * nb
+                  end
+                else
+                  local n = #stack
+                  local b = stack[n]
+                  local a = stack[n - 1]
+                  stack[n] = nil
+                  stack[n - 1] = nil
+                  local na = type(a) == 'number' and a or V.to_number(rt, a)
+                  local nb = type(b) == 'number' and b or V.to_number(rt, b)
+                  stack[#stack + 1] = na / nb
+                end
+              else
+                if op <= 42 then
+                  local n = #stack
+                  local b = stack[n]
+                  local a = stack[n - 1]
+                  stack[n] = nil
+                  stack[n - 1] = nil
+                  local na = type(a) == 'number' and a or V.to_number(rt, a)
+                  local nb = type(b) == 'number' and b or V.to_number(rt, b)
+                  stack[#stack + 1] = na % nb
+                else
+                  local n = #stack
+                  local b = stack[n]
+                  local a = stack[n - 1]
+                  stack[n] = nil
+                  stack[n - 1] = nil
+                  local na = type(a) == 'number' and a or V.to_number(rt, a)
+                  local nb = type(b) == 'number' and b or V.to_number(rt, b)
+                  stack[#stack + 1] = na ^ nb
+                end
+              end
+            end
+          end
         end
-        cur = cur.proto
+      else
+        if op <= 65 then
+          if op <= 54 then
+            if op <= 49 then
+              if op <= 46 then
+                if op <= 45 then
+                  if op <= 44 then
+                    local n = #stack
+                    local b = stack[n]
+                    local a = stack[n - 1]
+                    stack[n] = nil
+                    stack[n - 1] = nil
+                    local ta, tb = type(a), type(b)
+                    if (a == b) or (ta == tb and (ta == 'number' or ta == 'string' or ta == 'boolean')) then
+                      stack[#stack + 1] = (a == b) and not (ta == 'number' and a ~= a)
+                    else
+                      stack[#stack + 1] = V.equals(rt, a, b)
+                    end
+                  else
+                    local n = #stack
+                    local b = stack[n]
+                    local a = stack[n - 1]
+                    stack[n] = nil
+                    stack[n - 1] = nil
+                    local ta, tb = type(a), type(b)
+                    if (a == b) or (ta == tb and (ta == 'number' or ta == 'string' or ta == 'boolean')) then
+                      stack[#stack + 1] = not ((a == b) and not (ta == 'number' and a ~= a))
+                    else
+                      stack[#stack + 1] = not V.equals(rt, a, b)
+                    end
+                  end
+                else
+                  local n = #stack
+                  local b = stack[n]
+                  local a = stack[n - 1]
+                  stack[n] = nil
+                  stack[n - 1] = nil
+                  local eq = (a == b) and not (type(a) == 'number' and a ~= a)
+                  stack[#stack + 1] = eq
+                end
+              else
+                if op <= 48 then
+                  if op <= 47 then
+                    local n = #stack
+                    local b = stack[n]
+                    local a = stack[n - 1]
+                    stack[n] = nil
+                    stack[n - 1] = nil
+                    local eq = (a == b) and not (type(a) == 'number' and a ~= a)
+                    stack[#stack + 1] = not eq
+                  else
+                    local n = #stack
+                    local b = stack[n]
+                    local a = stack[n - 1]
+                    stack[n] = nil
+                    stack[n - 1] = nil
+                    if type(a) == 'number' and type(b) == 'number' then
+                      stack[#stack + 1] = a < b
+                    else
+                      stack[#stack + 1] = V.relational(rt, a, b, 'lt')
+                    end
+                  end
+                else
+                  local n = #stack
+                  local b = stack[n]
+                  local a = stack[n - 1]
+                  stack[n] = nil
+                  stack[n - 1] = nil
+                  if type(a) == 'number' and type(b) == 'number' then
+                    stack[#stack + 1] = a <= b
+                  else
+                    stack[#stack + 1] = V.relational(rt, a, b, 'le')
+                  end
+                end
+              end
+            else
+              if op <= 52 then
+                if op <= 51 then
+                  if op <= 50 then
+                    local n = #stack
+                    local b = stack[n]
+                    local a = stack[n - 1]
+                    stack[n] = nil
+                    stack[n - 1] = nil
+                    if type(a) == 'number' and type(b) == 'number' then
+                      stack[#stack + 1] = a > b
+                    else
+                      stack[#stack + 1] = V.relational(rt, a, b, 'gt')
+                    end
+                  else
+                    local n = #stack
+                    local b = stack[n]
+                    local a = stack[n - 1]
+                    stack[n] = nil
+                    stack[n - 1] = nil
+                    if type(a) == 'number' and type(b) == 'number' then
+                      stack[#stack + 1] = a >= b
+                    else
+                      stack[#stack + 1] = V.relational(rt, a, b, 'ge')
+                    end
+                  end
+                else
+                  local b, a = pop(stack), pop(stack)
+                  push(stack, V.band(a, b))
+                end
+              else
+                if op <= 53 then
+                  local b, a = pop(stack), pop(stack)
+                  push(stack, V.bor(a, b))
+                else
+                  local b, a = pop(stack), pop(stack)
+                  push(stack, V.bxor(a, b))
+                end
+              end
+            end
+          else
+            if op <= 60 then
+              if op <= 57 then
+                if op <= 56 then
+                  if op <= 55 then
+                    local b, a = pop(stack), pop(stack)
+                    push(stack, shl(a, b))
+                  else
+                    local b, a = pop(stack), pop(stack)
+                    push(stack, shr(a, b))
+                  end
+                else
+                  local b, a = pop(stack), pop(stack)
+                  push(stack, ushr(a, b))
+                end
+              else
+                if op <= 59 then
+                  if op <= 58 then
+                    local v = stack[#stack]
+                    stack[#stack] = nil
+                    if type(v) == 'number' then
+                      stack[#stack + 1] = -v
+                    else
+                      stack[#stack + 1] = -V.to_number(rt, v)
+                    end
+                  else
+                    local v = stack[#stack]
+                    stack[#stack] = nil
+                    if type(v) == 'number' then
+                      stack[#stack + 1] = v
+                    else
+                      stack[#stack + 1] = V.to_number(rt, v)
+                    end
+                  end
+                else
+                  local v = stack[#stack]
+                  stack[#stack] = nil
+                  local tr
+                  if v == nil or v == UNDEF or v == NULL or v == false then
+                    tr = false
+                  elseif type(v) == 'number' then
+                    tr = (v ~= 0 and v == v)
+                  elseif type(v) == 'string' then
+                    tr = (#v > 0)
+                  else
+                    tr = true
+                  end
+                  stack[#stack + 1] = not tr
+                end
+              end
+            else
+              if op <= 63 then
+                if op <= 62 then
+                  if op <= 61 then
+                    push(stack, V.to_int32(4294967295 - V.to_uint32(pop(stack))))
+                  else
+                    push(stack, V.typeof(pop(stack)))
+                  end
+                else
+                  pop(stack)
+                  push(stack, V.UNDEF)
+                end
+              else
+                if op <= 64 then
+                  local obj = pop(stack)
+                  local key = pop(stack)
+                  if not V.is_object(obj) then
+                    V.throw(rt, V.type_error(rt, "Cannot use 'in' operator"))
+                  end
+                  local k = V.to_key(rt, key)
+                  local cur = obj
+                  local found = false
+                  while cur do
+                    if rawget(cur.props, k) ~= nil then
+                      found = true
+                      break
+                    end
+                    cur = cur.proto
+                  end
+                  push(stack, found)
+                else
+                  local ctor = pop(stack)
+                  local obj = pop(stack)
+                  local ok = false
+                  if V.is_function(ctor) then
+                    local target = rawget(ctor.props, 'prototype')
+                    local cur = V.is_object(obj) and obj.proto or nil
+                    while cur do
+                      if cur == target then
+                        ok = true
+                        break
+                      end
+                      cur = cur.proto
+                    end
+                  end
+                  push(stack, ok)
+                end
+              end
+            end
+          end
+        else
+          if op <= 76 then
+            if op <= 71 then
+              if op <= 68 then
+                if op <= 67 then
+                  if op <= 66 then
+                    V.throw(rt, pop(stack))
+                  else
+                    local target = operand()
+                    fr.handlers[#fr.handlers + 1] = {
+                      catch_pc = target,
+                      depth = #stack,
+                      env = fr.env,
+                    }
+                  end
+                else
+                  fr.handlers[#fr.handlers] = nil
+                end
+              else
+                if op <= 70 then
+                  if op <= 69 then
+                    local idx = operand()
+                    fr.env.vars[consts[idx]] = pop(stack)
+                  else
+                    local obj = pop(stack)
+                    push(stack, V.new_array(rt, V.keys(rt, obj)))
+                  end
+                else
+                  local obj = pop(stack)
+                  push(stack, V.new_array(rt, V.iter_values(rt, obj, 4096)))
+                end
+              end
+            else
+              if op <= 74 then
+                if op <= 73 then
+                  if op <= 72 then
+                    local key = pop(stack)
+                    local obj = pop(stack)
+                    local fn
+                    if
+                      type(obj) == 'table'
+                      and obj.__js_obj
+                      and obj.host == nil
+                      and obj.getters == nil
+                      and not obj.__js_symbol
+                    then
+                      local p = obj.props
+                      if p ~= nil then
+                        fn = rawget(p, key)
+                      end
+                    end
+                    if fn == nil then
+                      fn = V.get(rt, obj, key)
+                    end
+                    stack[#stack + 1] = fn
+                    stack[#stack + 1] = obj
+                  else
+                    fr.env = { vars = {}, parent = fr.env }
+                  end
+                else
+                  fr.env = fr.env.parent or fr.env
+                end
+              else
+                if op <= 75 then
+                  local val = pop(stack)
+                  local name = consts[operand()]
+                  fr.env.vars[name] = val
+                  if op == Op.DECL_CONST then
+                    fr.env.immutable = fr.env.immutable or {}
+                    fr.env.immutable[name] = 'const'
+                  end
+                  push(stack, val)
+                else
+                  local iterable = pop(stack)
+                  local arr = pop(stack)
+                  local vals = V.iter_values(rt, iterable, 4096)
+                  for i = 1, #vals do
+                    V.array_push(arr, vals[i])
+                  end
+                  push(stack, arr)
+                end
+              end
+            end
+          else
+            if op <= 81 then
+              if op <= 79 then
+                if op <= 78 then
+                  if op <= 77 then
+                    local args_arr = pop(stack)
+                    local this = pop(stack)
+                    local callee = pop(stack)
+                    local args = V.iter_values(rt, args_arr, 4096)
+                    local res, pushed = perform_call(state, callee, this, args, false)
+                    if not pushed then
+                      push(stack, res)
+                    end
+                  else
+                    local args_arr = pop(stack)
+                    local callee = pop(stack)
+                    if not V.is_function(callee) then
+                      V.throw(rt, V.type_error(rt, V.to_string(rt, callee) .. ' is not a constructor'))
+                    end
+                    local args = V.iter_values(rt, args_arr, 4096)
+                    local res, pushed = perform_call(state, callee, nil, args, true)
+                    if not pushed then
+                      push(stack, res)
+                    end
+                  end
+                else
+                  local proto = pop(stack)
+                  local obj = pop(stack)
+                  if V.is_object(obj) then
+                    if proto == V.NULL or proto == V.UNDEF then
+                      obj.proto = nil
+                    else
+                      obj.proto = proto
+                    end
+                  end
+                  push(stack, obj)
+                end
+              else
+                local fn = pop(stack)
+                local key = V.to_key(rt, pop(stack))
+                local obj = pop(stack)
+                if V.is_object(obj) then
+                  if op == Op.INIT_GETTER then
+                    obj.getters = obj.getters or {}
+                    obj.getters[key] = fn
+                  else
+                    obj.setters = obj.setters or {}
+                    obj.setters[key] = fn
+                  end
+                end
+                push(stack, obj)
+              end
+            else
+              if op <= 84 then
+                if op <= 83 then
+                  if op <= 82 then
+                    local start = pop(stack)
+                    local src = pop(stack)
+                    local vals = V.iter_values(rt, src, 4096)
+                    local out = V.new_array(rt)
+                    for i = math.floor(V.to_number(rt, start)) + 1, #vals do
+                      V.array_push(out, vals[i])
+                    end
+                    push(stack, out)
+                  else
+                    local src = pop(stack)
+                    local obj = pop(stack)
+                    if V.is_object(src) then
+                      for _, k in ipairs(V.keys(rt, src)) do
+                        V.set(rt, obj, k, V.get(rt, src, k))
+                      end
+                    end
+                    push(stack, obj)
+                  end
+                else
+                  local argc = operand()
+                  local args
+                  local callee, this
+                  if argc < 0 then
+                    local args_arr = pop(stack)
+                    this = pop(stack)
+                    callee = pop(stack)
+                    args = V.iter_values(rt, args_arr, 4096)
+                  else
+                    local n = #stack
+                    callee = stack[n - argc - 1]
+                    this = stack[n - argc]
+                    args = {}
+                    for i = 1, argc do
+                      args[i] = stack[n - argc + i]
+                    end
+                    for i = n, n - argc - 1, -1 do
+                      stack[i] = nil
+                    end
+                  end
+                  local res, pushed = perform_call(state, callee, this, args, false, true)
+                  if not pushed then
+                    push(stack, res)
+                  end
+                end
+              else
+                if op <= 85 then
+                  local receiver = pop(stack)
+                  local key = pop(stack)
+                  local obj = pop(stack)
+                  push(stack, V.get(rt, obj, key, receiver))
+                else
+                  local val = pop(stack)
+                  local name = consts[operand()]
+                  local parent = fr.env.parent or fr.env
+                  parent.vars[name] = val
+                end
+              end
+            end
+          end
+        end
       end
+    else
+      error('unknown opcode ' .. tostring(op))
     end
-    push(stack, ok)
-  elseif op == Op.THROW then
-    V.throw(rt, pop(stack))
-  elseif op == Op.TRY then
-    local target = operand()
-    fr.handlers[#fr.handlers + 1] = {
-      catch_pc = target,
-      depth = #stack,
-      env = fr.env,
-    }
-  elseif op == Op.END_TRY then
-    fr.handlers[#fr.handlers] = nil
-  elseif op == Op.CATCH_STORE then
-    local idx = operand()
-    fr.env.vars[consts[idx]] = pop(stack)
-  elseif op == Op.PUSH_SCOPE then
-    fr.env = { vars = {}, parent = fr.env }
-  elseif op == Op.POP_SCOPE then
-    fr.env = fr.env.parent or fr.env
-  elseif op == Op.ENUM_KEYS then
-    local obj = pop(stack)
-    push(stack, V.new_array(rt, V.keys(rt, obj)))
-  elseif op == Op.ENUM_VALUES then
-    local obj = pop(stack)
-    push(stack, V.new_array(rt, V.iter_values(rt, obj, 4096)))
-  else
-    error('unknown opcode ' .. tostring(op))
+    ran = ran + 1
+    state.steps = state.steps + 1
   end
+  return ran
 end
 
 local function unwind(state)
@@ -684,8 +1196,8 @@ end
 
 function VM.step(state, limit)
   limit = limit or 1000
-  local ran = 0
-  while ran < limit and not state.done do
+  local total = 0
+  while total < limit and not state.done do
     if state.pending ~= nil then
       if not unwind(state) then
         return 'error', state.error
@@ -694,19 +1206,23 @@ function VM.step(state, limit)
     if state.done then
       break
     end
-    local fr = state.frames[#state.frames]
-    local ok, err = pcall(execute, state, fr)
-    ran = ran + 1
-    state.steps = state.steps + 1
+    local before = state.steps
+    local ok, err = pcall(execute, state, limit - total)
     if not ok then
+      local executed = state.steps - before
+      total = total + executed + 1
+      state.steps = state.steps + 1
       if type(err) == 'table' and err.__js_error then
         state.pending = err.value
       else
         state.pending = V.make_error(state.rt, 'Error', tostring(err))
       end
-    end
-    if state.done then
-      break
+    else
+      local n = state.steps - before
+      total = total + n
+      if n == 0 and state.pending == nil and not state.done then
+        break
+      end
     end
   end
   if state.done then
