@@ -176,8 +176,12 @@ function Store.inline(text)
   return props
 end
 
-function Store.new()
+function Store.new(opts)
+  opts = opts or {}
   return {
+    rich = opts.rich == true,
+    max_rules = opts.max_rules or Store.MAX_RULES,
+    decl_parser = opts.decl_parser,
     count = 0,
     rspec = {},
     rorder = {},
@@ -199,6 +203,10 @@ function Store.new()
     attr_val = {},
     dprop = {},
     dval = {},
+    rblock = {},
+    rpseudo = {},
+    blocks = {},
+    block_count = 0,
     by_tag = {},
     by_id = {},
     by_class = {},
@@ -243,6 +251,10 @@ local function abort_sheet(sheet, reason)
   sheet.attr_val = {}
   sheet.dprop = {}
   sheet.dval = {}
+  sheet.rblock = {}
+  sheet.rpseudo = {}
+  sheet.blocks = {}
+  sheet.block_count = 0
   sheet.by_tag = {}
   sheet.by_id = {}
   sheet.by_class = {}
@@ -304,7 +316,7 @@ local function comb_code(c)
 end
 
 local function flatten_selector(sheet, parsed)
-  if parsed.pseudo then
+  if parsed.pseudo and not sheet.rich then
     return nil
   end
   local parts = parsed.parts
@@ -378,8 +390,12 @@ local function flatten_selector(sheet, parsed)
   return start, nparts
 end
 
-local function append_rule(sheet, parsed)
-  if sheet.count >= Store.MAX_RULES then
+local function append_rule(sheet, parsed, block_id)
+  local limit = sheet.max_rules or Store.MAX_RULES
+  if sheet.count >= limit then
+    if sheet.rich then
+      return false
+    end
     abort_sheet(sheet, 'rules')
     return false
   end
@@ -393,6 +409,10 @@ local function append_rule(sheet, parsed)
   sheet.rorder[r] = r
   sheet.rstart[r] = start
   sheet.rn[r] = nparts
+  if sheet.rich then
+    sheet.rblock[r] = block_id
+    sheet.rpseudo[r] = parsed.pseudo
+  end
   local last = parsed.parts[nparts]
   if last.id then
     add_bucket(sheet.by_id, last.id, r)
@@ -478,8 +498,10 @@ parse_into = function(sheet, text, opts, depth)
   local i, n = 1, #text
   local block_vals = {}
   local steps = 0
+  local limit = sheet.max_rules or Store.MAX_RULES
+  local skip = sheet.rich and '[%s}]' or '[%s;}]'
   while i <= n do
-    if sheet.disabled then
+    if sheet.disabled or (sheet.rich and sheet.count >= limit) then
       return
     end
     steps = steps + 1
@@ -490,7 +512,7 @@ parse_into = function(sheet, text, opts, depth)
         return
       end
     end
-    while i <= n and text:sub(i, i):match('[%s;}]') do
+    while i <= n and text:sub(i, i):match(skip) do
       i = i + 1
     end
     if i > n then
@@ -534,12 +556,51 @@ parse_into = function(sheet, text, opts, depth)
       if not brace then
         break
       end
-      local close = text:find('}', brace + 1, true)
-      if not close then
-        break
+      local j, quote, depth = brace + 1, nil, 1
+      while j <= n and depth > 0 do
+        local c = text:sub(j, j)
+        if quote then
+          if c == '\\' then
+            j = j + 1
+          elseif c == quote then
+            quote = nil
+          end
+        elseif c == '"' or c == "'" then
+          quote = c
+        elseif c == '\\' then
+          j = j + 1
+        elseif c == '{' then
+          depth = depth + 1
+        elseif c == '}' then
+          depth = depth - 1
+        end
+        j = j + 1
       end
+      local close = j - 1
       local selectors = text:sub(i, brace - 1)
-      if parse_decls(text:sub(brace + 1, close - 1), block_vals) then
+      if sheet.rich then
+        local decls = sheet.decl_parser and sheet.decl_parser(text:sub(brace + 1, close - 1)) or {}
+        if #decls > 0 then
+          local block_id = nil
+          for _, part in ipairs(Selector.split(selectors) or {}) do
+            if sheet.disabled or sheet.count >= limit then
+              break
+            end
+            local parsed = parse_simple_selector(part) or Selector.parse(part)
+            if parsed then
+              if not block_id then
+                block_id = sheet.block_count + 1
+                sheet.block_count = block_id
+                sheet.blocks[block_id] = decls
+              end
+              append_rule(sheet, parsed, block_id)
+              if sheet.disabled then
+                return
+              end
+            end
+          end
+        end
+      elseif parse_decls(text:sub(brace + 1, close - 1), block_vals) then
         local dstart, dn
         for _, part in ipairs(Selector.split(selectors) or {}) do
           if sheet.disabled then

@@ -95,6 +95,44 @@ local inline_res = CSS.match(inline, CSS.new(), 'span', { style = 'color: red; f
 eq(inline_res.color, 'red', 'inline CSS works without stylesheet rules')
 eq(inline_res['font-size'], '2em', 'inline font size works without stylesheet rules')
 
+local deep = CSS.new()
+CSS.parse(deep, '.lead ~ div p { display: none } .lead ~ p { color: red }')
+local ds = CSS.new_style(deep)
+CSS.match(ds, deep, 'body', {})
+CSS.push(ds, 'body', {})
+CSS.match(ds, deep, 'p', { class = 'lead' })
+CSS.push(ds, 'p', { class = 'lead' })
+CSS.pop(ds)
+for _ = 2, 10 do
+  CSS.match(ds, deep, 'p', {})
+  CSS.push(ds, 'p', {})
+  CSS.pop(ds)
+end
+CSS.match(ds, deep, 'div', {})
+CSS.push(ds, 'div', {})
+r = CSS.match(ds, deep, 'p', {})
+eq(r.display, 'none', 'streaming sibling walk matches an ancestor beyond eight siblings')
+CSS.push(ds, 'p', {})
+CSS.pop(ds)
+CSS.pop(ds)
+r = CSS.match(ds, deep, 'p', {})
+eq(r.color, 'red', 'streaming general sibling selector matches past eight siblings')
+CSS.push(ds, 'p', {})
+CSS.pop(ds)
+CSS.pop(ds)
+CSS.pop(ds)
+eq(ds.depth, 0, 'deep sibling style stack unwinds')
+
+local parent = { type = 'element', tag = 'div', attrs = {}, children = {} }
+for i = 1, 12 do
+  local child = { type = 'element', tag = 'p', attrs = i == 1 and { class = 'lead' } or {}, parent = parent }
+  parent.children[i] = child
+end
+local last = parent.children[12]
+local legacy_sheet = CSS.new()
+CSS.parse(legacy_sheet, '.lead ~ p { display: none }')
+eq(CSS.decls(legacy_sheet, last).display, 'none', 'DOM decl matcher walks all previous siblings')
+
 local overflow = CSS.new()
 overflow.count = CSS.MAX_RULES
 CSS.parse(overflow, '.a { display: none }')

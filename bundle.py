@@ -83,7 +83,8 @@ LAZY_SPECS = {
         'modules': LAZY_WEB,
         'external': [
             ('ui/text', 'Text', 'TEXT'),
-            ('css_selector', 'Selector', 'CSS_SELECTOR'),
+            ('css_store', 'Store', 'CSS_STORE'),
+            ('css_match', 'Match', 'CSS_MATCH'),
             ('url', 'URL', 'URL'),
             ('css_color', 'Color', 'CSS_COLOR'),
             ('async', 'Async', 'ASYNC'),
@@ -282,7 +283,7 @@ def bundle_entry():
         body = rewrite(read(name))
         parts.append(f'local {module_name(name)} = (function()\n{body}\nend)()')
     parts.append(
-        'rawset(_G, \'_INK_SHARED\', { LAZY = LAZY, TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR,'
+        'rawset(_G, \'_INK_SHARED\', { LAZY = LAZY, TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR, CSS_STORE = CSS_STORE, CSS_MATCH = CSS_MATCH,'
         ' CSS_COLOR = CSS_COLOR, URL = URL, ASYNC = ASYNC, TOKENIZER = HTML_TOKENIZER, ENTITIES = HTML_ENTITIES,'
         ' NET = NET, WEB_FILES = WEB_FILES, WEB_CODEC = WEB_CODEC, COOKIES = COOKIES, FONTS = FONTS,'
         ' IMAGE = IMAGE, IMAGE_CHARS = IMAGE_CHARS, IMAGE_BMP_WRITE = IMAGE_BMP_WRITE, STATE = STATE,'

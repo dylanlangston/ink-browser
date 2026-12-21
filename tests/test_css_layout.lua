@@ -389,6 +389,31 @@ local linked_styles = Style.compute_tree(linked_doc, {
 eq(linked_styles[by_id(linked_doc, 'box')].width, '200px', 'linked stylesheet media rule applies')
 check(linked_styles[by_id(linked_doc, 'box')].background_color.r == 1, 'linked stylesheet declarations apply')
 
+local deep_sibling_html = [[
+<html><head><style>
+html,body{margin:0;padding:0}
+.lead ~ p { color: red }
+.lead + p { font-size: 20px }
+p:last-child { text-align: right }
+</style></head><body><div>
+<p class="lead">lead</p><p id="s2">two</p><p>three</p><p>four</p><p>five</p><p>six</p>
+<p>seven</p><p>eight</p><p>nine</p><p>ten</p><p id="tail">tail</p>
+</div></body></html>
+]]
+local deep_doc = load_html(deep_sibling_html)
+local deep_styles = Style.compute_tree(deep_doc)
+local deep_s2 = deep_styles[by_id(deep_doc, 's2')]
+local deep_tail = deep_styles[by_id(deep_doc, 'tail')]
+local deep_third = deep_styles[find_node(deep_doc, function(n)
+  return n.type == 'element' and n.tag == 'p' and n.attrs.id == nil and n.attrs.class == nil
+end)]
+check(deep_tail.color.r > 0.99 and deep_tail.color.g == 0, 'rich sibling selector matches beyond eight siblings')
+eq(deep_s2.font_size, 20, 'rich adjacent sibling selector matches first follower')
+eq(deep_tail.font_size, 16, 'rich adjacent sibling does not match later siblings')
+eq(deep_tail.text_align, 'right', 'rich :last-child matches the final sibling')
+eq(deep_s2.text_align, 'left', 'rich :last-child does not match earlier siblings')
+eq(deep_third.font_size, 16, 'rich third sibling keeps default font size')
+
 local many = {}
 for i = 1, 400 do
   many[i] = '.c' .. i .. '{color:red}'

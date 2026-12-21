@@ -1,5 +1,6 @@
 local Values = dofile('src/css_values.lua')
-local Selector = dofile('src/css_selector.lua')
+local Store = dofile('src/css_store.lua')
+local Match = dofile('src/css_match.lua')
 local Media = dofile('src/css_media.lua')
 local URL = dofile('src/url.lua')
 local Async = dofile('src/async.lua')
@@ -46,122 +47,25 @@ local function trim(s)
   return Values.trim(s)
 end
 
-local function strip_comments(s)
-  local out, at = {}, 1
-  while true do
-    local a = s:find('/*', at, true)
-    if not a then
-      out[#out + 1] = s:sub(at)
-      break
-    end
-    out[#out + 1] = s:sub(at, a - 1)
-    local b = s:find('*/', a + 2, true)
-    if not b then
-      break
-    end
-    at = b + 2
-  end
-  return table.concat(out)
-end
-
-local function parse_into(text, rules, order, opts, level)
-  local i, n = 1, #text
-  while i <= n and #rules < MAX_RULES do
-    while i <= n and text:sub(i, i):match('[%s}]') do
-      i = i + 1
-    end
-    if i > n then
-      break
-    end
-    if text:sub(i, i) == '@' then
-      local j, quote = i + 1, nil
-      while j <= n do
-        local c = text:sub(j, j)
-        if quote then
-          if c == quote then
-            quote = nil
-          end
-        elseif c == '"' or c == "'" then
-          quote = c
-        elseif c == '{' then
-          local prelude = text:sub(i + 1, j - 1)
-          local start = j + 1
-          local depth = 1
-          j = j + 1
-          while j <= n and depth > 0 do
-            local ch = text:sub(j, j)
-            if ch == '{' then
-              depth = depth + 1
-            elseif ch == '}' then
-              depth = depth - 1
-            end
-            j = j + 1
-          end
-          local inner_end = depth == 0 and j - 2 or n
-          if level < 6 and prelude:lower():match('^%s*media%s+') then
-            if Media.matches(prelude:match('^%s*[Mm][Ee][Dd][Ii][Aa]%s+(.*)$'), opts) then
-              order = parse_into(text:sub(start, inner_end), rules, order, opts, level + 1)
-            end
-          end
-          i = j
-          break
-        elseif c == ';' then
-          i = j + 1
-          break
-        end
-        j = j + 1
-      end
-      if j > n then
-        break
-      end
-    else
-      local brace = text:find('{', i, true)
-      if not brace then
-        break
-      end
-      local j, quote, depth = brace + 1, nil, 1
-      while j <= n and depth > 0 do
-        local c = text:sub(j, j)
-        if quote then
-          if c == '\\' then
-            j = j + 1
-          elseif c == quote then
-            quote = nil
-          end
-        elseif c == '"' or c == "'" then
-          quote = c
-        elseif c == '\\' then
-          j = j + 1
-        elseif c == '{' then
-          depth = depth + 1
-        elseif c == '}' then
-          depth = depth - 1
-        end
-        j = j + 1
-      end
-      local close = j - 1
-      local decls = Values.parse_decls(text:sub(brace + 1, close - 1))
-      if #decls > 0 then
-        for _, part in ipairs(Selector.split(text:sub(i, brace - 1))) do
-          if #rules >= MAX_RULES then
-            break
-          end
-          local sel = Selector.parse(part)
-          if sel then
-            order = order + 1
-            rules[#rules + 1] = { sel = sel, decls = decls, order = order }
-          end
-        end
-      end
-      i = close + 1
-    end
-  end
-  return order
+local function new_sheet()
+  local sheet = Store.new({ rich = true, max_rules = MAX_RULES, decl_parser = Values.parse_decls })
+  return sheet
 end
 
 function Style.parse_sheet(text, rules, order, opts)
-  text = strip_comments(tostring(text or ''))
-  return parse_into(text, rules, order, opts, 0)
+  local sheet = new_sheet()
+  Store.parse(sheet, text, opts)
+  if type(rules) == 'table' then
+    for i = 1, sheet.count do
+      rules[#rules + 1] = {
+        order = sheet.rorder[i],
+        spec = sheet.rspec[i],
+        block = sheet.rblock[i],
+        pseudo = sheet.rpseudo[i],
+      }
+    end
+  end
+  return (tonumber(order) or 0) + sheet.count
 end
 
 local function base_style(parent)
@@ -256,76 +160,83 @@ local function base_style(parent)
   return s
 end
 
-local function apply_decls(style, decls, parent)
-  for _, d in ipairs(decls) do
-    local name = d.name:gsub('%-', '_')
-    local value = d.value
-    local lower = trim(value):lower()
-    if lower == 'inherit' and parent then
-      local bside, bprop = name:match('^border_(%a+)_(%a+)$')
-      if bside and style.border[bside] and bprop then
-        style.border[bside][bprop] = parent.border[bside] and parent.border[bside][bprop]
-          or style.border[bside][bprop]
-      elseif parent[name] ~= nil then
-        style[name] = parent[name]
-      end
-    elseif name == 'font_size' then
-      style.font_size = Values.parse_size(value, parent and parent.font_size or 16)
-    elseif name == 'line_height' then
-      style.line_height = value
-    elseif name == 'color' then
-      if lower == 'transparent' then
-        style.color = { r = 0, g = 0, b = 0, a = 0 }
-      else
-        style.color = Values.parse_color(value) or (parent and parent.color)
-      end
-    elseif name == 'font_weight' then
-      style.font_weight = lower
-    elseif name == 'font_style' then
-      style.font_style = lower
-    elseif name == 'font_family' then
-      style.font_family = value
-    elseif name == 'background_color' then
-      if lower == 'transparent' then
-        style.background_color = nil
-      else
-        style.background_color = Values.parse_color(value)
-      end
-    elseif name == 'background_image' then
-      if lower == 'none' then
-        style.background_image = nil
-      else
-        style.background_image = value
-      end
-    elseif name == 'background_repeat' then
-      style.background_repeat = lower
-    elseif name == 'background_attachment' then
-      style.background_attachment = lower
-    elseif name == 'background_position_x' then
-      style.background_position_x = lower
-    elseif name == 'background_position_y' then
-      style.background_position_y = lower
-    elseif name:match('^border_(%a+)_width$') then
-      local side = name:match('^border_(%a+)_width$')
-      if style.border[side] then
-        style.border[side].width = lower
-      end
-    elseif name:match('^border_(%a+)_style$') then
-      local side = name:match('^border_(%a+)_style$')
-      if style.border[side] then
-        style.border[side].style = lower
-      end
-    elseif name:match('^border_(%a+)_color$') then
-      local side = name:match('^border_(%a+)_color$')
-      if style.border[side] then
-        style.border[side].color = lower
-      end
-    elseif name == 'content' then
-      style.content = value:match('^raw:(.*)$')
-    elseif name == 'list_style' then
-      style.list_style = lower
+local function apply_one(style, d, parent)
+  local name = d.name:gsub('%-', '_')
+  local value = d.value
+  local lower = trim(value):lower()
+  if lower == 'inherit' and parent then
+    local bside, bprop = name:match('^border_(%a+)_(%a+)$')
+    if bside and style.border[bside] and bprop then
+      style.border[bside][bprop] = parent.border[bside] and parent.border[bside][bprop]
+        or style.border[bside][bprop]
+    elseif parent[name] ~= nil then
+      style[name] = parent[name]
+    end
+  elseif name == 'font_size' then
+    style.font_size = Values.parse_size(value, parent and parent.font_size or 16)
+  elseif name == 'line_height' then
+    style.line_height = value
+  elseif name == 'color' then
+    if lower == 'transparent' then
+      style.color = { r = 0, g = 0, b = 0, a = 0 }
     else
-      style[name] = lower
+      style.color = Values.parse_color(value) or (parent and parent.color)
+    end
+  elseif name == 'font_weight' then
+    style.font_weight = lower
+  elseif name == 'font_style' then
+    style.font_style = lower
+  elseif name == 'font_family' then
+    style.font_family = value
+  elseif name == 'background_color' then
+    if lower == 'transparent' then
+      style.background_color = nil
+    else
+      style.background_color = Values.parse_color(value)
+    end
+  elseif name == 'background_image' then
+    if lower == 'none' then
+      style.background_image = nil
+    else
+      style.background_image = value
+    end
+  elseif name == 'background_repeat' then
+    style.background_repeat = lower
+  elseif name == 'background_attachment' then
+    style.background_attachment = lower
+  elseif name == 'background_position_x' then
+    style.background_position_x = lower
+  elseif name == 'background_position_y' then
+    style.background_position_y = lower
+  elseif name:match('^border_(%a+)_width$') then
+    local side = name:match('^border_(%a+)_width$')
+    if style.border[side] then
+      style.border[side].width = lower
+    end
+  elseif name:match('^border_(%a+)_style$') then
+    local side = name:match('^border_(%a+)_style$')
+    if style.border[side] then
+      style.border[side].style = lower
+    end
+  elseif name:match('^border_(%a+)_color$') then
+    local side = name:match('^border_(%a+)_color$')
+    if style.border[side] then
+      style.border[side].color = lower
+    end
+  elseif name == 'content' then
+    style.content = value:match('^raw:(.*)$')
+  elseif name == 'list_style' then
+    style.list_style = lower
+  else
+    style[name] = lower
+  end
+end
+
+local function apply_decls(style, decls, parent, important)
+  for i = 1, #decls do
+    local d = decls[i]
+    if (d.important == true) == important then
+      apply_one(style, d, parent)
     end
   end
 end
@@ -338,16 +249,16 @@ end
 
 function Style.compute_tree(doc, opts)
   opts = opts or {}
-  local rules = {}
-  local order = Style.parse_sheet(UA, rules, 0, opts)
+  local sheet = new_sheet()
+  Store.parse(sheet, UA, opts)
   local style_bytes = 0
   local function add_sheet(text)
-    if not text or text == '' or style_bytes >= MAX_STYLE_BYTES then
+    if not text or text == '' or style_bytes >= MAX_STYLE_BYTES or sheet.count >= MAX_RULES then
       return
     end
     text = text:sub(1, MAX_STYLE_BYTES - style_bytes)
     style_bytes = style_bytes + #text
-    order = Style.parse_sheet(text, rules, order, opts)
+    Store.parse(sheet, text, opts)
   end
   local function walk_styles(node)
     if node.type == 'element' and node.tag == 'style' then
@@ -384,68 +295,33 @@ function Style.compute_tree(doc, opts)
   walk_styles(doc)
   local styles = setmetatable({}, { __mode = 'k' })
   local pseudos = setmetatable({}, { __mode = 'k' })
+  local matched = {}
 
   local function compute_for(el, parent_style, pseudo)
     local style = base_style(parent_style)
-    local matches = {}
-    for _, rule in ipairs(rules) do
-      if (rule.sel.pseudo or nil) == pseudo and Selector.match(el, rule.sel, pseudo) then
-        matches[#matches + 1] = { rule = rule, spec = rule.sel.spec, order = rule.order }
+    Match.dom_rules(sheet, el, pseudo, matched)
+    table.sort(matched, function(a, b)
+      local sa, sb = sheet.rspec[a], sheet.rspec[b]
+      if sa ~= sb then
+        return sa < sb
       end
-    end
-    table.sort(matches, function(a, b)
-      if a.spec ~= b.spec then
-        return a.spec < b.spec
-      end
-      return a.order < b.order
+      return sheet.rorder[a] < sheet.rorder[b]
     end)
     local inline = nil
     if not pseudo and el.attrs and el.attrs.style then
       inline = Values.parse_decls(el.attrs.style)
     end
-    for _, m in ipairs(matches) do
-      local normal = {}
-      for _, d in ipairs(m.rule.decls) do
-        if not d.important then
-          normal[#normal + 1] = d
-        end
-      end
-      if #normal > 0 then
-        apply_decls(style, normal, parent_style)
-      end
+    for _, r in ipairs(matched) do
+      apply_decls(style, sheet.blocks[sheet.rblock[r]], parent_style, false)
     end
     if inline then
-      local normal = {}
-      for _, d in ipairs(inline) do
-        if not d.important then
-          normal[#normal + 1] = d
-        end
-      end
-      if #normal > 0 then
-        apply_decls(style, normal, parent_style)
-      end
+      apply_decls(style, inline, parent_style, false)
     end
-    for _, m in ipairs(matches) do
-      local important = {}
-      for _, d in ipairs(m.rule.decls) do
-        if d.important then
-          important[#important + 1] = d
-        end
-      end
-      if #important > 0 then
-        apply_decls(style, important, parent_style)
-      end
+    for _, r in ipairs(matched) do
+      apply_decls(style, sheet.blocks[sheet.rblock[r]], parent_style, true)
     end
     if inline then
-      local important = {}
-      for _, d in ipairs(inline) do
-        if d.important then
-          important[#important + 1] = d
-        end
-      end
-      if #important > 0 then
-        apply_decls(style, important, parent_style)
-      end
+      apply_decls(style, inline, parent_style, true)
     end
     resolve_line_height(style)
     return style

@@ -8,7 +8,6 @@ local P_CHILD = Store.P_CHILD
 local P_DESC = Store.P_DESC
 local P_ADJ = Store.P_ADJ
 local P_SIB = Store.P_SIB
-local MAX_SIBLINGS = 8
 
 local function attr_matches(name, op, val, attrs, id, cls)
   local have
@@ -231,15 +230,6 @@ local function update_siblings(style, parent, tag, id, cls, attrs, first)
     prev = prev,
     parent_depth = parent,
   }
-  local keep = 1
-  local tail = desc
-  while tail.prev and keep < MAX_SIBLINGS do
-    tail = tail.prev
-    keep = keep + 1
-  end
-  if tail.prev then
-    tail.prev = nil
-  end
   style.last_sib[parent] = desc
 end
 
@@ -401,7 +391,7 @@ end
 local function previous_chain(node, parent_depth)
   local list = {}
   local p = node_previous(node)
-  while p and #list < MAX_SIBLINGS do
+  while p do
     list[#list + 1] = p
     p = node_previous(p)
   end
@@ -443,6 +433,133 @@ local function legacy_style(sheet, el)
     style.prev[i] = previous_chain(node, i - 1)
   end
   return style, depth
+end
+
+local function dom_prev(node)
+  local parent = node.parent
+  if not parent then
+    return nil
+  end
+  local prev = nil
+  for _, child in ipairs(parent.children or {}) do
+    if child == node then
+      return prev
+    elseif child.type == 'element' then
+      prev = child
+    end
+  end
+  return nil
+end
+
+local function dom_edge(node, want_last)
+  local parent = node.parent
+  if not parent then
+    return true
+  end
+  local first, last = nil, nil
+  for _, child in ipairs(parent.children or {}) do
+    if child.type == 'element' then
+      first = first or child
+      last = child
+    end
+  end
+  return (want_last and last or first) == node
+end
+
+local function match_dom_compound(sheet, pi, el)
+  local attrs = el.attrs or {}
+  local id = attrs.id or el.id
+  local cls = attrs.class
+  if cls == nil and el.classes and #el.classes > 0 then
+    cls = table.concat(el.classes, ' ')
+  end
+  local mask = sheet.p_pseudo[pi]
+  local first, last = nil, nil
+  if mask and (has_pseudo(mask, 2) or has_pseudo(mask, 4)) then
+    first = dom_edge(el, false)
+    last = dom_edge(el, true)
+  end
+  return match_compound(sheet, pi, el.tag or '', id, cls, attrs, first, last)
+end
+
+local function match_dom_at(sheet, pi, sel_start, el)
+  if not match_dom_compound(sheet, pi, el) then
+    return false
+  end
+  if pi == sel_start then
+    return true
+  end
+  local comb = sheet.p_comb[pi]
+  if comb == P_CHILD then
+    local parent = el.parent
+    return parent ~= nil and parent.type == 'element' and match_dom_at(sheet, pi - 1, sel_start, parent)
+  elseif comb == P_DESC then
+    local parent = el.parent
+    while parent and parent.type == 'element' do
+      if match_dom_at(sheet, pi - 1, sel_start, parent) then
+        return true
+      end
+      parent = parent.parent
+    end
+    return false
+  elseif comb == P_ADJ then
+    local prev = dom_prev(el)
+    return prev ~= nil and match_dom_at(sheet, pi - 1, sel_start, prev)
+  elseif comb == P_SIB then
+    local prev = dom_prev(el)
+    while prev do
+      if match_dom_at(sheet, pi - 1, sel_start, prev) then
+        return true
+      end
+      prev = dom_prev(prev)
+    end
+    return false
+  end
+  return false
+end
+
+function Match.dom_rules(sheet, el, pseudo, out)
+  out = out or {}
+  for i = #out, 1, -1 do
+    out[i] = nil
+  end
+  if not sheet or sheet.disabled or sheet.count == 0 or not el then
+    return out
+  end
+  local gen = sheet.gen + 1
+  sheet.gen = gen
+  local seen = sheet.seen
+  local function consider(list)
+    if not list then
+      return
+    end
+    for i = 1, #list do
+      local r = list[i]
+      if seen[r] ~= gen then
+        seen[r] = gen
+        if sheet.rpseudo[r] == pseudo then
+          local rs = sheet.rstart[r]
+          if match_dom_at(sheet, rs + sheet.rn[r] - 1, rs, el) then
+            out[#out + 1] = r
+          end
+        end
+      end
+    end
+  end
+  consider(sheet.general.all)
+  consider(sheet.by_tag[el.tag])
+  local attrs = el.attrs
+  if attrs then
+    if attrs.id then
+      consider(sheet.by_id[attrs.id])
+    end
+    if attrs.class then
+      for c in attrs.class:gmatch('%S+') do
+        consider(sheet.by_class[c])
+      end
+    end
+  end
+  return out
 end
 
 function Match.decls(sheet, el)
