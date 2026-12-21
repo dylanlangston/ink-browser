@@ -4,6 +4,7 @@ end
 
 -- Built-in JavaScript objects and methods for the Lua VM.
 local V = dofile('src/js/values.lua')
+local Promise = dofile('src/js/promise.lua')
 local UNDEF, NULL = V.UNDEF, V.NULL
 
 local Builtins = {}
@@ -1519,6 +1520,7 @@ function Builtins.install(rt)
     end, 1)
   )
   put(rt.global, 'clearInterval', rt.global.props.clearTimeout)
+  Promise.install(rt)
 end
 
 if package and package.loaded then

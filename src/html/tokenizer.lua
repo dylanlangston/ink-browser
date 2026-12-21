@@ -2,6 +2,7 @@
 local Entities = dofile('src/html/entities.lua')
 local Stream = dofile('src/stream.lua')
 local Async = dofile('src/async.lua')
+local Charset = dofile('src/charset.lua')
 
 local Tokenizer = {}
 
@@ -151,9 +152,10 @@ local function find_tag_end(s, start)
   return nil, 'more'
 end
 
-function Tokenizer.run(ctx, name, h)
+function Tokenizer.run(ctx, name, h, opts)
   local reader = Stream.reader(ctx, name, { chunk = Tokenizer.CHUNK })
   local buf, pos, eof, raw_tag, discard_tag = '', 1, false, nil, false
+  local charset = opts and opts.charset
 
   local function read_more()
     if eof then
@@ -164,6 +166,9 @@ function Tokenizer.run(ctx, name, h)
     if not chunk then
       eof = true
       return false
+    end
+    if charset then
+      chunk = Charset.decode(chunk, charset)
     end
     buf = buf .. chunk
     return true

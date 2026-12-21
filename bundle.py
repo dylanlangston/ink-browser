@@ -12,9 +12,11 @@ ORDER = [
     'image/vp8/modes', 'image/vp8/tokens', 'image/vp8/decoder', 'image/codec',
     'i18n_data/en',
     'data', 'i18n', 'theme',
-    'url', 'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'html/entities', 'html/tokenizer', 'css', 'layout', 'html/parser',
+    'url', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
+    'cookies/parse', 'cookies/store', 'cookies', 'web_storage',
+    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'html/entities', 'html/tokenizer', 'css', 'layout', 'html/parser',
     'css_values', 'css_image', 'css_selector', 'css_style', 'css_inline', 'css_box', 'css_paint', 'css_layout',
-    'js/opcodes', 'js/lexer', 'js/compiler', 'js/values', 'js/builtins', 'js/vm', 'js/dom',
+    'js/opcodes', 'js/lexer', 'js/compiler', 'js/values', 'js/promise', 'web_window', 'web_client', 'web_xhr', 'web_fetch', 'web_js', 'js/builtins', 'js/vm', 'js/dom',
     'qr/tables', 'qr/reedsolomon', 'qr/encode', 'qr/pattern', 'qr/data', 'qr/penalty', 'qr/matrix', 'qr',
     'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'view', 'ui/canvas', 'main',
 ]

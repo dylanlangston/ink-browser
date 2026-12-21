@@ -20,6 +20,7 @@ local Downloads = dofile('src/downloads.lua')
 local LOG = dofile('src/log.lua')
 local I18N = dofile('src/i18n.lua')
 local THEME = dofile('src/theme.lua')
+local Charset = dofile('src/charset.lua')
 
 local Browser = {}
 
@@ -204,6 +205,9 @@ local function cancel_js()
   if page then
     page.cancelled = true
     page.timers = {}
+    if page.cancel_web then
+      pcall(page.cancel_web)
+    end
     S.js_page = nil
   end
   S.js_gate = nil
@@ -363,6 +367,18 @@ local function prepare_js(dom, base, page_gen)
     cancelled = false,
     ready = false,
   }
+  page.schedule = function(fn)
+    pcall(S.ctx.after, S.ctx, 1, function()
+      if page.cancelled or page.gen ~= gen then
+        return
+      end
+      pcall(fn)
+      if page.dom and page.dom.dirty then
+        schedule_rerender(page)
+      end
+      invalidate()
+    end)
+  end
   schedule_timer = function(pg, timer)
     local delay = math.max(0, tonumber(timer.delay) or 0)
     pcall(S.ctx.after, S.ctx, delay, function()
@@ -415,12 +431,15 @@ local function prepare_js(dom, base, page_gen)
       clear_timer = function(id)
         page.timers[tonumber(JSV.to_number(rt, id)) or -1] = nil
       end,
+      schedule = function(fn)
+        page.schedule(fn)
+      end,
     },
     now = now_ms,
     invoke_limit = 200000,
   })
   page.rt = rt
-  DOM.install(rt, dom)
+  DOM.install(rt, dom, { page = page })
   return page
 end
 
@@ -439,7 +458,7 @@ local function fetch_script(url, page_url)
       save = { to = 'files', name = tmp, keep = true, max_bytes = Browser.MAX_SCRIPT_BYTES + 1 },
       timeout_ms = 15000,
     }, function(body, err, headers, nbytes, status, final_url)
-      resolve({ err = err, nbytes = nbytes, final = final_url })
+      resolve({ err = err, nbytes = nbytes, final = final_url, headers = headers })
     end)
   end)
   if Async.cancelled() then
@@ -461,6 +480,10 @@ local function fetch_script(url, page_url)
   end
   local text = read_file(tmp, size)
   remove(tmp)
+  local charset = Charset.from_headers(result.headers)
+  if charset then
+    text = Charset.decode(text, charset)
+  end
   return text
 end
 
@@ -786,9 +809,20 @@ function Browser.load(url, opts)
     S.page_fonts = page_fonts
     local page = nil
     local ran = false
+    local charset = Charset.from_headers(resp_headers)
+    if not charset then
+      pcall(function()
+        local head = S.ctx.files:read(temp, 0, math.min(size, 2048))
+        charset = Charset.sniff(head)
+      end)
+    end
     local scripts = size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp)
     if scripts then
-      local dom = DOM.build(S.ctx, temp, base, { max_nodes = 3500, max_text = 131072 })
+      local dom = DOM.build(S.ctx, temp, base, {
+        max_nodes = 3500,
+        max_text = 131072,
+        charset = charset,
+      })
       if Async.cancelled() or mygen ~= gen then
         return cleanup()
       end
@@ -802,13 +836,19 @@ function Browser.load(url, opts)
       if ran then
         write_file(temp, DOM.serialize(dom))
         page.dom.dirty = false
+        charset = nil
       else
         page.cancelled = true
         S.js_page = nil
         page = nil
       end
     elseif size <= 131072 and needs_rich_layout(temp) then
-      local dom = DOM.build(S.ctx, temp, base, { max_nodes = 3500, max_text = 131072, keep_nbsp = true })
+      local dom = DOM.build(S.ctx, temp, base, {
+        max_nodes = 3500,
+        max_text = 131072,
+        keep_nbsp = true,
+        charset = charset,
+      })
       if Async.cancelled() or mygen ~= gen then
         return cleanup()
       end
@@ -836,6 +876,7 @@ function Browser.load(url, opts)
       max_images = 12,
       adblock = Adblock.enabled(S.settings),
       adblock_settings = S.settings,
+      charset = charset,
     })
     if Async.cancelled() or mygen ~= gen then
       cleanup()

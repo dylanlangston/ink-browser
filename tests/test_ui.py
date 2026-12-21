@@ -2067,6 +2067,138 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertFalse(any('Scripting must be enabled' in t for t in texts), texts)
         self.assertFalse(any('FAIL' == t for t in texts), texts)
 
+    def test_web_storage_local_session_origin_and_relaunch(self):
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-webstorage-'))
+        write_page = (b'<html><head><title>Storage Write</title></head><body><main>'
+                      b'<p id="out">wait</p></main><script>'
+                      b'localStorage.setItem("k", "v1");'
+                      b'sessionStorage.setItem("s", "temp");'
+                      b'document.getElementById("out").textContent = "stored " + localStorage.getItem("k") + "|" + sessionStorage.getItem("s");'
+                      b'</script></body></html>')
+        read_page = (b'<html><head><title>Storage Read</title></head><body><main>'
+                     b'<p id="out">wait</p></main><script>'
+                     b'var l = localStorage.getItem("k"); var s = sessionStorage.getItem("s");'
+                     b'document.getElementById("out").textContent = "read " + l + "|" + String(s);'
+                     b'</script></body></html>')
+        other_page = (b'<html><head><title>Storage Other</title></head><body><main>'
+                      b'<p id="out">wait</p></main><script>'
+                      b'var v = localStorage.getItem("k"); localStorage.setItem("o", "two");'
+                      b'document.getElementById("out").textContent = "other " + String(v);'
+                      b'</script></body></html>')
+        routes = {
+            HOME: (200, write_page, {'content-type': 'text/html'}),
+            'https://other.test/page': (200, other_page, {'content-type': 'text/html'}),
+        }
+        host = Host(ROOT, work, net=router(routes))
+        pump(host)
+        self.assertIn('stored v1|temp', host.texts())
+        self.assertEqual([p.name for p in host.sandbox.glob('*.tmp')], [])
+        self.assertTrue(list(host.sandbox.glob('ls_*_*.dat')), 'localStorage file created')
+        routes[HOME] = (200, read_page, {'content-type': 'text/html'})
+        host2 = Host(ROOT, work, net=router(routes))
+        pump(host2)
+        self.assertIn('read v1|null', host2.texts())
+        self.assertTrue(list(host2.sandbox.glob('ls_*_*.dat')), 'localStorage file present after relaunch')
+        host2.tap(*ADDRESS)
+        host2.type_text('https://other.test/page')
+        pump(host2)
+        self.assertIn('other null', host2.texts())
+        host2.tap(*ADDRESS)
+        host2.type_text(HOME)
+        pump(host2)
+        self.assertIn('read v1|null', host2.texts())
+
+    def test_web_cookies_document_and_request_headers_persist(self):
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-cookies-'))
+        set_page = (b'<html><head><title>Cookie Set</title></head><body><main>'
+                    b'<p id="out">wait</p></main><script>'
+                    b'document.cookie = "theme=dark; Path=/";'
+                    b'document.cookie = "sid=abc; Path=/";'
+                    b'document.getElementById("out").textContent = document.cookie;'
+                    b'</script></body></html>')
+        read_page = (b'<html><head><title>Cookie Read</title></head><body><main>'
+                     b'<p id="out">wait</p></main><script>'
+                     b'document.getElementById("out").textContent = document.cookie;'
+                     b'</script></body></html>')
+        routes = {HOME: (200, set_page, {'content-type': 'text/html'})}
+        seen = []
+        host = Host(ROOT, work, net=header_router(routes, seen))
+        pump(host)
+        texts = host.texts()
+        self.assertTrue(any('theme=dark' in t and 'sid=abc' in t for t in texts), texts)
+        self.assertIsNone(request_header(seen, HOME, 'Cookie'), 'first request has no cookies yet')
+        self.assertTrue((host.sandbox / 'cookies.txt').exists(), 'cookie jar persisted')
+        next_url = 'https://m.wikipedia.com/next'
+        routes[next_url] = (200, read_page, {'content-type': 'text/html'})
+        host.tap(*ADDRESS)
+        host.type_text(next_url)
+        pump(host)
+        cookie = request_header(seen, next_url, 'Cookie') or ''
+        self.assertIn('theme=dark', cookie)
+        self.assertIn('sid=abc', cookie)
+        self.assertTrue(any('theme=dark' in t and 'sid=abc' in t for t in host.texts()), host.texts())
+        routes[HOME] = (200, read_page, {'content-type': 'text/html'})
+        seen.clear()
+        host2 = Host(ROOT, work, net=header_router(routes, seen))
+        pump(host2)
+        cookie = request_header(seen, HOME, 'Cookie') or ''
+        self.assertIn('theme=dark', cookie)
+        self.assertIn('sid=abc', cookie)
+        self.assertTrue(any('theme=dark' in t and 'sid=abc' in t for t in host2.texts()), host2.texts())
+
+    def test_web_cache_etag_304_and_windows1252_charset(self):
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-webcache-'))
+        page = (b'<html><head><title>Cached</title></head><body><main>'
+                b'<p>Caf\xe9 \x80 prices</p></main></body></html>')
+        seen = []
+        state = {'first': True}
+
+        def home(url, headers, method='GET', payload=None):
+            if headers.get('If-None-Match') == '"p1"' and not state['first']:
+                return 304, b'', {'ETag': '"p1"', 'content-type': 'text/html; charset=windows-1252'}
+            state['first'] = False
+            return 200, page, {'ETag': '"p1"', 'content-type': 'text/html; charset=windows-1252'}
+
+        routes = {HOME: home}
+        host = Host(ROOT, work, net=header_router(routes, seen))
+        pump(host)
+        self.assertIn('Café € prices', host.texts())
+        self.assertTrue((host.sandbox / 'httpcache.idx').exists(), 'cache index persisted')
+        self.assertIsNone(request_header(seen, HOME, 'If-None-Match'))
+        host.tap(*RELOAD)
+        pump(host)
+        self.assertEqual(request_header(seen, HOME, 'If-None-Match'), '"p1"')
+        self.assertIn('Café € prices', host.texts())
+        seen.clear()
+        host2 = Host(ROOT, work, net=header_router(routes, seen))
+        pump(host2)
+        self.assertEqual(request_header(seen, HOME, 'If-None-Match'), '"p1"')
+        self.assertIn('Café € prices', host2.texts())
+
+    def test_web_xhr_and_fetch_async(self):
+        page = (b'<html><head><title>Async Web</title></head><body><main>'
+                b'<p id="x">wait</p><p id="f">wait</p><p id="e">wait</p></main><script>'
+                b'var x = new XMLHttpRequest();'
+                b'x.open("GET", "/data", true);'
+                b'x.onload = function () { document.getElementById("x").textContent = "xhr " + x.status + " " + x.responseText + " " + x.getResponseHeader("X-Test"); };'
+                b'x.send();'
+                b'fetch("/json").then(function (r) { return r.text(); }).then(function (t) { document.getElementById("f").textContent = "fetch " + t; });'
+                b'fetch("/missing").catch(function () { document.getElementById("e").textContent = "fetch err"; });'
+                b'</script></body></html>')
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/data': (200, b'data-ok', {'content-type': 'text/plain', 'X-Test': 'yes'}),
+            'https://m.wikipedia.com/json': (200, b'fetch-ok', {'content-type': 'text/plain'}),
+            'https://m.wikipedia.com/missing': (404, b'not found', {'content-type': 'text/plain'}),
+        }
+        host = boot(router(routes))
+        pump(host, 1000)
+        texts = host.texts()
+        self.assertTrue(any('xhr 200 data-ok yes' in t for t in texts), texts)
+        self.assertTrue(any('fetch fetch-ok' in t for t in texts), texts)
+        self.assertTrue(any('fetch err' in t for t in texts), texts)
+        self.assertEqual(len([c for c in kinds(host, 'text') if b'wait' in c[3]]), 0, 'all async placeholders replaced')
+
 
 class PackageDataTest(unittest.TestCase):
     def test_data_section_carries_all_locale_catalogs(self):

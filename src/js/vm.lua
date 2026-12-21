@@ -621,6 +621,7 @@ function VM.new(opts)
     max_steps = opts.max_steps or 100000,
     invoke_limit = opts.invoke_limit or 100000,
   }
+  rt.schedule = opts.schedule or rt.hooks.schedule
   Builtins.install(rt)
   rt.global_env = { vars = rt.global.props, is_global = true }
   rt.call = function(fn, this, args, construct)

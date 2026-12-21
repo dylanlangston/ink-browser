@@ -6,6 +6,7 @@ local Adblock = dofile('src/adblock.lua')
 local Stream = dofile('src/stream.lua')
 local Async = dofile('src/async.lua')
 local LOG = dofile('src/log.lua')
+local Charset = dofile('src/charset.lua')
 
 local Parser = {}
 
@@ -170,7 +171,7 @@ local function class_list(attrs)
   return list, set
 end
 
-local function prescan(ctx, filename, sheet)
+local function prescan(ctx, filename, sheet, charset)
   local reader = Stream.reader(ctx, filename, { chunk = 32768 })
   local buf, has_main = '', false
   local in_style, style_parts, style_len = false, {}, 0
@@ -179,6 +180,9 @@ local function prescan(ctx, filename, sheet)
     local chunk = reader:read(32768)
     if not chunk then
       break
+    end
+    if charset then
+      chunk = Charset.decode(chunk, charset)
     end
     buf = buf .. chunk
     while true do
@@ -242,7 +246,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
   opts = opts or {}
   local adblock = opts.adblock ~= false
   local sheet = CSS.new()
-  local found_main = prescan(ctx, filename, sheet)
+  local found_main = prescan(ctx, filename, sheet, opts and opts.charset)
   local only_main = opts.main_only ~= false and found_main
   local in_main, after_main = not only_main, false
   local stack = {}
@@ -888,7 +892,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     close_tag(tag)
   end
 
-  Tokenizer.run(ctx, filename, handlers)
+  Tokenizer.run(ctx, filename, handlers, opts)
   while #stack > 0 do
     local entry = table.remove(stack)
     finish_entry(entry)

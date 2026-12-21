@@ -3,6 +3,7 @@ local Tokenizer = dofile('src/html/tokenizer.lua')
 local URL = dofile('src/url.lua')
 local Entities = dofile('src/html/entities.lua')
 local V = dofile('src/js/values.lua')
+local WebJS = dofile('src/web_js.lua')
 local HTML_VOID = {
   area = true,
   base = true,
@@ -310,6 +311,7 @@ function DOM.build(ctx, filename, base, opts)
   local max_nodes = opts.max_nodes or MAX_NODES
   local root = new_node('document')
   root.base = base
+  root.ctx = ctx
   root.parent = nil
   local stack = { root }
   local nodes, text_bytes, script_bytes = 1, 0, 0
@@ -543,7 +545,7 @@ local function style_text(map)
   return table.concat(parts, '; ')
 end
 
-function DOM.install(rt, doc)
+function DOM.install(rt, doc, install_opts)
   local methods = {}
   local wrappers = setmetatable({}, { __mode = 'k' })
   local style_objects = setmetatable({}, { __mode = 'k' })
@@ -2219,6 +2221,7 @@ function DOM.install(rt, doc)
   doc.js_root = docjs
   doc.wrap = wrap
   doc.mark_dirty = mark_dirty
+  WebJS.install(rt, doc, doc.ctx or (install_opts and install_opts.ctx), install_opts)
   return docjs
 end
 

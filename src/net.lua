@@ -1,6 +1,9 @@
 -- HTTP client over ctx.net: headers, redirects, saved files and cancellation.
 local URL = dofile('src/url.lua')
 local LOG = dofile('src/log.lua')
+local Cookies = dofile('src/cookies.lua')
+local Cache = dofile('src/http_cache.lua')
+local Charset = dofile('src/charset.lua')
 
 local Net = {}
 
@@ -91,6 +94,12 @@ function Net.get(ctx, url, opts, cb)
     headers['Authorization'] = auth
   end
   local fixed_ua = opts.headers ~= nil and Net.header(opts.headers, 'User-Agent') ~= nil
+  local fixed_cookie = opts.headers ~= nil and Net.header(opts.headers, 'Cookie') ~= nil
+  local fixed_cond = opts.headers ~= nil
+    and (
+      Net.header(opts.headers, 'If-None-Match') ~= nil
+      or Net.header(opts.headers, 'If-Modified-Since') ~= nil
+    )
   local settled, hops, cancelled, job, busies = false, 0, false, nil, 0
   local method, payload = opts.method, opts.body
   local final_url = url
@@ -112,6 +121,9 @@ function Net.get(ctx, url, opts, cb)
     if not resp then
       LOG.error('net', 'no response ' .. target)
       return done(nil, 'network')
+    end
+    if resp.headers then
+      pcall(Cookies.capture, ctx, target, resp.headers)
     end
     if resp.ok == false then
       LOG.warn('net', 'failed ' .. target .. ' ' .. tostring(resp.err))
@@ -149,13 +161,49 @@ function Net.get(ctx, url, opts, cb)
       LOG.warn('net', 'http ' .. st .. ' ' .. target)
       return done(nil, 'http_' .. st)
     end
+    local get_request = method == nil or method == 'GET'
+    if st == 304 and get_request and opts.cache ~= false then
+      local entry = Cache.lookup(ctx, target)
+      if entry then
+        Cache.refresh(ctx, entry, resp.headers)
+        local rbody, rerr, rheaders, rbytes, rstatus = Cache.replay(ctx, entry, opts.save)
+        if rerr then
+          return done(nil, rerr, rheaders, rbytes or entry.size, rstatus or 200)
+        end
+        if not opts.save and type(rbody) == 'string' then
+          local charset = Charset.from_headers(rheaders)
+          if charset then
+            rbody = Charset.decode(rbody, charset)
+          end
+        end
+        return done(rbody, nil, rheaders, rbytes, rstatus)
+      end
+    end
     if opts.save then
       if resp.saved == false then
         return done(nil, 'io_error')
       end
+      if get_request and st == 200 and opts.cache ~= false and opts.save.to ~= 'storage' then
+        local reader = ctx.files
+        local size = 0
+        pcall(function()
+          size = tonumber(reader:size(opts.save.name) or 0)
+        end)
+        if size > 0 and size <= Cache.MAX_ENTRY_BYTES then
+          pcall(Cache.store, ctx, target, resp.headers, st, opts.save.name, size, true)
+        end
+      end
       return saved_file(ctx, opts.save, resp.headers, st, done)
     end
-    done(resp.body or '', nil, resp.headers, resp.bytes, st)
+    local body = resp.body or ''
+    if get_request and st == 200 and opts.cache ~= false and type(body) == 'string' then
+      pcall(Cache.store, ctx, target, resp.headers, st, body, #body, false)
+      local charset = Charset.from_headers(resp.headers)
+      if charset then
+        body = Charset.decode(body, charset)
+      end
+    end
+    done(body, nil, resp.headers, resp.bytes, st)
   end
   send = function(target)
     if settled or cancelled then
@@ -165,6 +213,22 @@ function Net.get(ctx, url, opts, cb)
       local ok_ua, ua = pcall(opts.user_agent_for, target)
       if ok_ua and ua then
         headers['User-Agent'] = ua
+      end
+    end
+    if not fixed_cookie and opts.cookies ~= false then
+      local cookie = Cookies.header(ctx, target)
+      headers['Cookie'] = cookie
+    end
+    if not fixed_cond then
+      headers['If-None-Match'] = nil
+      headers['If-Modified-Since'] = nil
+      if method == nil or method == 'GET' then
+        if opts.cache ~= false then
+          local cond = Cache.conditional_headers(ctx, target)
+          for k, v in pairs(cond or {}) do
+            headers[k] = v
+          end
+        end
       end
     end
     local req = { url = target, headers = headers, timeout_ms = opts.timeout_ms or 30000 }
