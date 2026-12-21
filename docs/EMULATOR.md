@@ -136,8 +136,8 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 952,000 B package (744,303 B streamed code in 14 files:
-  244,021 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG + 55,796 B
+  sleeps. The current 953,120 B package (745,415 B streamed code in 14 files:
+  245,133 B entry + 180,359 B lazy JS core + 112,707 B lazy CSS/SVG + 55,796 B
   lazy codec + 28,762 B lazy UI/QR + 23,823 B lazy JS extras + 22,719 B lazy
   DOM traversal + 19,831 B lazy DOM forms + 19,757 B lazy web APIs + 10,579 B
   lazy DOM selectors + 8,866 B lazy DOM events + 8,364 B lazy DOM document
@@ -190,7 +190,7 @@ On the Licorice 26121904 emulator with the network agent:
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
   With linked CSS enabled and idle scripted DOM released before streaming
-  layout, the refreshed 952,000 B package ran the live HN script, laid out the
+  layout, the refreshed 953,120 B package ran the live HN script, laid out the
   front page and the 1,555-line comments thread (`news.css`, 7,456 bytes)
   without OOM, with lazy module deferral, local DOM bridges and GC around
   script compile/run keeping the scripted thread within heap. DuckDuckGo Lite fetched its external stylesheet and rendered 106-line

@@ -12,6 +12,127 @@ local LARGE_GAP = 6
 local MAX_IMAGE_W = 400
 local MAX_IMAGE_H = 280
 
+local LINE_FIELDS = {
+  'kind',
+  'text',
+  'x',
+  'w',
+  'y',
+  'h',
+  'font',
+  'line_height',
+  'links',
+  'runs',
+  'block',
+  'bg',
+  'rec',
+  'field',
+  'button',
+}
+local LINK_FIELDS = { 'x', 'w', 'href', 'download', 'submit', 'underline' }
+
+local function field_meta(names)
+  local index = {}
+  for i, name in ipairs(names) do
+    index[name] = i
+  end
+  return {
+    __index = function(t, key)
+      local i = index[key]
+      if i then
+        return rawget(t, i)
+      end
+    end,
+    __newindex = function(t, key, value)
+      local i = index[key]
+      if i then
+        rawset(t, i, value)
+      else
+        rawset(t, key, value)
+      end
+    end,
+  }
+end
+
+local LINE_MT = field_meta(LINE_FIELDS)
+local LINK_MT = field_meta(LINK_FIELDS)
+local TEXT_FIELDS = { 'text', 'x', 'w', 'y', 'h', 'font', 'line_height', 'bg' }
+local TEXT_INDEX = {}
+for i, name in ipairs(TEXT_FIELDS) do
+  TEXT_INDEX[name] = i
+end
+local TEXT_MT = {
+  __index = function(t, key)
+    if key == 'kind' then
+      return 'text'
+    end
+    local i = TEXT_INDEX[key]
+    if i then
+      return rawget(t, i)
+    end
+    return rawget(t, key)
+  end,
+  __newindex = function(t, key, value)
+    local i = TEXT_INDEX[key]
+    if i then
+      rawset(t, i, value)
+    else
+      rawset(t, key, value)
+    end
+  end,
+}
+
+local function make_text_line(text, x, w, y, h, font, line_height, links, runs, bg)
+  local line = setmetatable({ text, x, w, y, h, font, line_height, bg }, TEXT_MT)
+  if links then
+    rawset(line, 'links', links)
+  end
+  if runs then
+    rawset(line, 'runs', runs)
+  end
+  return line
+end
+
+local function make_line(
+  kind,
+  text,
+  x,
+  w,
+  y,
+  h,
+  font,
+  line_height,
+  links,
+  runs,
+  block,
+  bg,
+  rec,
+  field,
+  button
+)
+  return setmetatable({
+    kind,
+    text,
+    x,
+    w,
+    y,
+    h,
+    font,
+    line_height,
+    links,
+    runs,
+    block,
+    bg,
+    rec,
+    field,
+    button,
+  }, LINE_MT)
+end
+
+local function make_link(x, w, href, download, submit, underline)
+  return setmetatable({ x, w, href, download, submit, underline }, LINK_MT)
+end
+
 local BEFORE = {
   p = 8,
   h1 = 18,
@@ -256,14 +377,7 @@ function Layout:flush_line()
     local seg_x = at
     if seg.href or seg.submit then
       links = links or {}
-      links[#links + 1] = {
-        x = at,
-        w = seg.w,
-        href = seg.href,
-        download = seg.download,
-        submit = seg.submit,
-        underline = seg.underline,
-      }
+      links[#links + 1] = make_link(at, seg.w, seg.href, seg.download, seg.submit, seg.underline)
     end
     local run_at = seg_x
     for _, run in ipairs(seg.runs or {}) do
@@ -303,20 +417,18 @@ function Layout:flush_line()
     line_runs_out = nil
   end
   block.first = false
-  self.lines[#self.lines + 1] = {
-    kind = 'text',
-    text = text,
-    x = x,
-    w = self.width,
-    y = self.y,
-    h = step,
-    font = line_font,
-    line_height = math.max(lh, max_lh),
-    links = links,
-    runs = line_runs_out,
-    block = block.kind,
-    bg = block.bg,
-  }
+  self.lines[#self.lines + 1] = make_text_line(
+    text,
+    x,
+    self.width,
+    self.y,
+    step,
+    line_font,
+    math.max(lh, max_lh),
+    links,
+    line_runs_out,
+    block.bg
+  )
   self.y = self.y + step
   self.segs = {}
   self.width = 0
@@ -462,7 +574,7 @@ function Layout:image(rec)
   self.images[#self.images + 1] = rec
   rec.index = #self.images
   self.lines[#self.lines + 1] =
-    { kind = 'image', y = self.y, h = h + 12, rec = rec, x = bx, w = w, bg = block.bg }
+    make_line('image', nil, bx, w, self.y, h + 12, nil, nil, nil, nil, nil, block.bg, rec)
   self.y = self.y + h + 12
   self.pending_space = false
   self.after_break = true
@@ -520,7 +632,7 @@ function Layout:field(field)
   local h = 44
   field.box = { x = x, y = self.y, w = w, h = h }
   self.lines[#self.lines + 1] =
-    { kind = 'field', y = self.y, h = h + 12, field = field, x = x, w = w, bg = block.bg }
+    make_line('field', nil, x, w, self.y, h + 12, nil, nil, nil, nil, nil, block.bg, nil, field)
   self.y = self.y + h + 12
   self.pending_space = false
   block.first = false
@@ -551,16 +663,8 @@ function Layout:button(rec)
     last.w = fw
     local bx = last.field.box.x + fw + gap
     rec.box = { x = bx, y = last.field.box.y, w = button_w, h = last.field.box.h }
-    self.lines[#self.lines + 1] = {
-      kind = 'button',
-      y = last.y,
-      h = last.h,
-      x = bx,
-      w = button_w,
-      button = rec,
-      rec = rec,
-      bg = block.bg,
-    }
+    self.lines[#self.lines + 1] =
+      make_line('button', nil, bx, button_w, last.y, last.h, nil, nil, nil, nil, nil, block.bg, rec, nil, rec)
     self.pending_space = false
     block.first = false
     return
@@ -568,16 +672,8 @@ function Layout:button(rec)
   local x = self.margin + block.indent
   local h = 40
   rec.box = { x = x, y = self.y, w = bw, h = h }
-  self.lines[#self.lines + 1] = {
-    kind = 'button',
-    y = self.y,
-    h = h + 10,
-    x = x,
-    w = bw,
-    button = rec,
-    rec = rec,
-    bg = block.bg,
-  }
+  self.lines[#self.lines + 1] =
+    make_line('button', nil, x, bw, self.y, h + 10, nil, nil, nil, nil, nil, block.bg, rec, nil, rec)
   self.y = self.y + h + 10
   self.pending_space = false
   block.first = false
@@ -593,15 +689,8 @@ function Layout:placeholder(text, key, source)
   local w = self.screen_w - self.margin - x
   local h = 40
   local rec = { text = text, key = key, source = source, box = { x = x, y = self.y, w = w, h = h } }
-  self.lines[#self.lines + 1] = {
-    kind = 'placeholder',
-    y = self.y,
-    h = h + 10,
-    rec = rec,
-    x = x,
-    w = w,
-    bg = block.bg,
-  }
+  self.lines[#self.lines + 1] =
+    make_line('placeholder', nil, x, w, self.y, h + 10, nil, nil, nil, nil, nil, block.bg, rec)
   self.y = self.y + h + 10
   self.pending_space = false
   block.first = false
@@ -611,14 +700,20 @@ function Layout:rule()
   if self.block then
     self:flush_line()
   end
-  self.lines[#self.lines + 1] = {
-    kind = 'rule',
-    y = self.y + 6,
-    h = 12,
-    x = self.margin,
-    w = self.inner,
-    bg = self.block and self.block.bg,
-  }
+  self.lines[#self.lines + 1] = make_line(
+    'rule',
+    nil,
+    self.margin,
+    self.inner,
+    self.y + 6,
+    12,
+    nil,
+    nil,
+    nil,
+    nil,
+    nil,
+    self.block and self.block.bg
+  )
   self.y = self.y + 18
   self.pending_space = false
 end

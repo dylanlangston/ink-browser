@@ -24,6 +24,8 @@ for _, line in ipairs(L.lines) do
 end
 eq(L.lines[1].text, 'hello world foo', 'wrap breaks on spaces')
 eq(L.lines[2].text, 'bar baz qux', 'second line has remaining words')
+check(rawget(L.lines[1], 'text') == nil, 'text line uses compact array slots')
+eq(L.lines[1].kind, 'text', 'compact text line reports kind')
 
 local A = Layout.new(fonts, { width = 480 })
 A:begin_block('p', { align = 'center' }, 1)
@@ -45,6 +47,7 @@ eq(line.links[1].href, 'https://example.org/a', 'link href recorded')
 eq(line.links[1].x, 16, 'link span starts at line x')
 eq(line.links[1].w, 40, 'link span width measured')
 check(line.links[1].download == nil, 'normal link has no download attribute')
+check(rawget(line.links[1], 'href') == nil, 'link span uses compact array slots')
 
 local D = Layout.new(fonts, { width = 480 })
 D:begin_block('p', {}, 1)
