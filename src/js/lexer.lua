@@ -58,33 +58,12 @@ local REGEX_AFTER_KW = {
   ['do'] = true,
 }
 
-local PUNC4 = { '>>>=' }
-local PUNC3 = { '===', '!==', '>>>', '<<=', '>>=', '**=', '...' }
-local PUNC2 = {
-  '==',
-  '!=',
-  '<=',
-  '>=',
-  '&&',
-  '||',
-  '++',
-  '--',
-  '+=',
-  '-=',
-  '*=',
-  '/=',
-  '%=',
-  '&=',
-  '|=',
-  '^=',
-  '<<',
-  '>>',
-  '**',
-  '=>',
-  '??',
-  '?.',
-}
 local PUNC1 = '+-*/%=<>!&|^~?:.,;()[]{}'
+local SINGLE_PUNC = {}
+for i = 1, #PUNC1 do
+  local b = PUNC1:byte(i)
+  SINGLE_PUNC[b] = PUNC1:sub(i, i)
+end
 
 local function utf8_char(cp)
   if cp < 0 or cp > 0x10FFFF or (cp >= 0xD800 and cp <= 0xDFFF) then
@@ -106,16 +85,32 @@ local function utf8_char(cp)
 end
 Lexer.utf8_char = utf8_char
 
-local function is_ident_start(b)
-  return b and ((b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 95 or b == 36 or b >= 128)
+local IDENT_START = {}
+for b = 65, 90 do
+  IDENT_START[b] = true
 end
-
-local function is_ident_part(b)
-  return b and (is_ident_start(b) or (b >= 48 and b <= 57))
+for b = 97, 122 do
+  IDENT_START[b] = true
 end
-
-local function is_space(b)
-  return b == 32 or b == 9 or b == 10 or b == 13 or b == 11 or b == 12 or b == 160
+IDENT_START[95] = true
+IDENT_START[36] = true
+for b = 128, 255 do
+  IDENT_START[b] = true
+end
+local IDENT_PART = {}
+IDENT_PART[36] = true
+for b = 48, 57 do
+  IDENT_PART[b] = true
+end
+for b = 65, 90 do
+  IDENT_PART[b] = true
+end
+IDENT_PART[95] = true
+for b = 97, 122 do
+  IDENT_PART[b] = true
+end
+for b = 128, 255 do
+  IDENT_PART[b] = true
 end
 
 function Lexer.new(src)
@@ -137,64 +132,93 @@ end
 
 function Lexer:skip_space()
   local s, n = self.src, self.len
-  while self.pos <= n do
-    local b = s:byte(self.pos)
-    if is_space(b) then
+  local pos, line = self.pos, self.line
+  while pos <= n do
+    local b = s:byte(pos)
+    if b == 32 or b == 9 or b == 10 or b == 13 or b == 11 or b == 12 or b == 160 then
       if b == 10 then
-        self.line = self.line + 1
+        line = line + 1
       end
-      self.pos = self.pos + 1
-    elseif b == 47 and s:byte(self.pos + 1) == 47 then
-      local nl = s:find('\n', self.pos + 2, true)
-      self.pos = nl or (n + 1)
-    elseif b == 47 and s:byte(self.pos + 1) == 42 then
-      local close = s:find('*/', self.pos + 2, true)
-      if not close then
-        self:fail('unterminated comment')
+      pos = pos + 1
+    elseif b == 47 then
+      local b2 = s:byte(pos + 1)
+      if b2 == 47 then
+        pos = s:find('\n', pos + 2, true) or (n + 1)
+      elseif b2 == 42 then
+        local close = s:find('*/', pos + 2, true)
+        if not close then
+          self.pos, self.line = pos, line
+          self:fail('unterminated comment')
+        end
+        for _ in s:sub(pos, close):gmatch('\n') do
+          line = line + 1
+        end
+        pos = close + 2
+      else
+        break
       end
-      for _ in s:sub(self.pos, close):gmatch('\n') do
-        self.line = self.line + 1
-      end
-      self.pos = close + 2
     else
       break
     end
   end
+  self.pos, self.line = pos, line
 end
 
 local function scan_string(self)
-  local s, quote = self.src, self.src:sub(self.pos, self.pos)
-  local i = self.pos + 1
-  local out = {}
-  while i <= self.len do
-    local c = s:sub(i, i)
-    if c == quote then
+  local s, n = self.src, self.len
+  local start = self.pos
+  local quote = s:byte(start)
+  local i = start + 1
+  local chunk = i
+  local out
+  while i <= n do
+    local b = s:byte(i)
+    if b == quote then
+      if not out then
+        self.pos = i + 1
+        return s:sub(chunk, i - 1)
+      end
+      if i > chunk then
+        out[#out + 1] = s:sub(chunk, i - 1)
+      end
       self.pos = i + 1
       return table.concat(out)
-    elseif c == '\n' or c == '\r' then
+    elseif b == 10 or b == 13 then
       self:fail('newline in string')
-    elseif c == '\\' then
+    elseif b == 92 then
+      if not out then
+        out = {}
+      end
+      if i > chunk then
+        out[#out + 1] = s:sub(chunk, i - 1)
+      end
       i = i + 1
-      local e = s:sub(i, i)
-      if e == 'n' then
+      local e = s:byte(i)
+      if e == 110 then
         out[#out + 1] = '\n'
-      elseif e == 'r' then
+        i = i + 1
+      elseif e == 114 then
         out[#out + 1] = '\r'
-      elseif e == 't' then
+        i = i + 1
+      elseif e == 116 then
         out[#out + 1] = '\t'
-      elseif e == 'b' then
+        i = i + 1
+      elseif e == 98 then
         out[#out + 1] = '\b'
-      elseif e == 'f' then
+        i = i + 1
+      elseif e == 102 then
         out[#out + 1] = '\f'
-      elseif e == 'v' then
+        i = i + 1
+      elseif e == 118 then
         out[#out + 1] = '\v'
-      elseif e >= '0' and e <= '7' then
-        local digits = e
+        i = i + 1
+      elseif e and e >= 48 and e <= 55 then
+        local digits = s:sub(i, i)
         local j = i + 1
         while #digits < 3 do
-          local d = s:sub(j, j)
-          if d >= '0' and d <= '7' then
-            digits = digits .. d
+          local d = s:byte(j)
+          if d and d >= 48 and d <= 55 then
+            digits = digits .. s:sub(j, j)
             j = j + 1
           else
             break
@@ -205,23 +229,25 @@ local function scan_string(self)
           code = code % 256
         end
         out[#out + 1] = string.char(code)
-        i = i + #digits - 1
-      elseif e == '\n' then
+        i = i + #digits
+      elseif e == 10 then
         self.line = self.line + 1
-      elseif e == '\r' then
-        if s:sub(i + 1, i + 1) == '\n' then
+        i = i + 1
+      elseif e == 13 then
+        if s:byte(i + 1) == 10 then
           i = i + 1
         end
         self.line = self.line + 1
-      elseif e == 'x' then
+        i = i + 1
+      elseif e == 120 then
         local hex = s:sub(i + 1, i + 2)
         if not hex:match('^%x%x$') then
           self:fail('bad hex escape')
         end
         out[#out + 1] = string.char(tonumber(hex, 16))
-        i = i + 2
-      elseif e == 'u' then
-        if s:sub(i + 1, i + 1) == '{' then
+        i = i + 3
+      elseif e == 117 then
+        if s:byte(i + 1) == 123 then
           local close = s:find('}', i + 2, true)
           if not close then
             self:fail('bad unicode escape')
@@ -231,21 +257,23 @@ local function scan_string(self)
             self:fail('bad unicode escape')
           end
           out[#out + 1] = utf8_char(cp)
-          i = close
+          i = close + 1
         else
           local hex = s:sub(i + 1, i + 4)
           if not hex:match('^%x%x%x%x$') then
             self:fail('bad unicode escape')
           end
           out[#out + 1] = utf8_char(tonumber(hex, 16))
-          i = i + 4
+          i = i + 5
         end
       else
-        out[#out + 1] = e
+        if e then
+          out[#out + 1] = string.char(e)
+        end
+        i = i + 1
       end
-      i = i + 1
+      chunk = i
     else
-      out[#out + 1] = c
       i = i + 1
     end
   end
@@ -310,29 +338,36 @@ local function append_escape(out, self, i)
 end
 
 local function scan_regex(self)
-  local s = self.src
-  local i, in_class, out = self.pos + 1, false, {}
-  while i <= self.len do
-    local c = s:sub(i, i)
-    if c == '\n' or c == '\r' then
+  local s, n = self.src, self.len
+  local i = self.pos + 1
+  local chunk = i
+  local in_class = false
+  local out = {}
+  while i <= n do
+    local b = s:byte(i)
+    if b == 10 or b == 13 then
       self:fail('unterminated regexp')
-    elseif c == '\\' then
-      out[#out + 1] = c .. s:sub(i + 1, i + 1)
+    elseif b == 92 then
+      if i > chunk then
+        out[#out + 1] = s:sub(chunk, i - 1)
+      end
+      out[#out + 1] = s:sub(i, i + 1)
       i = i + 2
-    elseif c == '[' then
+      chunk = i
+    elseif b == 91 then
       in_class = true
-      out[#out + 1] = c
       i = i + 1
-    elseif c == ']' then
+    elseif b == 93 then
       in_class = false
-      out[#out + 1] = c
       i = i + 1
-    elseif c == '/' and not in_class then
+    elseif b == 47 and not in_class then
+      if i > chunk then
+        out[#out + 1] = s:sub(chunk, i - 1)
+      end
       local flags = s:match('^[%a]*', i + 1)
       self.pos = i + 1 + #flags
       return table.concat(out), flags
     else
-      out[#out + 1] = c
       i = i + 1
     end
   end
@@ -370,103 +405,240 @@ end
 
 function Lexer:next()
   self:skip_space()
-  if self.pos > self.len then
+  local pos = self.pos
+  local s, n = self.src, self.len
+  if pos > n then
     self.type, self.value, self.flags = 'eof', nil, nil
     return self.type
   end
-  local s = self.src
-  local b = s:byte(self.pos)
-  local prev_type, prev_value, regex_ok = self.type, self.value, self.regex_ok
-  local function finish(kind, value, flags)
-    self.type, self.value, self.flags = kind, value, flags
-    if kind == 'num' or kind == 'str' or kind == 'regex' or kind == 'ident' then
-      self.regex_ok = false
-    elseif kind == 'kw' then
-      self.regex_ok = REGEX_AFTER_KW[value] == true
-    elseif kind == 'punc' then
-      self.regex_ok = value ~= ')' and value ~= ']' and value ~= '}' and value ~= '++' and value ~= '--'
-    else
-      self.regex_ok = true
+  local b = s:byte(pos)
+  local regex_ok = self.regex_ok
+  local kind, value, flags
+  local b2, b3, b4, tok, adv
+  if IDENT_START[b] then
+    local start = pos
+    local stop = start + 1
+    while IDENT_PART[s:byte(stop)] do
+      stop = stop + 1
     end
-    return kind
+    self.pos = stop
+    local word = s:sub(start, stop - 1)
+    kind = KEYWORDS[word] and 'kw' or 'ident'
+    value = word
+    goto done
   end
-  if is_ident_start(b) then
-    local start = self.pos
-    self.pos = self.pos + 1
-    while is_ident_part(s:byte(self.pos)) do
-      self.pos = self.pos + 1
+  b2 = s:byte(pos + 1)
+  if (b >= 48 and b <= 57) or (b == 46 and b2 and b2 >= 48 and b2 <= 57) then
+    local start = pos
+    if b == 48 and (b2 == 120 or b2 == 88) then
+      local hex = s:match('^0[xX](%x+)', start)
+      if hex then
+        self.pos = start + 2 + #hex
+        kind = 'num'
+        value = tonumber(hex, 16)
+        goto done
+      end
     end
-    local word = s:sub(start, self.pos - 1)
-    if KEYWORDS[word] then
-      return finish('kw', word)
-    end
-    return finish('ident', word)
-  end
-  if
-    (b >= 48 and b <= 57)
-    or (b == 46 and s:byte(self.pos + 1) and s:byte(self.pos + 1) >= 48 and s:byte(self.pos + 1) <= 57)
-  then
-    local start = self.pos
-    local hex = s:match('^0[xX](%x+)', self.pos)
-    if hex then
-      self.pos = self.pos + 2 + #hex
-      return finish('num', tonumber(hex, 16))
-    end
-    while self.pos <= self.len do
-      local c = s:sub(self.pos, self.pos)
-      if
-        c:match('[%d%.eE]') or ((c == '+' or c == '-') and s:sub(self.pos - 1, self.pos - 1):match('[eE]'))
-      then
-        self.pos = self.pos + 1
+    local i = start
+    while i <= n do
+      local c = s:byte(i)
+      if (c >= 48 and c <= 57) or c == 46 or c == 101 or c == 69 then
+        i = i + 1
+      elseif c == 43 or c == 45 then
+        local p = s:byte(i - 1)
+        if p == 101 or p == 69 then
+          i = i + 1
+        else
+          break
+        end
       else
         break
       end
     end
-    local text = s:sub(start, self.pos - 1)
+    local text = s:sub(start, i - 1)
     local num = tonumber(text)
     if not num then
+      self.pos = i
       self:fail('bad number ' .. text)
     end
-    return finish('num', num)
+    self.pos = i
+    kind = 'num'
+    value = num
+    goto done
   end
   if b == 34 or b == 39 then
-    return finish('str', scan_string(self))
+    kind = 'str'
+    value = scan_string(self)
+    goto done
   end
   if b == 96 then
-    self.pos = self.pos + 1
-    return finish('tmpl', '`')
+    self.pos = pos + 1
+    kind = 'tmpl'
+    value = '`'
+    goto done
   end
-  if b == 47 and regex_ok and s:byte(self.pos + 1) ~= 47 and s:byte(self.pos + 1) ~= 42 then
-    local pattern, flags = scan_regex(self)
-    return finish('regex', pattern, flags)
+  if b == 47 and regex_ok and b2 ~= 47 and b2 ~= 42 then
+    local pattern
+    pattern, flags = scan_regex(self)
+    kind = 'regex'
+    value = pattern
+    goto done
   end
-  local rest = s:sub(self.pos, self.pos + 3)
-  for _, p in ipairs(PUNC4) do
-    if rest == p then
-      self.pos = self.pos + 4
-      return finish('punc', p)
+  b3 = s:byte(pos + 2)
+  b4 = s:byte(pos + 3)
+  if b == 62 then
+    if b2 == 62 then
+      if b3 == 62 then
+        if b4 == 61 then
+          tok, adv = '>>>=', 4
+        else
+          tok, adv = '>>>', 3
+        end
+      elseif b3 == 61 then
+        tok, adv = '>>=', 3
+      else
+        tok, adv = '>>', 2
+      end
+    elseif b2 == 61 then
+      tok, adv = '>=', 2
+    else
+      tok, adv = '>', 1
+    end
+  elseif b == 60 then
+    if b2 == 60 then
+      if b3 == 61 then
+        tok, adv = '<<=', 3
+      else
+        tok, adv = '<<', 2
+      end
+    elseif b2 == 61 then
+      tok, adv = '<=', 2
+    else
+      tok, adv = '<', 1
+    end
+  elseif b == 61 then
+    if b2 == 61 then
+      if b3 == 61 then
+        tok, adv = '===', 3
+      else
+        tok, adv = '==', 2
+      end
+    elseif b2 == 62 then
+      tok, adv = '=>', 2
+    else
+      tok, adv = '=', 1
+    end
+  elseif b == 33 then
+    if b2 == 61 then
+      if b3 == 61 then
+        tok, adv = '!==', 3
+      else
+        tok, adv = '!=', 2
+      end
+    else
+      tok, adv = '!', 1
+    end
+  elseif b == 43 then
+    if b2 == 43 then
+      tok, adv = '++', 2
+    elseif b2 == 61 then
+      tok, adv = '+=', 2
+    else
+      tok, adv = '+', 1
+    end
+  elseif b == 45 then
+    if b2 == 45 then
+      tok, adv = '--', 2
+    elseif b2 == 61 then
+      tok, adv = '-=', 2
+    else
+      tok, adv = '-', 1
+    end
+  elseif b == 42 then
+    if b2 == 42 then
+      if b3 == 61 then
+        tok, adv = '**=', 3
+      else
+        tok, adv = '**', 2
+      end
+    elseif b2 == 61 then
+      tok, adv = '*=', 2
+    else
+      tok, adv = '*', 1
+    end
+  elseif b == 47 then
+    if b2 == 61 then
+      tok, adv = '/=', 2
+    else
+      tok, adv = '/', 1
+    end
+  elseif b == 37 then
+    if b2 == 61 then
+      tok, adv = '%=', 2
+    else
+      tok, adv = '%', 1
+    end
+  elseif b == 38 then
+    if b2 == 38 then
+      tok, adv = '&&', 2
+    elseif b2 == 61 then
+      tok, adv = '&=', 2
+    else
+      tok, adv = '&', 1
+    end
+  elseif b == 124 then
+    if b2 == 124 then
+      tok, adv = '||', 2
+    elseif b2 == 61 then
+      tok, adv = '|=', 2
+    else
+      tok, adv = '|', 1
+    end
+  elseif b == 94 then
+    if b2 == 61 then
+      tok, adv = '^=', 2
+    else
+      tok, adv = '^', 1
+    end
+  elseif b == 63 then
+    if b2 == 63 then
+      tok, adv = '??', 2
+    elseif b2 == 46 then
+      tok, adv = '?.', 2
+    else
+      tok, adv = '?', 1
+    end
+  elseif b == 46 then
+    if b2 == 46 and b3 == 46 then
+      tok, adv = '...', 3
+    else
+      tok, adv = '.', 1
+    end
+  else
+    tok = SINGLE_PUNC[b]
+    if tok then
+      adv = 1
     end
   end
-  for _, p in ipairs(PUNC3) do
-    if rest:sub(1, 3) == p then
-      self.pos = self.pos + 3
-      return finish('punc', p)
-    end
+  if tok then
+    self.pos = pos + adv
+    kind = 'punc'
+    value = tok
+    goto done
   end
-  for _, p in ipairs(PUNC2) do
-    if rest:sub(1, 2) == p then
-      self.pos = self.pos + 2
-      return finish('punc', p)
-    end
+  self:fail('unexpected character ' .. string.format('%q', s:sub(pos, pos)))
+  ::done::
+  self.type, self.value, self.flags = kind, value, flags
+  if kind == 'num' or kind == 'str' or kind == 'regex' or kind == 'ident' then
+    self.regex_ok = false
+  elseif kind == 'kw' then
+    self.regex_ok = REGEX_AFTER_KW[value] == true
+  elseif kind == 'punc' then
+    self.regex_ok = value ~= ')' and value ~= ']' and value ~= '}' and value ~= '++' and value ~= '--'
+  else
+    self.regex_ok = true
   end
-  local c = s:sub(self.pos, self.pos)
-  if PUNC1:find(c, 1, true) then
-    self.pos = self.pos + 1
-    return finish('punc', c)
-  end
-  local _ = prev_type
-  local __ = prev_value
-  self:fail('unexpected character ' .. string.format('%q', c))
+  return kind
 end
 
 if package and package.loaded then
