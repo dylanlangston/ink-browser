@@ -553,6 +553,12 @@ function DOM.release_script_text(doc)
   end
 end
 
+function DOM.release_script_node(node)
+  if node then
+    node.children = {}
+  end
+end
+
 local function camel_to_css(name)
   return (name:gsub('(%u)', function(c)
     return '-' .. c:lower()
@@ -600,6 +606,7 @@ DOM.append_child = append_child
 DOM.element_children = element_children
 DOM.text_of = text_of
 DOM.script_text = script_text
+DOM.release_script_node = release_script_node
 DOM.find_first = find_first
 DOM.find_id = find_id
 DOM.collect = collect

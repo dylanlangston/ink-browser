@@ -73,6 +73,42 @@ local function release_source(src)
   end
 end
 
+local function spill_text_source(text, prefix)
+  if type(text) ~= 'string' or text == '' then
+    return nil
+  end
+  local name = env.next_temp(prefix or 's')
+  local writer = Stream.writer(S.ctx, name, { chunk = Stream.CHUNK })
+  local ok, err = writer:write(text)
+  if ok then
+    ok, err = writer:close()
+  else
+    pcall(function()
+      writer:close()
+    end)
+  end
+  if not ok then
+    env.remove(name)
+    return nil
+  end
+  local size = 0
+  pcall(function()
+    size = tonumber(S.ctx.files:size(name) or 0)
+  end)
+  if size ~= #text then
+    env.remove(name)
+    return nil
+  end
+  return { kind = 'file', name = name, size = size }
+end
+
+local function spill_or_text(text, prefix)
+  if type(text) ~= 'string' or text == '' then
+    return text
+  end
+  return spill_text_source(text, prefix) or text
+end
+
 local function read_source_chunk(name, offset, len)
   local ok, data = pcall(function()
     return S.ctx.files:read(name, offset, len)
@@ -549,7 +585,7 @@ local function fetch_script(url, page_url)
     if charset then
       text = Charset.decode(text, charset)
     end
-    return text
+    return spill_or_text(text, 'c')
   end
   if normalized == 'utf-8' then
     local bom = false
@@ -561,7 +597,7 @@ local function fetch_script(url, page_url)
       local text = env.read_file(tmp, size)
       env.remove(tmp)
       text = Charset.decode(text, charset)
-      return text
+      return spill_or_text(text, 'c')
     end
   end
   return { kind = 'file', name = tmp, size = size }
@@ -599,7 +635,7 @@ local function decode_base64(s)
   return table.concat(out)
 end
 
-local function data_uri_source(src)
+local function data_uri_source(src, spill_prefix)
   if src:sub(1, 5):lower() ~= 'data:' then
     return nil
   end
@@ -613,10 +649,25 @@ local function data_uri_source(src)
   payload = payload:gsub('%%(%x%x)', function(h)
     return string.char(tonumber(h, 16))
   end)
+  local decoded
   if meta:find(';base64', 1, true) then
-    return decode_base64(payload)
+    decoded = decode_base64(payload)
+  else
+    decoded = payload
   end
-  return payload
+  if decoded ~= nil and spill_prefix then
+    return spill_or_text(decoded, spill_prefix)
+  end
+  return decoded
+end
+
+local function inline_script_source(node)
+  local text = (DOM.script_text or DOM.text_of)(node)
+  local source = spill_or_text(text, 's')
+  if DOM.release_script_node then
+    DOM.release_script_node(node)
+  end
+  return source
 end
 
 local function run_chunk(page, chunk, label)
@@ -740,7 +791,7 @@ local function run_page_scripts(page)
     local attrs = node.attrs
     local source, label, url
     if attrs.src then
-      source = data_uri_source(attrs.src)
+      source = data_uri_source(attrs.src, 'd')
       label = source and 'data:' or nil
       if not source then
         url = resolve_module(page.base, attrs.src)
@@ -752,7 +803,7 @@ local function run_page_scripts(page)
         url = page.base .. '#module-' .. tostring(index)
       end
     else
-      source, label = (DOM.script_text or DOM.text_of)(node), page.base .. '#module-' .. tostring(index)
+      source, label = inline_script_source(node), page.base .. '#module-' .. tostring(index)
       url = label
     end
     if not source then
@@ -873,7 +924,7 @@ local function run_page_scripts(page)
     then
       local source, label
       if attrs.src then
-        source = data_uri_source(attrs.src)
+        source = data_uri_source(attrs.src, 'd')
         label = source and 'data:' or nil
         if not source then
           local url = URL.absolute(page.base, attrs.src)
@@ -882,7 +933,7 @@ local function run_page_scripts(page)
           end
         end
       else
-        source, label = (DOM.script_text or DOM.text_of)(node), page.base
+        source, label = inline_script_source(node), page.base
       end
       if source then
         local prepared = prepare_source(source, false)

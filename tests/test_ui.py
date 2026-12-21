@@ -2145,6 +2145,33 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertEqual(host.requires.count('lazy_js'), 1)
         self.assertEqual(host.requires.count('lazy_webjs'), 1)
 
+    def test_inline_data_uri_and_charset_scripts_stream_and_cleanup(self):
+        big_comment = '/*' + ('x' * 66000) + '*/'
+        page = (
+            '<html><body><main>'
+            '<p id="a">wait</p><p id="b">wait</p><p id="c">wait</p>'
+            f'<script>{big_comment} document.getElementById("a").textContent = "inline stream";</script>'
+            '<script src="data:text/javascript,document.getElementById(\'b\').textContent=\'data stream\';"></script>'
+            '<script src="/latin.js"></script>'
+            '</main></body></html>'
+        ).encode()
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/latin.js': (
+                200,
+                b'document.getElementById("c").textContent = "caf\xe9";',
+                {'content-type': 'application/javascript; charset=windows-1252'},
+            ),
+        }
+        host = boot(router(routes))
+        pump(host)
+        texts = host.texts()
+        self.assertIn('inline stream', texts)
+        self.assertIn('data stream', texts)
+        self.assertIn('caf\u00e9', texts)
+        leftover = [name for name in sandbox_names(host) if name.endswith('.tmp')]
+        self.assertEqual(leftover, [], leftover)
+
     def test_script_only_loads_needed_lazy_modules(self):
         page = (
             b'<html><head><title>Minimal JS</title></head><body><main>'
