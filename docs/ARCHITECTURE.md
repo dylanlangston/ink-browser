@@ -62,8 +62,11 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   ES-module downloads, async VM execution, JS timers/stepping, DOM
   re-renders, per-site zoom/desktop toggles (desktop pages use a 1024px
   virtual viewport, capped at 2048px of rich CSS content before scaling),
-  link share actions, language/theme cycling and diagnostics actions (log
-  export/clear, HTTP cache clear and stats).
+  persistent History screen actions, link share actions, language/theme
+  cycling and diagnostics actions (log export/clear, HTTP cache clear and
+  stats). **`src/history.lua`** owns the bounded `history.txt` store in
+  `ctx.files` (100 entries / 32 KB, newest first, deduplicated URLs, field
+  escaping); **`src/ui/history.lua`** draws its scrollable History screen.
 - **`src/settings.lua`** loads/saves app settings (`home`, `engine`, `adblock`,
   `adblock_url`, bounded `adblock_blacklist`/`adblock_whitelist` entries,
   `lang`, `theme`, `log`) plus bounded per-host zoom and desktop-site
@@ -178,11 +181,26 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   Back. **`src/ui/share.lua`** and **`src/ui/link_menu.lua`** render the QR
   share alert (current page or link URL) and the link context menu.
   **`src/log.lua`** provides level-filtered ring-buffered logging with batched
-  `browser.log` writes, immediate lifecycle flushes, pending-line retry after
-  a failed flush, path reporting, export and clear.
+  `browser.log` writes, size-verified immediate lifecycle flushes, temp-copy
+  export with an empty-log marker, pending-line retry after a failed flush,
+  path reporting and clear.
 - **Foundation modules**: `src/async.lua` (cooperative sliced tasks),
-  `src/stream.lua` (64 KB-safe file I/O), `src/guard.lua`, `src/log.lua`,
+  `src/stream.lua` (64 KB-safe file I/O), `src/lazy.lua` (cached `require`
+  loader for the rich CSS/SVG module), `src/guard.lua`, `src/log.lua`,
   `src/ui/text.lua`, `src/ui/canvas.lua`, and `src/image/*` codecs.
+
+## Lazy modules and bundle
+
+`bundle.py` emits a smaller entry chunk (`build/index.lua`) plus
+`build/lazy_web.lua` containing the rich CSS pipeline (`css_values`,
+`css_style`, `css_inline`, `css_flex`, `css_grid`, `css_box`, `css_paint`,
+`css_layout`) and SVG/PNG CSS image decoders. The entry exposes shared Text,
+URL, Async and CSS selector modules via `_INK_SHARED`; `src/lazy.lua` calls the
+host `require` loader once and caches the result. The lazy file is only loaded
+for rich CSS pages or SVG images, so scripted/Wikipedia-style streaming pages
+avoid compiling roughly 106 KB of minified code into the 1 MB heap. The
+package carries both Lua files in its streamed code section; the host harness
+provides a sandboxed `require` bridge for the same lazy module during tests.
 
 ## Document model
 

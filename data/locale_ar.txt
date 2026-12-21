@@ -17,19 +17,19 @@ browser.enter_text	أدخل النص
 diag.cache	ذاكرة HTTP المؤقتة
 diag.cache_cleared	تم مسح ذاكرة HTTP المؤقتة
 diag.cache_value	{count} صفحة، {kb} كيلوبايت
+diag.clear	مسح السجلات
 diag.cleared	تم مسح السجلات
+diag.export	تصدير السجلات
 diag.export_failed	تعذر حفظ السجلات
+diag.exported	حُفظت السجلات في {name}
 diag.file	ملف السجل
 diag.images	الصور قيد التشغيل
 diag.images_value	تم تحميل {count} / {max}
+diag.level	مستوى السجل
+diag.lines	الأسطر: {count}
 diag.perf	الأداء
 diag.perf_none	لا توجد إحصاءات
 diag.perf_value	رسم {draw} ميكروثانية، {frames} إطارًا
-diag.clear	مسح السجلات
-diag.export	تصدير السجلات
-diag.exported	حُفظت السجلات في {name}
-diag.level	مستوى السجل
-diag.lines	الأسطر: {count}
 diag.title	التشخيص
 download.done	تم حفظ {name} ({size})
 download.error_auth	يتطلب الخادم تسجيل الدخول.
@@ -48,12 +48,16 @@ download.title_failed	فشل التنزيل
 download.title_saving	جارٍ التنزيل…
 form.search	بحث
 form.text	نص
+history.clear	مسح السجل
+history.empty	لا يوجد سجل بعد
+history.title	السجل
 home.settings	الإعدادات
 link.share_qr	مشاركة الرابط كرمز QR
 link.title	رابط
 menu.close_settings	إغلاق الإعدادات
 menu.desktop_off	موقع سطح المكتب: متوقف
 menu.desktop_on	موقع سطح المكتب: مفعّل
+menu.history	السجل
 menu.home	الصفحة الرئيسية
 menu.reload	إعادة التحميل
 menu.save_page	حفظ الصفحة

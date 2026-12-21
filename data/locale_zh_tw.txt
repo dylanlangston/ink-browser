@@ -17,19 +17,19 @@ browser.enter_text	輸入文字
 diag.cache	HTTP 快取
 diag.cache_cleared	已清除 HTTP 快取
 diag.cache_value	{count} 頁，{kb} KB
+diag.clear	清除日誌
 diag.cleared	已清除日誌
+diag.export	匯出日誌
 diag.export_failed	無法儲存日誌
+diag.exported	日誌已儲存至 {name}
 diag.file	日誌檔案
 diag.images	執行時圖片
 diag.images_value	已載入 {count} / {max}
+diag.level	日誌等級
+diag.lines	行數：{count}
 diag.perf	效能
 diag.perf_none	無統計資料
 diag.perf_value	繪製 {draw} µs，{frames} 影格
-diag.clear	清除日誌
-diag.export	匯出日誌
-diag.exported	日誌已儲存至 {name}
-diag.level	日誌等級
-diag.lines	行數：{count}
 diag.title	診斷
 download.done	已儲存 {name}（{size}）
 download.error_auth	伺服器需要登入。
@@ -48,12 +48,16 @@ download.title_failed	下載失敗
 download.title_saving	正在下載…
 form.search	搜尋
 form.text	文字
+history.clear	清除歷史記錄
+history.empty	尚無歷史記錄
+history.title	歷史記錄
 home.settings	設定
 link.share_qr	將連結分享為 QR 碼
 link.title	連結
 menu.close_settings	關閉設定
 menu.desktop_off	桌面版網站：關閉
 menu.desktop_on	桌面版網站：開啟
+menu.history	歷史記錄
 menu.home	首頁
 menu.reload	重新載入
 menu.save_page	儲存頁面

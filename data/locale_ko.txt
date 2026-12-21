@@ -17,19 +17,19 @@ browser.enter_text	텍스트 입력
 diag.cache	HTTP 캐시
 diag.cache_cleared	HTTP 캐시를 지웠습니다
 diag.cache_value	페이지 {count}개, {kb} KB
+diag.clear	로그 지우기
 diag.cleared	로그를 지웠습니다
+diag.export	로그 내보내기
 diag.export_failed	로그를 저장할 수 없습니다
+diag.exported	로그를 {name}에 저장했습니다
 diag.file	로그 파일
 diag.images	런타임 이미지
 diag.images_value	{count} / {max} 로드됨
+diag.level	로그 수준
+diag.lines	줄: {count}
 diag.perf	성능
 diag.perf_none	통계 없음
 diag.perf_value	그리기 {draw} µs, {frames} 프레임
-diag.clear	로그 지우기
-diag.export	로그 내보내기
-diag.exported	로그를 {name}에 저장했습니다
-diag.level	로그 수준
-diag.lines	줄: {count}
 diag.title	진단
 download.done	{name} 저장됨 ({size})
 download.error_auth	서버에 로그인이 필요합니다.
@@ -48,12 +48,16 @@ download.title_failed	다운로드 실패
 download.title_saving	다운로드 중…
 form.search	검색
 form.text	텍스트
+history.clear	기록 지우기
+history.empty	기록 없음
+history.title	방문 기록
 home.settings	설정
 link.share_qr	링크를 QR로 공유
 link.title	링크
 menu.close_settings	설정 닫기
 menu.desktop_off	데스크톱 사이트: 끔
 menu.desktop_on	데스크톱 사이트: 켬
+menu.history	방문 기록
 menu.home	홈
 menu.reload	새로 고침
 menu.save_page	페이지 저장

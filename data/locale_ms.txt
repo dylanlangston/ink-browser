@@ -17,19 +17,19 @@ browser.enter_text	Masukkan teks
 diag.cache	Cache HTTP
 diag.cache_cleared	Cache HTTP dikosongkan
 diag.cache_value	{count} halaman, {kb} KB
+diag.clear	Padam log
 diag.cleared	Log dikosongkan
+diag.export	Eksport log
 diag.export_failed	Tidak dapat menyimpan log
+diag.exported	Log disimpan ke {name}
 diag.file	Fail log
 diag.images	Imej masa jalan
 diag.images_value	{count} / {max} dimuatkan
+diag.level	Tahap log
+diag.lines	Baris: {count}
 diag.perf	Prestasi
 diag.perf_none	Tiada statistik
 diag.perf_value	Lukis {draw} µs, {frames} bingkai
-diag.clear	Padam log
-diag.export	Eksport log
-diag.exported	Log disimpan ke {name}
-diag.level	Tahap log
-diag.lines	Baris: {count}
 diag.title	Diagnostik
 download.done	{name} disimpan ({size})
 download.error_auth	Pelayan memerlukan log masuk.
@@ -48,12 +48,16 @@ download.title_failed	Muat turun gagal
 download.title_saving	Memuat turun…
 form.search	Cari
 form.text	Teks
+history.clear	Padam sejarah
+history.empty	Tiada sejarah lagi
+history.title	Sejarah
 home.settings	Tetapan
 link.share_qr	Kongsi pautan sebagai QR
 link.title	Pautan
 menu.close_settings	Tutup tetapan
 menu.desktop_off	Laman desktop: mati
 menu.desktop_on	Laman desktop: hidup
+menu.history	Sejarah
 menu.home	Utama
 menu.reload	Muat semula
 menu.save_page	Simpan halaman

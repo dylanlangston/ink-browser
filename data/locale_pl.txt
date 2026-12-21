@@ -17,19 +17,19 @@ browser.enter_text	Wpisz tekst
 diag.cache	Pamięć podręczna HTTP
 diag.cache_cleared	Wyczyszczono pamięć podręczną HTTP
 diag.cache_value	{count} stron, {kb} KB
+diag.clear	Wyczyść dziennik
 diag.cleared	Dziennik wyczyszczony
+diag.export	Eksportuj dziennik
 diag.export_failed	Nie można zapisać dziennika
+diag.exported	Dziennik zapisany w {name}
 diag.file	Plik dziennika
 diag.images	Obrazy w czasie działania
 diag.images_value	Wczytano {count} / {max}
+diag.level	Poziom dziennika
+diag.lines	Wiersze: {count}
 diag.perf	Wydajność
 diag.perf_none	Brak statystyk
 diag.perf_value	Rysowanie {draw} µs, {frames} klatek
-diag.clear	Wyczyść dziennik
-diag.export	Eksportuj dziennik
-diag.exported	Dziennik zapisany w {name}
-diag.level	Poziom dziennika
-diag.lines	Wiersze: {count}
 diag.title	Diagnostyka
 download.done	Zapisano {name} ({size})
 download.error_auth	Serwer wymaga zalogowania.
@@ -48,12 +48,16 @@ download.title_failed	Pobieranie nie powiodło się
 download.title_saving	Pobieranie…
 form.search	Szukaj
 form.text	Tekst
+history.clear	Wyczyść historię
+history.empty	Brak historii
+history.title	Historia
 home.settings	Ustawienia
 link.share_qr	Udostępnij link jako QR
 link.title	Łącze
 menu.close_settings	Zamknij ustawienia
 menu.desktop_off	Strona komputerowa: wył.
 menu.desktop_on	Strona komputerowa: wł.
+menu.history	Historia
 menu.home	Strona główna
 menu.reload	Odśwież
 menu.save_page	Zapisz stronę

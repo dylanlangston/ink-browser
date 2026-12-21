@@ -17,19 +17,19 @@ browser.enter_text	Εισαγωγή κειμένου
 diag.cache	Προσωρινή μνήμη HTTP
 diag.cache_cleared	Η προσωρινή μνήμη HTTP καθαρίστηκε
 diag.cache_value	{count} σελίδες, {kb} KB
+diag.clear	Διαγραφή καταγραφών
 diag.cleared	Οι καταγραφές διαγράφηκαν
+diag.export	Εξαγωγή καταγραφών
 diag.export_failed	Δεν ήταν δυνατή η αποθήκευση των καταγραφών
+diag.exported	Οι καταγραφές αποθηκεύτηκαν στο {name}
 diag.file	Αρχείο καταγραφής
 diag.images	Εικόνες χρόνου εκτέλεσης
 diag.images_value	Φορτώθηκαν {count} / {max}
+diag.level	Επίπεδο καταγραφής
+diag.lines	Γραμμές: {count}
 diag.perf	Απόδοση
 diag.perf_none	Δεν υπάρχουν στατιστικά
 diag.perf_value	Σχεδίαση {draw} µs, {frames} καρέ
-diag.clear	Διαγραφή καταγραφών
-diag.export	Εξαγωγή καταγραφών
-diag.exported	Οι καταγραφές αποθηκεύτηκαν στο {name}
-diag.level	Επίπεδο καταγραφής
-diag.lines	Γραμμές: {count}
 diag.title	Διάγνωση
 download.done	Αποθηκεύτηκε το {name} ({size})
 download.error_auth	Ο διακομιστής απαιτεί σύνδεση.
@@ -48,12 +48,16 @@ download.title_failed	Η λήψη απέτυχε
 download.title_saving	Λήψη…
 form.search	Αναζήτηση
 form.text	Κείμενο
+history.clear	Διαγραφή ιστορικού
+history.empty	Δεν υπάρχει ιστορικό ακόμη
+history.title	Ιστορικό
 home.settings	Ρυθμίσεις
 link.share_qr	Κοινοποίηση συνδέσμου ως QR
 link.title	Σύνδεσμος
 menu.close_settings	Κλείσιμο ρυθμίσεων
 menu.desktop_off	Ιστότοπος υπολογιστή: ανενεργό
 menu.desktop_on	Ιστότοπος υπολογιστή: ενεργό
+menu.history	Ιστορικό
 menu.home	Αρχική
 menu.reload	Επαναφόρτωση
 menu.save_page	Αποθήκευση σελίδας

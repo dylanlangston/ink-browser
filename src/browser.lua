@@ -12,7 +12,8 @@ local Layout = dofile('src/layout.lua')
 local QR = dofile('src/qr.lua')
 local Parser = dofile('src/html/parser.lua')
 local DOM = dofile('src/js/dom.lua')
-local CSSLayout = dofile('src/css_layout.lua')
+local Lazy = dofile('src/lazy.lua')
+local History = dofile('src/history.lua')
 local JSVM = dofile('src/js/vm.lua')
 local JSV = JSVM.V
 local Images = dofile('src/images.lua')
@@ -988,6 +989,9 @@ function Browser.load(url, opts)
   S.diag_open = false
   S.engines_open = false
   S.adblock_open = false
+  S.history_open = false
+  S.history_scroll = 0
+  S.history_scroll_max = 0
   S.settings_scroll = 0
   S.adblock_scroll = 0
   S.adblock_scroll_max = 0
@@ -1138,40 +1142,45 @@ function Browser.load(url, opts)
         page = nil
       end
     elseif size <= 131072 and needs_rich_layout(temp) then
-      local dom = DOM.build(S.ctx, temp, base, {
-        max_nodes = 3500,
-        max_text = 131072,
-        keep_nbsp = true,
-        charset = charset,
-      })
-      if Async.cancelled() or mygen ~= gen then
-        return cleanup()
+      local web = Lazy.web()
+      local CSSLayout = web and web.css_layout
+      if CSSLayout then
+        local dom = DOM.build(S.ctx, temp, base, {
+          max_nodes = 3500,
+          max_text = 131072,
+          keep_nbsp = true,
+          charset = charset,
+        })
+        if Async.cancelled() or mygen ~= gen then
+          return cleanup()
+        end
+        local desktop = desktop_mode(base)
+        local viewport_w = layout_width(base)
+        local rich = CSSLayout.build(dom, page_fonts or S.fonts, viewport_w, S.height or 800, {
+          allow_overflow = desktop,
+          max_width = Browser.DESKTOP_MAX_WIDTH,
+        })
+        if Async.cancelled() or mygen ~= gen then
+          return cleanup()
+        end
+        cleanup()
+        S.doc = rich
+        S.base = base
+        S.url = base
+        rich.url = base
+        S.title = rich.title ~= '' and rich.title or base
+        S.loading = false
+        S.error = nil
+        S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
+        S.scroll_x = math.max(0, math.min(max_scroll_x(), tonumber(opts.restore_x) or 0))
+        History.record(S.ctx, base, S.title)
+        job = nil
+        LOG.info('page', 'ready ' .. base .. ' ' .. #rich.ops .. ' ops')
+        LOG.info('page', 'settled ' .. base .. ' 0 rerenders')
+        LOG.flush()
+        invalidate()
+        return
       end
-      local desktop = desktop_mode(base)
-      local viewport_w = layout_width(base)
-      local rich = CSSLayout.build(dom, page_fonts or S.fonts, viewport_w, S.height or 800, {
-        allow_overflow = desktop,
-        max_width = Browser.DESKTOP_MAX_WIDTH,
-      })
-      if Async.cancelled() or mygen ~= gen then
-        return cleanup()
-      end
-      cleanup()
-      S.doc = rich
-      S.base = base
-      S.url = base
-      rich.url = base
-      S.title = rich.title ~= '' and rich.title or base
-      S.loading = false
-      S.error = nil
-      S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
-      S.scroll_x = math.max(0, math.min(max_scroll_x(), tonumber(opts.restore_x) or 0))
-      job = nil
-      LOG.info('page', 'ready ' .. base .. ' ' .. #rich.ops .. ' ops')
-      LOG.info('page', 'settled ' .. base .. ' 0 rerenders')
-      LOG.flush()
-      invalidate()
-      return
     end
     local viewport_w = layout_width(base)
     local layout = Layout.new(page_fonts, { width = viewport_w })
@@ -1232,6 +1241,7 @@ function Browser.load(url, opts)
     S.error = nil
     S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
     S.scroll_x = math.max(0, math.min(max_scroll_x(), tonumber(opts.restore_x) or 0))
+    History.record(S.ctx, base, S.title)
     if page then
       page.ready = true
       S.js_page = page
@@ -1301,6 +1311,10 @@ function Browser.back()
   end
   if S.link_menu then
     Browser.close_link_menu()
+    return true
+  end
+  if S.history_open then
+    Browser.close_history()
     return true
   end
   if S.engines_open then
@@ -1561,6 +1575,7 @@ end
 
 function Browser.open_settings()
   S.menu = false
+  S.history_open = false
   S.settings_open = true
   S.diag_open = false
   S.engines_open = false
@@ -1714,6 +1729,47 @@ function Browser.diag_stats()
     images_max = images.max,
     perf = perf,
   }
+end
+
+function Browser.open_history()
+  S.menu = false
+  S.settings_open = false
+  S.diag_open = false
+  S.engines_open = false
+  S.adblock_open = false
+  S.history_open = true
+  S.history_scroll = 0
+  S.history_scroll_max = 0
+  History.load(S.ctx)
+  invalidate()
+end
+
+function Browser.close_history()
+  if S.history_open then
+    S.history_open = false
+    invalidate()
+  end
+end
+
+function Browser.open_history_entry(url)
+  if not url or url == '' then
+    return
+  end
+  S.history_open = false
+  Browser.load(url, { record = true })
+end
+
+function Browser.clear_history()
+  History.clear(S.ctx)
+  S.history_scroll = 0
+  S.history_scroll_max = 0
+  invalidate()
+end
+
+function Browser.scroll_history(delta)
+  local limit = S.history_scroll_max or 0
+  S.history_scroll = math.max(0, math.min(limit, (S.history_scroll or 0) + delta))
+  invalidate()
 end
 
 function Browser.open_share()

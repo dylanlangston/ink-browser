@@ -17,19 +17,19 @@ browser.enter_text	Introducir texto
 diag.cache	Caché HTTP
 diag.cache_cleared	Caché HTTP borrada
 diag.cache_value	{count} páginas, {kb} KB
+diag.clear	Borrar registros
 diag.cleared	Registros borrados
+diag.export	Exportar registros
 diag.export_failed	No se pudieron guardar los registros
+diag.exported	Registros guardados en {name}
 diag.file	Archivo de registro
 diag.images	Imágenes en ejecución
 diag.images_value	{count} / {max} cargadas
+diag.level	Nivel de registro
+diag.lines	Líneas: {count}
 diag.perf	Rendimiento
 diag.perf_none	Sin estadísticas
 diag.perf_value	Dibujo {draw} µs, {frames} fotogramas
-diag.clear	Borrar registros
-diag.export	Exportar registros
-diag.exported	Registros guardados en {name}
-diag.level	Nivel de registro
-diag.lines	Líneas: {count}
 diag.title	Diagnóstico
 download.done	{name} guardado ({size})
 download.error_auth	El servidor requiere iniciar sesión.
@@ -48,12 +48,16 @@ download.title_failed	Error de descarga
 download.title_saving	Descargando…
 form.search	Buscar
 form.text	Texto
+history.clear	Borrar historial
+history.empty	Aún no hay historial
+history.title	Historial
 home.settings	Ajustes
 link.share_qr	Compartir enlace como QR
 link.title	Enlace
 menu.close_settings	Cerrar ajustes
 menu.desktop_off	Sitio de escritorio: desactivado
 menu.desktop_on	Sitio de escritorio: activado
+menu.history	Historial
 menu.home	Inicio
 menu.reload	Recargar
 menu.save_page	Guardar página

@@ -17,19 +17,19 @@ browser.enter_text	Metin girin
 diag.cache	HTTP önbelleği
 diag.cache_cleared	HTTP önbelleği temizlendi
 diag.cache_value	{count} sayfa, {kb} KB
+diag.clear	Günlükleri temizle
 diag.cleared	Günlükler temizlendi
+diag.export	Günlükleri dışa aktar
 diag.export_failed	Günlükler kaydedilemedi
+diag.exported	Günlükler {name} dosyasına kaydedildi
 diag.file	Günlük dosyası
 diag.images	Çalışma zamanı görselleri
 diag.images_value	{count} / {max} yüklendi
+diag.level	Günlük düzeyi
+diag.lines	Satırlar: {count}
 diag.perf	Başarım
 diag.perf_none	İstatistik yok
 diag.perf_value	Çizim {draw} µs, {frames} kare
-diag.clear	Günlükleri temizle
-diag.export	Günlükleri dışa aktar
-diag.exported	Günlükler {name} dosyasına kaydedildi
-diag.level	Günlük düzeyi
-diag.lines	Satırlar: {count}
 diag.title	Tanılama
 download.done	{name} kaydedildi ({size})
 download.error_auth	Sunucu oturum açmayı gerektiriyor.
@@ -48,12 +48,16 @@ download.title_failed	İndirme başarısız
 download.title_saving	İndiriliyor…
 form.search	Ara
 form.text	Metin
+history.clear	Geçmişi temizle
+history.empty	Henüz geçmiş yok
+history.title	Geçmiş
 home.settings	Ayarlar
 link.share_qr	Bağlantıyı QR olarak paylaş
 link.title	Bağlantı
 menu.close_settings	Ayarları kapat
 menu.desktop_off	Masaüstü sitesi: kapalı
 menu.desktop_on	Masaüstü sitesi: açık
+menu.history	Geçmiş
 menu.home	Ana sayfa
 menu.reload	Yeniden yükle
 menu.save_page	Sayfayı kaydet

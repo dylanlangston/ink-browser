@@ -17,19 +17,19 @@ browser.enter_text	Ange text
 diag.cache	HTTP-cache
 diag.cache_cleared	HTTP-cachen rensad
 diag.cache_value	{count} sidor, {kb} KB
+diag.clear	Rensa loggar
 diag.cleared	Loggarna rensades
+diag.export	Exportera loggar
 diag.export_failed	Kunde inte spara loggarna
+diag.exported	Loggar sparade i {name}
 diag.file	Loggfil
 diag.images	Runtime-bilder
 diag.images_value	{count} / {max} laddade
+diag.level	Loggnivå
+diag.lines	Rader: {count}
 diag.perf	Prestanda
 diag.perf_none	Inga siffror
 diag.perf_value	Rita {draw} µs, {frames} bildrutor
-diag.clear	Rensa loggar
-diag.export	Exportera loggar
-diag.exported	Loggar sparade i {name}
-diag.level	Loggnivå
-diag.lines	Rader: {count}
 diag.title	Diagnostik
 download.done	{name} sparad ({size})
 download.error_auth	Servern kräver inloggning.
@@ -48,12 +48,16 @@ download.title_failed	Nedladdning misslyckades
 download.title_saving	Laddar ner…
 form.search	Sök
 form.text	Text
+history.clear	Rensa historik
+history.empty	Ingen historik ännu
+history.title	Historik
 home.settings	Inställningar
 link.share_qr	Dela länk som QR
 link.title	Länk
 menu.close_settings	Stäng inställningar
 menu.desktop_off	Skrivbordssida: av
 menu.desktop_on	Skrivbordssida: på
+menu.history	Historik
 menu.home	Hem
 menu.reload	Ladda om
 menu.save_page	Spara sida

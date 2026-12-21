@@ -17,19 +17,19 @@ browser.enter_text	Inserir texto
 diag.cache	Cache HTTP
 diag.cache_cleared	Cache HTTP limpo
 diag.cache_value	{count} páginas, {kb} KB
+diag.clear	Limpar logs
 diag.cleared	Logs limpos
+diag.export	Exportar logs
 diag.export_failed	Não foi possível salvar os logs
+diag.exported	Logs salvos em {name}
 diag.file	Arquivo de log
 diag.images	Imagens em execução
 diag.images_value	{count} / {max} carregadas
+diag.level	Nível de log
+diag.lines	Linhas: {count}
 diag.perf	Desempenho
 diag.perf_none	Sem estatísticas
 diag.perf_value	Desenho {draw} µs, {frames} quadros
-diag.clear	Limpar logs
-diag.export	Exportar logs
-diag.exported	Logs salvos em {name}
-diag.level	Nível de log
-diag.lines	Linhas: {count}
 diag.title	Diagnóstico
 download.done	{name} salvo ({size})
 download.error_auth	O servidor exige início de sessão.
@@ -48,12 +48,16 @@ download.title_failed	Falha no download
 download.title_saving	Baixando…
 form.search	Pesquisar
 form.text	Texto
+history.clear	Limpar histórico
+history.empty	Ainda sem histórico
+history.title	Histórico
 home.settings	Configurações
 link.share_qr	Compartilhar link como QR
 link.title	Ligação
 menu.close_settings	Fechar configurações
 menu.desktop_off	Site para computador: desativado
 menu.desktop_on	Site para computador: ativado
+menu.history	Histórico
 menu.home	Início
 menu.reload	Recarregar
 menu.save_page	Salvar página

@@ -17,19 +17,19 @@ browser.enter_text	Text eingeben
 diag.cache	HTTP-Cache
 diag.cache_cleared	HTTP-Cache geleert
 diag.cache_value	{count} Seiten, {kb} KB
+diag.clear	Protokolle löschen
 diag.cleared	Protokolle gelöscht
+diag.export	Protokolle exportieren
 diag.export_failed	Protokolle konnten nicht gespeichert werden
+diag.exported	Protokolle gespeichert in {name}
 diag.file	Protokolldatei
 diag.images	Laufzeitbilder
 diag.images_value	{count} / {max} geladen
+diag.level	Protokollstufe
+diag.lines	Zeilen: {count}
 diag.perf	Leistung
 diag.perf_none	Keine Statistiken
 diag.perf_value	Zeichnen {draw} µs, {frames} Bilder
-diag.clear	Protokolle löschen
-diag.export	Protokolle exportieren
-diag.exported	Protokolle gespeichert in {name}
-diag.level	Protokollstufe
-diag.lines	Zeilen: {count}
 diag.title	Diagnose
 download.done	{name} gespeichert ({size})
 download.error_auth	Der Server erfordert eine Anmeldung.
@@ -48,12 +48,16 @@ download.title_failed	Download fehlgeschlagen
 download.title_saving	Wird heruntergeladen…
 form.search	Suchen
 form.text	Text
+history.clear	Verlauf löschen
+history.empty	Noch kein Verlauf
+history.title	Verlauf
 home.settings	Einstellungen
 link.share_qr	Link als QR-Code teilen
 link.title	Verknüpfung
 menu.close_settings	Einstellungen schließen
 menu.desktop_off	Desktop-Website: aus
 menu.desktop_on	Desktop-Website: an
+menu.history	Verlauf
 menu.home	Startseite
 menu.reload	Neu laden
 menu.save_page	Seite speichern

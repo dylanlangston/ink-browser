@@ -17,19 +17,19 @@ browser.enter_text	Inserisci testo
 diag.cache	Cache HTTP
 diag.cache_cleared	Cache HTTP svuotata
 diag.cache_value	{count} pagine, {kb} KB
+diag.clear	Cancella log
 diag.cleared	Log cancellati
+diag.export	Esporta log
 diag.export_failed	Impossibile salvare i log
+diag.exported	Log salvati in {name}
 diag.file	File di log
 diag.images	Immagini di runtime
 diag.images_value	{count} / {max} caricate
+diag.level	Livello di log
+diag.lines	Righe: {count}
 diag.perf	Prestazioni
 diag.perf_none	Nessuna statistica
 diag.perf_value	Disegno {draw} µs, {frames} fotogrammi
-diag.clear	Cancella log
-diag.export	Esporta log
-diag.exported	Log salvati in {name}
-diag.level	Livello di log
-diag.lines	Righe: {count}
 diag.title	Diagnostica
 download.done	{name} salvato ({size})
 download.error_auth	Il server richiede l’accesso.
@@ -48,12 +48,16 @@ download.title_failed	Download non riuscito
 download.title_saving	Download in corso…
 form.search	Cerca
 form.text	Testo
+history.clear	Cancella cronologia
+history.empty	Nessuna cronologia
+history.title	Cronologia
 home.settings	Impostazioni
 link.share_qr	Condividi link come QR
 link.title	Collegamento
 menu.close_settings	Chiudi impostazioni
 menu.desktop_off	Sito desktop: disattivato
 menu.desktop_on	Sito desktop: attivato
+menu.history	Cronologia
 menu.home	Pagina iniziale
 menu.reload	Ricarica
 menu.save_page	Salva pagina

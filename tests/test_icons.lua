@@ -8,22 +8,34 @@ local g = {
 }
 
 Icons.refresh(g, 24, 24, false)
-eq(#calls, 49, 'refresh glyph draws its pixel runs')
+eq(#calls, 32, 'refresh glyph draws its pixel runs')
 eq(calls[1][5].line_width, 1, 'one-pixel run strokes')
 local min_x, max_x, min_y, max_y = 999, -999, 999, -999
 for _, c in ipairs(calls) do
   min_x, max_x = math.min(min_x, c[1]), math.max(max_x, c[3])
   min_y, max_y = math.min(min_y, c[2]), math.max(max_y, c[4])
 end
-check(max_x - min_x >= 24 and max_x - min_x <= 30, 'glyph spans the icon width')
-check(max_y - min_y >= 22 and max_y - min_y <= 28, 'glyph spans the icon height')
+check(max_x - min_x >= 16 and max_x - min_x <= 19, 'refresh glyph matches the stop icon width')
+check(max_y - min_y >= 15 and max_y - min_y <= 17, 'refresh glyph matches the stop icon height')
 check(math.abs((min_x + max_x) / 2 - 24) <= 1, 'glyph is horizontally centred')
 check(math.abs((min_y + max_y) / 2 - 24) <= 1, 'glyph is vertically centred')
 
+local refresh_height = max_y - min_y
 calls = {}
 Icons.refresh(g, 24, 24, true)
 eq(#calls, 2, 'loading icon draws stop cross')
 eq(calls[1][5].line_width, 3, 'stop cross stroke width')
+local stop_min_y, stop_max_y = 999, -999
+for _, c in ipairs(calls) do
+  for _, y in ipairs({ c[2], c[4] }) do
+    stop_min_y = math.min(stop_min_y, y)
+    stop_max_y = math.max(stop_max_y, y)
+  end
+end
+check(
+  math.abs(refresh_height - (stop_max_y - stop_min_y)) <= 2,
+  'refresh glyph height matches stop cross height'
+)
 
 local parsed = Icons.parse(table.concat({
   'home\t#.#/###/.##',

@@ -9,6 +9,7 @@ local Canvas = dofile('src/ui/canvas.lua')
 local Icons = dofile('src/ui/icons.lua')
 local View = dofile('src/view.lua')
 local Browser = dofile('src/browser.lua')
+local History = dofile('src/history.lua')
 local Settings = dofile('src/settings.lua')
 local Adblock = dofile('src/adblock.lua')
 local Store = dofile('src/adblock/store.lua')
@@ -42,6 +43,8 @@ function on_load(ctx)
   S.adblock_scroll_max = 0
   S.share = nil
   S.link_menu = nil
+  S.history_open = false
+  S.history_scroll, S.history_scroll_max = 0, 0
   S.page_fonts = nil
   S.zoom = 100
   S.settings_engines = Settings.ENGINES
@@ -51,6 +54,7 @@ function on_load(ctx)
   S.t = I18N.new({ setting = S.settings.lang, locale = locale, ctx = ctx })
   S.rtl = I18N.rtl_of(S.settings.lang ~= 'auto' and S.settings.lang or locale)
   LOG.set_level(S.settings.log)
+  History.load(ctx)
   S.adblock_status = Store.load_cache(ctx)
   local sw, sh = 480, 800
   pcall(function()
@@ -100,6 +104,10 @@ end
 
 local function scroll_side(direction)
   if S.js_gate or S.share or S.link_menu then
+    return true
+  end
+  if S.history_open then
+    Browser.scroll_history(direction * scroll_step())
     return true
   end
   if S.settings_open then

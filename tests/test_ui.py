@@ -151,7 +151,7 @@ def text_calls(host):
 
 
 def sandbox_names(host):
-    return sorted(p.name for p in host.sandbox.iterdir() if p.name != 'browser.log')
+    return sorted(p.name for p in host.sandbox.iterdir() if p.name not in ('browser.log', 'history.txt'))
 
 
 def settings_cfg(theme='auto', lang='auto', log='info'):
@@ -1008,6 +1008,58 @@ class BrowserTest(unittest.TestCase):
         small.tap_label('Done')
         small.draw()
         self.assertIsNone(small.pending_input)
+
+    def test_history_menu_screen_persists_and_clears_on_sd(self):
+        other = 'https://example.org/history-target'
+        routes = portal_routes({
+            other: (
+                200,
+                b'<html><head><title>Other saved page</title></head><body><main>'
+                b'<p>Target body text</p></main></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        })
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-history-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = Host(ROOT, work, net=router(routes))
+        pump(host)
+        host.tap(*ADDRESS)
+        host.type_text(other)
+        pump(host)
+        self.assertIn('Target body text', host.texts())
+        history_file = host.sandbox / 'history.txt'
+        self.assertTrue(history_file.exists(), 'history is persisted on the SD card')
+        stored = history_file.read_text()
+        self.assertIn('https://example.org/history-target\tOther saved page', stored)
+
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('History' == t for t in host.texts()), host.texts())
+        host.tap_label('History')
+        host.draw()
+        texts = host.texts()
+        self.assertIn('Other saved page', texts)
+        self.assertIn(other, texts)
+        host.tap_label('Other saved page')
+        pump(host)
+        self.assertIn('Target body text', host.texts())
+
+        host.leave()
+        host2 = Host(ROOT, work, net=router(routes))
+        pump(host2)
+        host2.tap(*MENU)
+        host2.draw()
+        host2.tap_label('History')
+        host2.draw()
+        self.assertIn('Other saved page', host2.texts(), 'history survives relaunch from SD card')
+        host2.tap_label('Clear history')
+        host2.draw()
+        self.assertIn('No history yet', host2.texts())
+        self.assertFalse(history_file.exists(), 'clear history removes the SD file')
+        host2.tap_label('Back')
+        host2.draw()
+        self.assertIn('The Free Encyclopedia', host2.texts())
 
     def test_error_and_retry(self):
         state = {'fail': True}

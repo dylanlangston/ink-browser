@@ -17,19 +17,19 @@ browser.enter_text	Enter text
 diag.cache	HTTP cache
 diag.cache_cleared	HTTP cache cleared
 diag.cache_value	{count} pages, {kb} KB
+diag.clear	Clear logs
 diag.cleared	Logs cleared
+diag.export	Export logs
 diag.export_failed	Could not save logs
+diag.exported	Logs saved to {name}
 diag.file	Log file
 diag.images	Runtime images
 diag.images_value	{count} / {max} loaded
+diag.level	Log level
+diag.lines	Lines: {count}
 diag.perf	Performance
 diag.perf_none	No stats
 diag.perf_value	Draw {draw} µs, {frames} frames
-diag.clear	Clear logs
-diag.export	Export logs
-diag.exported	Logs saved to {name}
-diag.level	Log level
-diag.lines	Lines: {count}
 diag.title	Diagnostics
 download.done	Saved {name} ({size})
 download.error_auth	The server needs a sign-in.
@@ -48,12 +48,16 @@ download.title_failed	Download failed
 download.title_saving	Downloading…
 form.search	Search
 form.text	Text
+history.clear	Clear history
+history.empty	No history yet
+history.title	History
 home.settings	Settings
 link.share_qr	Share link as QR
 link.title	Link
 menu.close_settings	Close settings
 menu.desktop_off	Desktop site: off
 menu.desktop_on	Desktop site: on
+menu.history	History
 menu.home	Home
 menu.reload	Reload
 menu.save_page	Save page

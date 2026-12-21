@@ -17,19 +17,19 @@ browser.enter_text	Tekst invoeren
 diag.cache	HTTP-cache
 diag.cache_cleared	HTTP-cache gewist
 diag.cache_value	{count} pagina's, {kb} KB
+diag.clear	Logs wissen
 diag.cleared	Logs gewist
+diag.export	Logs exporteren
 diag.export_failed	Logs konden niet worden opgeslagen
+diag.exported	Logs opgeslagen in {name}
 diag.file	Logbestand
 diag.images	Runtime-afbeeldingen
 diag.images_value	{count} / {max} geladen
+diag.level	Logniveau
+diag.lines	Regels: {count}
 diag.perf	Prestaties
 diag.perf_none	Geen statistieken
 diag.perf_value	Tekenen {draw} µs, {frames} frames
-diag.clear	Logs wissen
-diag.export	Logs exporteren
-diag.exported	Logs opgeslagen in {name}
-diag.level	Logniveau
-diag.lines	Regels: {count}
 diag.title	Diagnose
 download.done	{name} opgeslagen ({size})
 download.error_auth	De server vereist aanmelding.
@@ -48,12 +48,16 @@ download.title_failed	Download mislukt
 download.title_saving	Downloaden…
 form.search	Zoeken
 form.text	Tekst
+history.clear	Geschiedenis wissen
+history.empty	Nog geen geschiedenis
+history.title	Geschiedenis
 home.settings	Instellingen
 link.share_qr	Link delen als QR
 link.title	Koppeling
 menu.close_settings	Instellingen sluiten
 menu.desktop_off	Desktopsite: uit
 menu.desktop_on	Desktopsite: aan
+menu.history	Geschiedenis
 menu.home	Start
 menu.reload	Herladen
 menu.save_page	Pagina opslaan

@@ -17,19 +17,19 @@ browser.enter_text	输入文本
 diag.cache	HTTP 缓存
 diag.cache_cleared	已清除 HTTP 缓存
 diag.cache_value	{count} 页，{kb} KB
+diag.clear	清除日志
 diag.cleared	已清除日志
+diag.export	导出日志
 diag.export_failed	无法保存日志
+diag.exported	日志已保存到 {name}
 diag.file	日志文件
 diag.images	运行时图片
 diag.images_value	已加载 {count} / {max}
+diag.level	日志级别
+diag.lines	行数：{count}
 diag.perf	性能
 diag.perf_none	无统计数据
 diag.perf_value	绘制 {draw} µs，{frames} 帧
-diag.clear	清除日志
-diag.export	导出日志
-diag.exported	日志已保存到 {name}
-diag.level	日志级别
-diag.lines	行数：{count}
 diag.title	诊断
 download.done	已保存 {name}（{size}）
 download.error_auth	服务器需要登录。
@@ -48,12 +48,16 @@ download.title_failed	下载失败
 download.title_saving	正在下载…
 form.search	搜索
 form.text	文本
+history.clear	清除历史记录
+history.empty	暂无历史记录
+history.title	历史记录
 home.settings	设置
 link.share_qr	将链接分享为二维码
 link.title	链接
 menu.close_settings	关闭设置
 menu.desktop_off	桌面版网站：关闭
 menu.desktop_on	桌面版网站：开启
+menu.history	历史记录
 menu.home	主页
 menu.reload	重新加载
 menu.save_page	保存页面

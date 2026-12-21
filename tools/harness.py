@@ -16,6 +16,18 @@ SIZES = {'small': 17, 'medium': 20, 'large': 26}
 
 STUBS = r'''
 calls = {}
+local __ink_load = load
+function require(name)
+  local src = py_require(name)
+  if type(src) ~= 'string' or src == '' then
+    error("module '" .. tostring(name) .. "' not found")
+  end
+  local chunk, err = __ink_load(src, '@' .. tostring(name), 't')
+  if not chunk then
+    error(err)
+  end
+  return chunk()
+end
 function rec(kind, ...)
   calls[#calls + 1] = table.pack(kind, ...)
 end
@@ -312,6 +324,7 @@ class Host:
             'py_image_release': self.image_release,
             'py_after': self.after,
             'py_longtask': lambda what: self.longtask.append(text(what)),
+            'py_require': self.require_source,
         }
         for name, fn in bridges.items():
             setattr(self.g, name, fn)
@@ -322,12 +335,23 @@ class Host:
         self.L.execute('package = nil; io = nil; os = nil')
         self.L.execute(f"ctx.i18n.locale = {locale!r}")
         self.L.execute(f"dofile([[{(self.app / ENTRY).as_posix()}]])")
-        self.L.execute('load = nil; loadstring = nil; collectgarbage = nil; debug = nil; dofile = nil; require = nil')
+        self.L.execute('load = nil; loadstring = nil; collectgarbage = nil; debug = nil; dofile = nil')
         self.g.on_load(self.g.ctx)
         self._draw = self.L.eval('function() calls = {}; on_draw(ctx, g); return calls end')
         self._fire = self.L.eval('function(t) on_input(ctx, t) end')
         self._leave = self.L.eval('function() on_leave() end')
         self.draw()
+
+    def require_source(self, name):
+        name = text(name)
+        if not re.fullmatch(r'[a-zA-Z0-9_]+', name):
+            return None
+        base = (self.app / ENTRY).parent
+        suffix = '.min.lua' if ENTRY.endswith('.min.lua') else '.lua'
+        path = base / (name + suffix)
+        if not path.is_file():
+            path = base / (name + '.lua')
+        return path.read_bytes() if path.is_file() else None
 
     def font(self, name='medium', px=None):
         size = int(px or SIZES.get(text(name), 20))

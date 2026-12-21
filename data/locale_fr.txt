@@ -17,19 +17,19 @@ browser.enter_text	Saisir du texte
 diag.cache	Cache HTTP
 diag.cache_cleared	Cache HTTP vidé
 diag.cache_value	{count} pages, {kb} Ko
+diag.clear	Effacer les journaux
 diag.cleared	Journaux effacés
+diag.export	Exporter les journaux
 diag.export_failed	Impossible d’enregistrer les journaux
+diag.exported	Journaux enregistrés dans {name}
 diag.file	Fichier journal
 diag.images	Images d’exécution
 diag.images_value	{count} / {max} chargées
+diag.level	Niveau du journal
+diag.lines	Lignes : {count}
 diag.perf	Performances
 diag.perf_none	Aucune statistique
 diag.perf_value	Rendu {draw} µs, {frames} images
-diag.clear	Effacer les journaux
-diag.export	Exporter les journaux
-diag.exported	Journaux enregistrés dans {name}
-diag.level	Niveau du journal
-diag.lines	Lignes : {count}
 diag.title	Diagnostics
 download.done	{name} enregistré ({size})
 download.error_auth	Le serveur demande une connexion.
@@ -48,12 +48,16 @@ download.title_failed	Échec du téléchargement
 download.title_saving	Téléchargement…
 form.search	Rechercher
 form.text	Texte
+history.clear	Effacer l’historique
+history.empty	Aucun historique pour l’instant
+history.title	Historique
 home.settings	Réglages
 link.share_qr	Partager le lien en QR
 link.title	Lien
 menu.close_settings	Fermer les paramètres
 menu.desktop_off	Site bureau : désactivé
 menu.desktop_on	Site bureau : activé
+menu.history	Historique
 menu.home	Accueil
 menu.reload	Recharger
 menu.save_page	Enregistrer la page

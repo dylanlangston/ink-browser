@@ -70,9 +70,14 @@ version: ## Print this build's date-based semver.
 bundle: ## Build the Lua bundle from src/ into build/.
 	$(PY) bundle.py
 
-minify: bundle ## Minify the bundle into build/index.min.lua.
+minify: bundle ## Minify the bundle into build/*.min.lua.
 	node tools/minify.js build/index.lua > build/index.min.lua
-	@wc -c build/index.lua build/index.min.lua
+	@for src in build/lazy_*.lua; do \
+		[ -e "$$src" ] || continue; \
+		case "$$src" in *.min.lua) continue;; esac; \
+		node tools/minify.js "$$src" > "$${src%.lua}.min.lua" || exit 1; \
+	done
+	@wc -c build/index.lua build/index.min.lua build/lazy_*.lua build/lazy_*.min.lua
 
 format: tools/bin/stylua ## Format the Lua sources.
 	$(STYLUA) $(LUA_FILES)
@@ -114,6 +119,13 @@ package: test-min ## Build the installable .xtapp from the minified bundle.
 	cp -R data build/app/data
 	$(PY) tools/version.py $(VERSION_ARG) --stamp manifest.json build/app/manifest.json
 	cp build/index.min.lua build/app/index.lua
+	rm -f build/app/lazy_*.lua
+	@for src in build/lazy_*.lua; do \
+		[ -e "$$src" ] || continue; \
+		case "$$src" in *.min.lua) continue;; esac; \
+		base=$$(basename "$$src" .lua); \
+		cp "$${src%.lua}.min.lua" "build/app/$$base.lua"; \
+	done
 	$(PY) tools/xtpack.py build/app -o $(PACKAGE)
 
 all: check package

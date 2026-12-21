@@ -8,9 +8,13 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 803 KB package (639 KB code + 162 KB DATA) launched
-  and ran in QEMU on XTOS Licorice 26121904; the bundle still has to fit the
-  Lua heap and per-file streamed limit.
+  package and the current 875 KB package (592 KB entry + 106 KB lazy CSS/SVG
+  module = 698 KB code, plus 175 KB DATA) launched and ran in QEMU on XTOS
+  Licorice 26121904; the bundle still has to fit the Lua heap and per-file
+  streamed limit. Keeping the rich CSS pipeline and SVG painter in the lazy
+  module keeps the entry chunk small enough for live scripted pages; a
+  previous single 692 KB entry bundle hit `not enough memory` on the captured
+  Wikipedia portal with its scripts.
 - **No `io`, `os`, `package`, `load`, `loadstring` or `collectgarbage`.** The
   host runs Lua 5.5 with `ctx.gc:collect()` if GC is ever needed.
 - **`ctx.files` is rooted at `/AppFiles/<app_id>`** (`/AppFiles/inkbrowser`).
@@ -127,11 +131,17 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   optional `ctx.perf:info()` draw/frame statistics. It exports the ring buffer
   to `browser.log` in `ctx.files` with an in-app notice plus a pcall-guarded
   `ctx.dialog:toast` when available, reports export failure, and clears the
-  log buffer and file. Lifecycle markers flush immediately; ordinary lines
-  batch up to 16 lines/4 KB, and a failed flush/export retains pending text
-  for retry. Image batches flush their debug summary when done. Verified on
-  QEMU: Diagnostics rendered the path, cache/images/perf rows, export wrote
-  `browser.log`, the in-app notice appeared, and clear removed the file.
+  log buffer and file. Flushes verify the resulting file size; exports write a
+  temp copy, verify its size, replace the target, and write a visible marker
+  line when the ring buffer is empty. Lifecycle markers flush immediately;
+  ordinary lines batch up to 16 lines/4 KB, and a failed flush/export retains
+  pending text for retry. Image batches flush their debug summary when done.
+  Verified on QEMU: Diagnostics rendered the path, cache/images/perf rows,
+  export wrote `browser.log`, the in-app notice appeared, clear removed the
+  file, and exporting after clear recreated `browser.log` with the empty-log
+  marker. **History** uses the same temp-verified write path for
+  `/AppFiles/inkbrowser/history.txt` (100 entries / 32 KB cap), and QEMU
+  verified the History screen and persisted file across a page visit.
   Settings, Ad blocking, Search engine and diagnostics rows fit 480x800 with
   scrollable panels; Diagnostics sits at the bottom of the main Settings list.
 - **Ad blocking:** the bundled fallback rules live in package DATA

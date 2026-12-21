@@ -17,19 +17,19 @@ browser.enter_text	Zadejte text
 diag.cache	Mezipaměť HTTP
 diag.cache_cleared	Mezipaměť HTTP vymazána
 diag.cache_value	{count} stránek, {kb} KB
+diag.clear	Smazat protokol
 diag.cleared	Protokol vymazán
+diag.export	Exportovat protokol
 diag.export_failed	Protokol nelze uložit
+diag.exported	Protokol uložen do {name}
 diag.file	Soubor protokolu
 diag.images	Obrázky za běhu
 diag.images_value	Načteno {count} / {max}
+diag.level	Úroveň protokolu
+diag.lines	Řádky: {count}
 diag.perf	Výkon
 diag.perf_none	Žádné statistiky
 diag.perf_value	Vykreslení {draw} µs, {frames} snímků
-diag.clear	Smazat protokol
-diag.export	Exportovat protokol
-diag.exported	Protokol uložen do {name}
-diag.level	Úroveň protokolu
-diag.lines	Řádky: {count}
 diag.title	Diagnostika
 download.done	{name} uloženo ({size})
 download.error_auth	Server vyžaduje přihlášení.
@@ -48,12 +48,16 @@ download.title_failed	Stahování selhalo
 download.title_saving	Stahování…
 form.search	Hledat
 form.text	Text
+history.clear	Vymazat historii
+history.empty	Zatím žádná historie
+history.title	Historie
 home.settings	Nastavení
 link.share_qr	Sdílet odkaz jako QR
 link.title	Odkaz
 menu.close_settings	Zavřít nastavení
 menu.desktop_off	Počítačová verze: vypnuto
 menu.desktop_on	Počítačová verze: zapnuto
+menu.history	Historie
 menu.home	Domů
 menu.reload	Znovu načíst
 menu.save_page	Uložit stránku

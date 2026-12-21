@@ -17,19 +17,19 @@ browser.enter_text	ཡིག་ཚིག་འཇུག་པ།
 diag.cache	HTTP ཉར་ཚགས།
 diag.cache_cleared	HTTP ཉར་ཚགས་གཙང་སེལ་བྱས་སོང་།
 diag.cache_value	ཤོག་ངོས་ {count} ། {kb} KB
+diag.clear	ཐོ་ཡིག་གཙང་སེལ།
 diag.cleared	ཐོ་ཡིག་གཙང་སེལ་བྱས་སོང་།
+diag.export	ཐོ་ཡིག་ཕྱིར་འདྲེན།
 diag.export_failed	ཐོ་ཡིག་ཉར་བཞག་མ་ཐུབ།
+diag.exported	ཐོ་ཡིག་ {name} ལ་ཉར་བཞག་སོང་།
 diag.file	ཐོ་ཡིག་ཡིག་ཆ།
 diag.images	པར་རིས་བཀོལ་སྤྱོད།
 diag.images_value	བཀོལ་བཞིན་པ {count} / {max}
+diag.level	ཐོ་ཡིག་གི་ཚད།
+diag.lines	ཕྲེང་ཕྲེང་: {count}
 diag.perf	ལས་ནུས།
 diag.perf_none	ཚད་གཞི་མི་འདུག
 diag.perf_value	འབྲི་ {draw} µs ། ཁྱིམ་ {frames}
-diag.clear	ཐོ་ཡིག་གཙང་སེལ།
-diag.export	ཐོ་ཡིག་ཕྱིར་འདྲེན།
-diag.exported	ཐོ་ཡིག་ {name} ལ་ཉར་བཞག་སོང་།
-diag.level	ཐོ་ཡིག་གི་ཚད།
-diag.lines	ཕྲེང་ཕྲེང་: {count}
 diag.title	ཞིབ་བཤེར།
 download.done	{name} ཉར་བཞག་སོང་། ({size})
 download.error_auth	ཞབས་ཞུ་འཕྲུལ་ཆས་ལ་ནང་འཛུལ་དགོས།
@@ -48,12 +48,16 @@ download.title_failed	ཕབ་ལེན་ཕམ་སོང་།
 download.title_saving	ཕབ་ལེན་བྱེད་བཞིན་པ།
 form.search	འཚོལ་བ།
 form.text	ཡིག་ཚིག
+history.clear	ལོ་རྒྱུས་གཙང་སེལ།
+history.empty	ལོ་རྒྱུས་མི་འདུག
+history.title	ལོ་རྒྱུས།
 home.settings	སྒྲིག་བཀོད།
 link.share_qr	སྦྲེལ་ཐག་ QR ལ་བགོ་བཤའ།
 link.title	སྦྲེལ་ཐག
 menu.close_settings	སྒྲིག་བཀོད་ཁ་བརྒྱབ།
 menu.desktop_off	ཁྲི་སྟེང་དྲ་ཚིགས།: ཁ་ཕྱེ་མེད།
 menu.desktop_on	ཁྲི་སྟེང་དྲ་ཚིགས།: ཁ་ཕྱེ་ཡོད།
+menu.history	ལོ་རྒྱུས།
 menu.home	གཙོ་ངོས།
 menu.reload	ཡང་བསྐྱར་འགུགས།
 menu.save_page	དྲ་ངོས་ཉར་བཞག

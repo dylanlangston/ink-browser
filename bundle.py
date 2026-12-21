@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 ORDER = [
-    'log', 'guard', 'ui/text', 'async', 'stream',
+    'log', 'guard', 'ui/text', 'async', 'lazy', 'stream',
     'image/source', 'image/chars', 'image/checksum', 'image', 'image/bmp', 'image/bmp_write',
     'image/jpeg/meta', 'image/jpeg/bits', 'image/jpeg/scan', 'image/jpeg', 'image/png',
     'image/gif/lzw', 'image/gif/blocks', 'image/gif/rows', 'image/gif/walk', 'image/gif', 'image/webp',
@@ -14,14 +14,17 @@ ORDER = [
     'data', 'i18n', 'theme',
     'url', 'web_files', 'web_codec', 'charset', 'http_cache/index', 'http_cache/body', 'http_cache',
     'cookies/parse', 'cookies/store', 'cookies', 'web_storage',
-    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'html/entities', 'html/tokenizer', 'css_selector', 'css', 'layout', 'html/parser',
-    'css_values', 'image/svg', 'css_image', 'css_style', 'css_inline', 'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout',
+    'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'history', 'html/entities', 'html/tokenizer', 'css_selector', 'css', 'layout', 'html/parser',
     'js/opcodes', 'js/lexer', 'js/compiler', 'js/values', 'js/regex', 'js/url_builtins', 'js/builtins_extra',
     'web_window', 'web_client', 'web_xhr', 'web_fetch', 'web_js', 'js/builtins', 'js/vm',
     'js/dom_selectors', 'js/dom_attrs', 'js/dom_events', 'js/dom_forms', 'js/dom_tables',
     'js/dom_traversal', 'js/dom',
     'qr/tables', 'qr/reedsolomon', 'qr/encode', 'qr/pattern', 'qr/data', 'qr/penalty', 'qr/matrix', 'qr',
-    'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'view', 'ui/canvas', 'main',
+    'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'ui/history', 'view', 'ui/canvas', 'main',
+]
+LAZY_WEB = [
+    'image/chars', 'css_values', 'image/svg', 'css_image', 'css_style', 'css_inline',
+    'css_flex', 'css_grid', 'css_box', 'css_paint', 'css_layout',
 ]
 IMPORT = re.compile(r"^local (\w+) = dofile\('src/([\w/]+)\.lua'\)\n?", re.M)
 IMPORT_EXPR = re.compile(r"dofile\('src/([\w/]+)\.lua'\)")
@@ -35,26 +38,62 @@ def module_name(name):
     return name.upper().replace('/', '_')
 
 
-def import_alias(m):
-    alias, name = m.group(1), module_name(m.group(2))
-    return '' if alias == name else f'local {alias} = {name}\n'
+def rewrite(body, external=None):
+    external = external or {}
 
+    def target(name):
+        if name in external:
+            return external[name]
+        return module_name(name)
 
-def rewrite(body):
+    def import_alias(m):
+        alias, name = m.group(1), m.group(2)
+        return '' if alias == target(name) else f'local {alias} = {target(name)}\n'
+
     body = IMPORT.sub(import_alias, body)
-    return IMPORT_EXPR.sub(lambda m: module_name(m.group(1)), body)
+    return IMPORT_EXPR.sub(lambda m: target(m.group(1)), body)
 
 
-def bundle():
+def bundle_entry():
     parts = []
     for name in ORDER:
         body = rewrite(read(name))
         parts.append(f'local {module_name(name)} = (function()\n{body}\nend)()')
+    parts.append(
+        'rawset(_G, \'_INK_SHARED\', { TEXT = UI_TEXT, CSS_SELECTOR = CSS_SELECTOR,'
+        ' URL = URL, ASYNC = ASYNC })'
+    )
     return '\n\n'.join(parts) + '\n'
 
 
-if __name__ == '__main__':
+def bundle_lazy(name, modules):
+    shared = {'ui/text': 'Text', 'css_selector': 'Selector', 'url': 'URL', 'async': 'Async'}
+    parts = [
+        "local DEPS = rawget(_G, '_INK_SHARED') or {}\n"
+        'local Text = DEPS.TEXT\n'
+        'local Selector = DEPS.CSS_SELECTOR\n'
+        'local URL = DEPS.URL\n'
+        'local Async = DEPS.ASYNC'
+    ]
+    for mod in modules:
+        body = rewrite(read(mod), shared)
+        parts.append(f'local {module_name(mod)} = (function()\n{body}\nend)()')
+    if name == 'lazy_web':
+        parts.append('return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG }')
+    else:
+        parts.append('return {}')
+    return '\n\n'.join(parts) + '\n'
+
+
+def main():
     out = ROOT / 'build' / 'index.lua'
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(bundle())
+    out.write_text(bundle_entry())
     print('wrote', out.relative_to(ROOT))
+    lazy = ROOT / 'build' / 'lazy_web.lua'
+    lazy.write_text(bundle_lazy('lazy_web', LAZY_WEB))
+    print('wrote', lazy.relative_to(ROOT))
+
+
+if __name__ == '__main__':
+    main()

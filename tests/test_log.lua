@@ -109,3 +109,13 @@ check(
 Log.clear()
 eq(#Log.lines(), 0, 'clear empties the buffer')
 eq(files_store[Log.FILE], nil, 'clear removes the file')
+
+Log.set_level('off')
+Log.clear()
+eq(Log.export(), Log.FILE, 'empty log export still writes a diagnostic file')
+check(
+  files_store[Log.FILE] ~= nil and files_store[Log.FILE]:find('empty', 1, true) ~= nil,
+  'empty export creates a visible marker instead of a missing file'
+)
+Log.clear()
+eq(files_store[Log.FILE], nil, 'final clear removes the exported file')

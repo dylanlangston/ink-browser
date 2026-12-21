@@ -113,8 +113,14 @@ return {
     title = 'Alert',
     close = 'Close',
   },
+  history = {
+    title = 'History',
+    empty = 'No history yet',
+    clear = 'Clear history',
+  },
   menu = {
     home = 'Home',
+    history = 'History',
     reload = 'Reload',
     save_page = 'Save page',
     zoom = 'Zoom: {percent}%',

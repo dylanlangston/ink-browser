@@ -49,25 +49,104 @@ Log.path = function()
   return Log.FILE
 end
 
+local function file_size(files, name)
+  local ok, size = pcall(function()
+    return tonumber(files:size(name) or 0)
+  end)
+  if not ok then
+    return nil
+  end
+  return size
+end
+
+local function file_exists(files, name)
+  local ok, exists = pcall(function()
+    return files:exists(name)
+  end)
+  return ok and exists == true
+end
+
 Log.flush = function()
   if #pending == 0 or not ctx or not ctx.files then
     return false
   end
   local files = ctx.files
   local text = table.concat(pending, '\n') .. '\n'
-  local ok, written = pcall(function()
-    local exists = files:exists(Log.FILE)
-    local size = exists and tonumber(files:size(Log.FILE)) or 0
-    if not exists or (size or 0) >= Log.MAX_BYTES then
-      return files:write(Log.FILE, text)
-    end
-    return files:append(Log.FILE, text)
-  end)
-  if ok and written ~= false then
-    pending, pending_bytes = {}, 0
-    return true
+  local exists = file_exists(files, Log.FILE)
+  local before = exists and file_size(files, Log.FILE) or 0
+  if before == nil then
+    return false
   end
-  return false
+  local replace = not exists or before >= Log.MAX_BYTES
+  local ok = pcall(function()
+    if replace then
+      if files:write(Log.FILE, text) == false then
+        error('write failed')
+      end
+    elseif files:append(Log.FILE, text) == false then
+      error('append failed')
+    end
+  end)
+  if not ok then
+    return false
+  end
+  local after = file_size(files, Log.FILE)
+  if after ~= (replace and #text or before + #text) then
+    return false
+  end
+  pending, pending_bytes = {}, 0
+  return true
+end
+
+local function put_chunks(files, name, text)
+  local chunk = 32768
+  local first, at = true, 1
+  while at <= #text do
+    local part = text:sub(at, at + chunk - 1)
+    local ok, res
+    if first then
+      ok, res = pcall(function()
+        return files:write(name, part)
+      end)
+    else
+      ok, res = pcall(function()
+        return files:append(name, part)
+      end)
+    end
+    if not ok or res == false then
+      return false
+    end
+    first = false
+    at = at + #part
+  end
+  return true
+end
+
+local function write_file(files, name, text)
+  local tmp = name .. '.tmp'
+  pcall(function()
+    files:remove(tmp)
+  end)
+  if not put_chunks(files, tmp, text) or file_size(files, tmp) ~= #text then
+    pcall(function()
+      files:remove(tmp)
+    end)
+    return false
+  end
+  pcall(function()
+    files:remove(name)
+  end)
+  if not put_chunks(files, name, text) or file_size(files, name) ~= #text then
+    pcall(function()
+      files:remove(name)
+      files:remove(tmp)
+    end)
+    return false
+  end
+  pcall(function()
+    files:remove(tmp)
+  end)
+  return true
 end
 
 local persist = function(line)
@@ -124,26 +203,14 @@ Log.export = function()
     return nil
   end
   local text = table.concat(lines, '\n')
-  local files, chunk = ctx.files, 262144
-  local ok, written = pcall(function()
-    if files:write(Log.FILE, text:sub(1, math.min(#text, chunk))) == false then
-      return false
-    end
-    local at = chunk
-    while at < #text do
-      local part = text:sub(at + 1, math.min(#text, at + chunk))
-      if files:append(Log.FILE, part) == false then
-        return false
-      end
-      at = at + #part
-    end
-    return true
-  end)
-  if ok and written ~= false then
-    pending, pending_bytes = {}, 0
-    return Log.FILE
+  if text == '' then
+    text = 'Ink Browser log empty (level=' .. tostring(level) .. ')\n'
   end
-  return nil
+  if not write_file(ctx.files, Log.FILE, text) then
+    return nil
+  end
+  pending, pending_bytes = {}, 0
+  return Log.FILE
 end
 
 Log.next_level = function()

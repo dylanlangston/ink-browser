@@ -17,19 +17,19 @@ browser.enter_text	テキストを入力
 diag.cache	HTTPキャッシュ
 diag.cache_cleared	HTTPキャッシュを消去しました
 diag.cache_value	{count} ページ、{kb} KB
+diag.clear	ログを消去
 diag.cleared	ログを消去しました
+diag.export	ログを書き出す
 diag.export_failed	ログを保存できませんでした
+diag.exported	ログを {name} に保存しました
 diag.file	ログファイル
 diag.images	実行時画像
 diag.images_value	{count} / {max} 読み込み済み
+diag.level	ログレベル
+diag.lines	行数: {count}
 diag.perf	パフォーマンス
 diag.perf_none	統計なし
 diag.perf_value	描画 {draw} µs、{frames} フレーム
-diag.clear	ログを消去
-diag.export	ログを書き出す
-diag.exported	ログを {name} に保存しました
-diag.level	ログレベル
-diag.lines	行数: {count}
 diag.title	診断
 download.done	{name} を保存しました ({size})
 download.error_auth	サーバーにはサインインが必要です。
@@ -48,12 +48,16 @@ download.title_failed	ダウンロードに失敗しました
 download.title_saving	ダウンロード中…
 form.search	検索
 form.text	テキスト
+history.clear	履歴を消去
+history.empty	履歴はまだありません
+history.title	履歴
 home.settings	設定
 link.share_qr	リンクを QR として共有
 link.title	リンク
 menu.close_settings	設定を閉じる
 menu.desktop_off	デスクトップサイト: オフ
 menu.desktop_on	デスクトップサイト: オン
+menu.history	履歴
 menu.home	ホーム
 menu.reload	再読み込み
 menu.save_page	ページを保存

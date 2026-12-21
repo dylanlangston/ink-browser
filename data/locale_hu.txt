@@ -17,19 +17,19 @@ browser.enter_text	Szöveg beírása
 diag.cache	HTTP-gyorsítótár
 diag.cache_cleared	HTTP-gyorsítótár törölve
 diag.cache_value	{count} oldal, {kb} KB
+diag.clear	Napló törlése
 diag.cleared	Napló törölve
+diag.export	Napló exportálása
 diag.export_failed	Nem sikerült menteni a naplót
+diag.exported	Napló mentve ide: {name}
 diag.file	Naplófájl
 diag.images	Futásidejű képek
 diag.images_value	Betöltve {count} / {max}
+diag.level	Naplózási szint
+diag.lines	Sorok: {count}
 diag.perf	Teljesítmény
 diag.perf_none	Nincsenek statisztikák
 diag.perf_value	Rajzolás {draw} µs, {frames} képkocka
-diag.clear	Napló törlése
-diag.export	Napló exportálása
-diag.exported	Napló mentve ide: {name}
-diag.level	Naplózási szint
-diag.lines	Sorok: {count}
 diag.title	Diagnosztika
 download.done	{name} mentve ({size})
 download.error_auth	A kiszolgáló bejelentkezést kér.
@@ -48,12 +48,16 @@ download.title_failed	A letöltés sikertelen
 download.title_saving	Letöltés…
 form.search	Keresés
 form.text	Szöveg
+history.clear	Előzmények törlése
+history.empty	Még nincs előzmény
+history.title	Előzmények
 home.settings	Beállítások
 link.share_qr	Hivatkozás megosztása QR-ként
 link.title	Hivatkozás
 menu.close_settings	Beállítások bezárása
 menu.desktop_off	Asztali webhely: kikapcsolva
 menu.desktop_on	Asztali webhely: bekapcsolva
+menu.history	Előzmények
 menu.home	Kezdőlap
 menu.reload	Újratöltés
 menu.save_page	Oldal mentése

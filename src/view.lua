@@ -10,6 +10,7 @@ local Share = dofile('src/ui/share.lua')
 local LinkMenu = dofile('src/ui/link_menu.lua')
 local SettingsPanel = dofile('src/ui/settings.lua')
 local Diag = dofile('src/ui/diag.lua')
+local HistoryView = dofile('src/ui/history.lua')
 local Engines = dofile('src/ui/engines.lua')
 
 local View = {}
@@ -203,6 +204,12 @@ local function draw_menu(g, fonts)
       label = T('menu.home'),
       fn = function()
         Browser.home()
+      end,
+    },
+    {
+      label = T('menu.history'),
+      fn = function()
+        Browser.open_history()
       end,
     },
     {
@@ -692,7 +699,9 @@ function View.draw(g)
     Share.draw(g, fonts)
     return
   end
-  if S.settings_open then
+  if S.history_open then
+    HistoryView.draw(g, fonts, View.TOP, View.M)
+  elseif S.settings_open then
     if S.diag_open then
       Diag.draw(g, fonts, View.TOP, View.M)
     elseif S.engines_open then

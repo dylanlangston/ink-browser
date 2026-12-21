@@ -17,19 +17,19 @@ browser.enter_text	Masukkan teks
 diag.cache	Cache HTTP
 diag.cache_cleared	Cache HTTP dibersihkan
 diag.cache_value	{count} halaman, {kb} KB
+diag.clear	Hapus log
 diag.cleared	Log dibersihkan
+diag.export	Ekspor log
 diag.export_failed	Tidak dapat menyimpan log
+diag.exported	Log disimpan ke {name}
 diag.file	Berkas log
 diag.images	Gambar runtime
 diag.images_value	{count} / {max} dimuat
+diag.level	Tingkat log
+diag.lines	Baris: {count}
 diag.perf	Kinerja
 diag.perf_none	Tidak ada statistik
 diag.perf_value	Gambar {draw} µs, {frames} bingkai
-diag.clear	Hapus log
-diag.export	Ekspor log
-diag.exported	Log disimpan ke {name}
-diag.level	Tingkat log
-diag.lines	Baris: {count}
 diag.title	Diagnostik
 download.done	{name} disimpan ({size})
 download.error_auth	Server memerlukan masuk.
@@ -48,12 +48,16 @@ download.title_failed	Unduhan gagal
 download.title_saving	Mengunduh…
 form.search	Cari
 form.text	Teks
+history.clear	Hapus riwayat
+history.empty	Belum ada riwayat
+history.title	Riwayat
 home.settings	Pengaturan
 link.share_qr	Bagikan tautan sebagai QR
 link.title	Tautan
 menu.close_settings	Tutup pengaturan
 menu.desktop_off	Situs desktop: nonaktif
 menu.desktop_on	Situs desktop: aktif
+menu.history	Riwayat
 menu.home	Beranda
 menu.reload	Muat ulang
 menu.save_page	Simpan halaman

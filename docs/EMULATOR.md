@@ -79,9 +79,12 @@ On the Licorice 26121904 emulator with the network agent:
 - The page-lifecycle log markers (`page: open`, `page: ready`, `page: progress`,
   `page: settled`) are emitted and flushed to `browser.log`; the QEMU test
   driver polls those markers for synchronization instead of relying on fixed
-  sleeps. The current 866,672 B package (691,961 B single-file streamed code
-  section + 172,376 B DATA) launched and rendered the suite on the same
-  firmware.
+  sleeps. The current 875,568 B package (697,841 B streamed code in two files:
+  592 KB entry + 106 KB lazy CSS/SVG module, plus 175,378 B DATA) launched and
+  rendered the suite on the same firmware. The single-file precursor hit
+  `not enough memory` on the captured 122 KB Wikipedia portal after scripts had
+  run; splitting the rich CSS/SVG pipeline into `lazy_web.lua` fixed that page
+  (28 lines, 1 rerender, no errors).
 - Progressive rendering was verified on the firmware with a 242-line local
   page: the first `page: progress` marker flushed before `page: ready`, the
   log recorded 40 throttled progress snapshots over roughly one second, and
@@ -104,6 +107,11 @@ On the Licorice 26121904 emulator with the network agent:
   count and live `ctx.perf:info()` draw/frame figures. Tapping Export logs
   wrote `browser.log` and displayed the in-app notice (plus the host toast);
   tapping Clear logs reset the buffer to zero lines and removed the file.
+  Exporting after Clear recreated `browser.log` with the empty-log marker line,
+  confirming a visible export file even with zero buffered lines.
+- History on QEMU recorded `/AppFiles/inkbrowser/history.txt` with the captured
+  portal URL and title; Menu → History rendered the History screen with the
+  entry and Clear history action, and the entry reopened from the SD file.
 - Hacker News (`https://news.ycombinator.com/`) fetched live and rendered its
   table-based story list, links, points/comments and search form on the device.
 - The settings file in `/AppFiles/inkbrowser/settings.cfg` was loaded on boot

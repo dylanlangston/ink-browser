@@ -17,19 +17,19 @@ browser.enter_text	ป้อนข้อความ
 diag.cache	แคช HTTP
 diag.cache_cleared	ล้างแคช HTTP แล้ว
 diag.cache_value	{count} หน้า, {kb} KB
+diag.clear	ล้างบันทึก
 diag.cleared	ล้างบันทึกแล้ว
+diag.export	ส่งออกบันทึก
 diag.export_failed	ไม่สามารถบันทึกบันทึกได้
+diag.exported	บันทึกถูกเก็บไว้ที่ {name}
 diag.file	ไฟล์บันทึก
 diag.images	รูปภาพขณะทำงาน
 diag.images_value	โหลดแล้ว {count} / {max}
+diag.level	ระดับบันทึก
+diag.lines	บรรทัด: {count}
 diag.perf	ประสิทธิภาพ
 diag.perf_none	ไม่มีสถิติ
 diag.perf_value	วาด {draw} µs, {frames} เฟรม
-diag.clear	ล้างบันทึก
-diag.export	ส่งออกบันทึก
-diag.exported	บันทึกถูกเก็บไว้ที่ {name}
-diag.level	ระดับบันทึก
-diag.lines	บรรทัด: {count}
 diag.title	การวินิจฉัย
 download.done	บันทึก {name} แล้ว ({size})
 download.error_auth	เซิร์ฟเวอร์ต้องการการลงชื่อเข้าใช้
@@ -48,12 +48,16 @@ download.title_failed	ดาวน์โหลดล้มเหลว
 download.title_saving	กำลังดาวน์โหลด…
 form.search	ค้นหา
 form.text	ข้อความ
+history.clear	ล้างประวัติ
+history.empty	ยังไม่มีประวัติ
+history.title	ประวัติ
 home.settings	การตั้งค่า
 link.share_qr	แชร์ลิงก์เป็น QR
 link.title	ลิงก์
 menu.close_settings	ปิดการตั้งค่า
 menu.desktop_off	เว็บไซต์เดสก์ท็อป: ปิด
 menu.desktop_on	เว็บไซต์เดสก์ท็อป: เปิด
+menu.history	ประวัติ
 menu.home	หน้าแรก
 menu.reload	โหลดใหม่
 menu.save_page	บันทึกหน้า

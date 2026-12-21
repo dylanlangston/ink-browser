@@ -17,19 +17,19 @@ browser.enter_text	Введите текст
 diag.cache	HTTP-кэш
 diag.cache_cleared	HTTP-кэш очищен
 diag.cache_value	{count} страниц, {kb} КБ
+diag.clear	Очистить журнал
 diag.cleared	Журнал очищен
+diag.export	Экспорт журнала
 diag.export_failed	Не удалось сохранить журнал
+diag.exported	Журнал сохранён в {name}
 diag.file	Файл журнала
 diag.images	Изображения среды выполнения
 diag.images_value	Загружено {count} / {max}
+diag.level	Уровень журнала
+diag.lines	Строк: {count}
 diag.perf	Производительность
 diag.perf_none	Нет статистики
 diag.perf_value	Отрисовка {draw} µs, {frames} кадров
-diag.clear	Очистить журнал
-diag.export	Экспорт журнала
-diag.exported	Журнал сохранён в {name}
-diag.level	Уровень журнала
-diag.lines	Строк: {count}
 diag.title	Диагностика
 download.done	{name} сохранён ({size})
 download.error_auth	Серверу требуется вход.
@@ -48,12 +48,16 @@ download.title_failed	Ошибка загрузки
 download.title_saving	Загрузка…
 form.search	Найти
 form.text	Текст
+history.clear	Очистить историю
+history.empty	История пуста
+history.title	История
 home.settings	Настройки
 link.share_qr	Поделиться ссылкой как QR
 link.title	Ссылка
 menu.close_settings	Закрыть настройки
 menu.desktop_off	Полная версия: выкл.
 menu.desktop_on	Полная версия: вкл.
+menu.history	История
 menu.home	Главная
 menu.reload	Обновить
 menu.save_page	Сохранить страницу

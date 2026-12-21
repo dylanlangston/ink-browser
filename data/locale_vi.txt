@@ -17,19 +17,19 @@ browser.enter_text	Nhập văn bản
 diag.cache	Bộ nhớ đệm HTTP
 diag.cache_cleared	Đã xóa bộ nhớ đệm HTTP
 diag.cache_value	{count} trang, {kb} KB
+diag.clear	Xóa nhật ký
 diag.cleared	Đã xóa nhật ký
+diag.export	Xuất nhật ký
 diag.export_failed	Không thể lưu nhật ký
+diag.exported	Nhật ký đã lưu vào {name}
 diag.file	Tệp nhật ký
 diag.images	Hình ảnh thời gian chạy
 diag.images_value	Đã tải {count} / {max}
+diag.level	Mức nhật ký
+diag.lines	Dòng: {count}
 diag.perf	Hiệu năng
 diag.perf_none	Không có số liệu
 diag.perf_value	Vẽ {draw} µs, {frames} khung hình
-diag.clear	Xóa nhật ký
-diag.export	Xuất nhật ký
-diag.exported	Nhật ký đã lưu vào {name}
-diag.level	Mức nhật ký
-diag.lines	Dòng: {count}
 diag.title	Chẩn đoán
 download.done	Đã lưu {name} ({size})
 download.error_auth	Máy chủ yêu cầu đăng nhập.
@@ -48,12 +48,16 @@ download.title_failed	Tải xuống thất bại
 download.title_saving	Đang tải xuống…
 form.search	Tìm kiếm
 form.text	Văn bản
+history.clear	Xóa lịch sử
+history.empty	Chưa có lịch sử
+history.title	Lịch sử
 home.settings	Cài đặt
 link.share_qr	Chia sẻ liên kết dưới dạng QR
 link.title	Liên kết
 menu.close_settings	Đóng cài đặt
 menu.desktop_off	Trang dành cho máy tính: tắt
 menu.desktop_on	Trang dành cho máy tính: bật
+menu.history	Lịch sử
 menu.home	Trang chủ
 menu.reload	Tải lại
 menu.save_page	Lưu trang
