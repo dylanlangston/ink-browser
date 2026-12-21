@@ -69,6 +69,7 @@ menu.desktop_off	Situs desktop: nonaktif
 menu.desktop_on	Situs desktop: aktif
 menu.history	Riwayat
 menu.home	Beranda
+menu.js_off	JS nonaktif
 menu.reload	Muat ulang
 menu.save_page	Simpan halaman
 menu.share	Bagikan

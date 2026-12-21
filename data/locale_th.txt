@@ -69,6 +69,7 @@ menu.desktop_off	เว็บไซต์เดสก์ท็อป: ปิด
 menu.desktop_on	เว็บไซต์เดสก์ท็อป: เปิด
 menu.history	ประวัติ
 menu.home	หน้าแรก
+menu.js_off	JS ปิด
 menu.reload	โหลดใหม่
 menu.save_page	บันทึกหน้า
 menu.share	แชร์

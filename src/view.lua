@@ -261,7 +261,7 @@ local function draw_menu(g, fonts)
       end,
     },
     {
-      label = S.js_step and T('menu.step_on') or T('menu.step_off'),
+      label = S.js_off and T('menu.js_off') or (S.js_step and T('menu.step_on') or T('menu.step_off')),
       fn = function()
         Browser.toggle_js_step()
       end,

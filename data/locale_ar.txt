@@ -69,6 +69,7 @@ menu.desktop_off	موقع سطح المكتب: متوقف
 menu.desktop_on	موقع سطح المكتب: مفعّل
 menu.history	السجل
 menu.home	الصفحة الرئيسية
+menu.js_off	JS متوقف
 menu.reload	إعادة التحميل
 menu.save_page	حفظ الصفحة
 menu.share	مشاركة

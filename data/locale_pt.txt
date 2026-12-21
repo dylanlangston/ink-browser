@@ -69,6 +69,7 @@ menu.desktop_off	Site para computador: desativado
 menu.desktop_on	Site para computador: ativado
 menu.history	Histórico
 menu.home	Início
+menu.js_off	JS desativado
 menu.reload	Recarregar
 menu.save_page	Salvar página
 menu.share	Compartilhar

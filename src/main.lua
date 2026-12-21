@@ -32,7 +32,8 @@ function on_load(ctx)
   S.hits, S.history, S.forward = {}, {}, {}
   S.scroll, S.scroll_x, S.doc, S.loading, S.error = 0, 0, nil, false, nil
   S.loading_frame = 0
-  S.menu, S.download, S.js_step, S.js_page, S.js_gate, S.js_debug = false, nil, false, nil, nil, nil
+  S.menu, S.download, S.js_step, S.js_off, S.js_page, S.js_gate, S.js_debug =
+    false, nil, false, false, nil, nil, nil
   S.settings_open = false
   S.diag_open = false
   S.engines_open = false
@@ -110,7 +111,7 @@ local function scroll_step()
 end
 
 local function scroll_side(direction)
-  if S.js_gate or S.share or S.link_menu then
+  if S.share or S.link_menu then
     return true
   end
   if S.history_open then
@@ -163,16 +164,30 @@ local function input(ctx, ev)
   if ev.type ~= 'pointer' then
     return
   end
-  if S.js_gate then
-    if ev.phase == 'up' then
-      local resume = S.js_gate
-      S.js_gate = nil
-      resume()
-    end
-    return true
-  end
   local x = (ev.x or 0) - (S.inset and S.inset.left or 0)
   local y = (ev.y or 0) - (S.inset and S.inset.top or 0)
+  if S.js_gate then
+    local overlay = S.menu or S.settings_open or S.history_open or S.bookmarks_open or S.share or S.link_menu
+    local ui = y < 64 or overlay
+    if ev.phase == 'down' then
+      if not ui then
+        return true
+      end
+    elseif ev.phase == 'move' or ev.phase == 'cancel' then
+      if not S.press then
+        return true
+      end
+    elseif ev.phase == 'up' then
+      if not S.press and not ui then
+        local resume = S.js_gate
+        S.js_gate = nil
+        resume()
+        return true
+      end
+    else
+      return true
+    end
+  end
   if ev.phase == 'down' then
     S.press = { x = x, y = y, last_x = x, last_y = y }
     return

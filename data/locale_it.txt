@@ -69,6 +69,7 @@ menu.desktop_off	Sito desktop: disattivato
 menu.desktop_on	Sito desktop: attivato
 menu.history	Cronologia
 menu.home	Pagina iniziale
+menu.js_off	JS disattivato
 menu.reload	Ricarica
 menu.save_page	Salva pagina
 menu.share	Condividi

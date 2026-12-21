@@ -69,6 +69,7 @@ menu.desktop_off	桌面版網站：關閉
 menu.desktop_on	桌面版網站：開啟
 menu.history	歷史記錄
 menu.home	首頁
+menu.js_off	JS 關閉
 menu.reload	重新載入
 menu.save_page	儲存頁面
 menu.share	分享

@@ -65,7 +65,8 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   zoom/desktop toggles (desktop pages use a 1024px
   virtual viewport, capped at 2048px of rich CSS content before scaling),
   persistent History screen actions, **Add bookmark**/**Bookmarks** screen
-  actions, link share actions, language/theme cycling and diagnostics actions
+  actions, link share actions, language/theme/JS-mode (normal, single-step,
+  JS-off) cycling and diagnostics actions
   (log export/clear, HTTP cache clear and stats). **`src/history.lua`** owns
   the bounded `history.txt` store in `ctx.files` (100 entries / 32 KB, newest
   first, deduplicated URLs, field escaping); **`src/ui/history.lua`** draws its

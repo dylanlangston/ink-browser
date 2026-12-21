@@ -69,6 +69,7 @@ menu.desktop_off	Laman desktop: mati
 menu.desktop_on	Laman desktop: hidup
 menu.history	Sejarah
 menu.home	Utama
+menu.js_off	JS dimatikan
 menu.reload	Muat semula
 menu.save_page	Simpan halaman
 menu.share	Kongsi

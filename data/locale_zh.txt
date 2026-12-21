@@ -69,6 +69,7 @@ menu.desktop_off	桌面版网站：关闭
 menu.desktop_on	桌面版网站：开启
 menu.history	历史记录
 menu.home	主页
+menu.js_off	JS 关闭
 menu.reload	重新加载
 menu.save_page	保存页面
 menu.share	分享

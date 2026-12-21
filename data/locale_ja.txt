@@ -69,6 +69,7 @@ menu.desktop_off	デスクトップサイト: オフ
 menu.desktop_on	デスクトップサイト: オン
 menu.history	履歴
 menu.home	ホーム
+menu.js_off	JS オフ
 menu.reload	再読み込み
 menu.save_page	ページを保存
 menu.share	共有

@@ -69,6 +69,7 @@ menu.desktop_off	Desktop site: off
 menu.desktop_on	Desktop site: on
 menu.history	History
 menu.home	Home
+menu.js_off	JS off
 menu.reload	Reload
 menu.save_page	Save page
 menu.share	Share

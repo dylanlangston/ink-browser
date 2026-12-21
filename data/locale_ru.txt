@@ -69,6 +69,7 @@ menu.desktop_off	Полная версия: выкл.
 menu.desktop_on	Полная версия: вкл.
 menu.history	История
 menu.home	Главная
+menu.js_off	JS выкл.
 menu.reload	Обновить
 menu.save_page	Сохранить страницу
 menu.share	Поделиться

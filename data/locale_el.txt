@@ -69,6 +69,7 @@ menu.desktop_off	Ιστότοπος υπολογιστή: ανενεργό
 menu.desktop_on	Ιστότοπος υπολογιστή: ενεργό
 menu.history	Ιστορικό
 menu.home	Αρχική
+menu.js_off	JS ανενεργό
 menu.reload	Επαναφόρτωση
 menu.save_page	Αποθήκευση σελίδας
 menu.share	Κοινοποίηση

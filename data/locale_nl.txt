@@ -69,6 +69,7 @@ menu.desktop_off	Desktopsite: uit
 menu.desktop_on	Desktopsite: aan
 menu.history	Geschiedenis
 menu.home	Start
+menu.js_off	JS uit
 menu.reload	Herladen
 menu.save_page	Pagina opslaan
 menu.share	Delen

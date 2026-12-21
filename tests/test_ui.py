@@ -1587,6 +1587,94 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
                 break
         self.assertIn('stepped', host.texts())
 
+    def test_js_modes_cycle_and_js_off_skips_scripts(self):
+        page = (
+            b'<html><body><main><p id="out">static text</p></main>'
+            b'<script>document.getElementById("out").textContent = "inline ran";</script>'
+            b'<script src="/ext.js"></script></body></html>'
+        )
+        external = b'document.getElementById("out").textContent = "external ran";'
+        requests = []
+        routes = portal_routes({
+            'https://js.example/off': (200, page, {'content-type': 'text/html'}),
+            'https://js.example/ext.js': (200, external, {'content-type': 'application/javascript'}),
+        })
+        host = boot(router(routes, requests))
+        pump(host, 500)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Step JS: off' in t for t in host.texts()), host.texts())
+        host.tap_label('Step JS: off')
+        host.draw()
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Step JS: on' in t for t in host.texts()), host.texts())
+        host.tap_label('Step JS: on')
+        pump(host, 1000)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('JS off' in t for t in host.texts()), host.texts())
+        host.tap_label('JS off')
+        pump(host, 1000)
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('Step JS: off' in t for t in host.texts()), host.texts())
+        host.tap_label('Step JS: off')
+        host.draw()
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Step JS: on')
+        pump(host, 1000)
+        host.tap(*ADDRESS)
+        host.type_text('https://js.example/off')
+        pump(host, 1000)
+        texts = host.texts()
+        self.assertIn('static text', texts)
+        self.assertFalse(any('inline ran' in t or 'external ran' in t for t in texts), texts)
+        self.assertFalse(any(url.endswith('/ext.js') for url in requests), 'JS off skips external scripts')
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('JS off' in t for t in host.texts()), host.texts())
+        host.tap_label('JS off')
+        pump(host, 1000)
+        self.assertIn('external ran', host.texts(), 'toggling JS on reruns the current page')
+        self.assertTrue(any(url.endswith('/ext.js') for url in requests), 'JS on fetches external scripts')
+
+    def test_menu_works_while_single_stepping_and_toggles_live(self):
+        page = (
+            b'<html><body><main><p id="out">before</p></main>'
+            b'<script>document.getElementById("out").textContent = "stepped";</script></body></html>'
+        )
+        routes = portal_routes({
+            'https://js.example/live': (200, page, {'content-type': 'text/html'}),
+        })
+        host = boot(router(routes))
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Step JS: off')
+        host.draw()
+        host.tap(*ADDRESS)
+        host.type_text('https://js.example/live')
+        pump(host, 1000)
+        host.draw()
+        step_label = next((t for t in host.texts() if 'JS step' in t), None)
+        self.assertIsNotNone(step_label, host.texts())
+        host.tap(*MENU)
+        host.draw()
+        texts = host.texts()
+        self.assertTrue(any('Step JS: on' in t for t in texts), 'hamburger opens the menu while stepping')
+        self.assertIn(step_label, texts, 'opening the menu does not advance the JS step')
+        host.tap_label('Step JS: on')
+        pump(host, 1000)
+        self.assertIn('before', host.texts(), 'switching to JS off reloads without scripts')
+        self.assertNotIn('stepped', host.texts())
+        host.tap(*MENU)
+        host.draw()
+        self.assertTrue(any('JS off' in t for t in host.texts()), host.texts())
+        host.tap_label('JS off')
+        pump(host, 1000)
+        self.assertIn('stepped', host.texts(), 'switching JS back on reloads and runs scripts')
+
     def test_adblock_blocks_tracker_images_and_scripts(self):
         requests = []
         page = b'''<html><head><title>Adblock</title></head><body><main>

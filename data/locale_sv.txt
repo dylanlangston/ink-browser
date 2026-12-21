@@ -69,6 +69,7 @@ menu.desktop_off	Skrivbordssida: av
 menu.desktop_on	Skrivbordssida: på
 menu.history	Historik
 menu.home	Hem
+menu.js_off	JS av
 menu.reload	Ladda om
 menu.save_page	Spara sida
 menu.share	Dela

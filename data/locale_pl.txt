@@ -69,6 +69,7 @@ menu.desktop_off	Strona komputerowa: wył.
 menu.desktop_on	Strona komputerowa: wł.
 menu.history	Historia
 menu.home	Strona główna
+menu.js_off	JS wyłączony
 menu.reload	Odśwież
 menu.save_page	Zapisz stronę
 menu.share	Udostępnij

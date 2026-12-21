@@ -69,6 +69,7 @@ menu.desktop_off	데스크톱 사이트: 끔
 menu.desktop_on	데스크톱 사이트: 켬
 menu.history	방문 기록
 menu.home	홈
+menu.js_off	JS 끔
 menu.reload	새로 고침
 menu.save_page	페이지 저장
 menu.share	공유

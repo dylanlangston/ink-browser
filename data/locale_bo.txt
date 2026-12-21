@@ -69,6 +69,7 @@ menu.desktop_off	ཁྲི་སྟེང་དྲ་ཚིགས།: ཁ་ཕ�
 menu.desktop_on	ཁྲི་སྟེང་དྲ་ཚིགས།: ཁ་ཕྱེ་ཡོད།
 menu.history	ལོ་རྒྱུས།
 menu.home	གཙོ་ངོས།
+menu.js_off	JS ཁ་ཕྱེ་མེད།
 menu.reload	ཡང་བསྐྱར་འགུགས།
 menu.save_page	དྲ་ངོས་ཉར་བཞག
 menu.share	བགོ་བཤའ།

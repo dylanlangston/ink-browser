@@ -69,6 +69,7 @@ menu.desktop_off	Sitio de escritorio: desactivado
 menu.desktop_on	Sitio de escritorio: activado
 menu.history	Historial
 menu.home	Inicio
+menu.js_off	JS desactivado
 menu.reload	Recargar
 menu.save_page	Guardar página
 menu.share	Compartir

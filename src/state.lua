@@ -19,6 +19,7 @@ local S = {
   menu = false,
   download = nil,
   js_step = false,
+  js_off = false,
   settings_open = false,
   diag_open = false,
   engines_open = false,

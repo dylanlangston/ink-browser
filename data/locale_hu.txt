@@ -69,6 +69,7 @@ menu.desktop_off	Asztali webhely: kikapcsolva
 menu.desktop_on	Asztali webhely: bekapcsolva
 menu.history	Előzmények
 menu.home	Kezdőlap
+menu.js_off	JS kikapcsolva
 menu.reload	Újratöltés
 menu.save_page	Oldal mentése
 menu.share	Megosztás

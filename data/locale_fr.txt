@@ -69,6 +69,7 @@ menu.desktop_off	Site bureau : désactivé
 menu.desktop_on	Site bureau : activé
 menu.history	Historique
 menu.home	Accueil
+menu.js_off	JS désactivé
 menu.reload	Recharger
 menu.save_page	Enregistrer la page
 menu.share	Partager

@@ -152,6 +152,7 @@ return {
     close_settings = 'Close settings',
     step_on = 'Step JS: on',
     step_off = 'Step JS: off',
+    js_off = 'JS off',
   },
   browser = {
     address_title = 'Open address or search',

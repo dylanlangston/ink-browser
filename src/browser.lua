@@ -675,6 +675,10 @@ local function run_chunk(page, chunk, label)
       S.js_gate, S.js_debug = nil, nil
       return false
     end
+    if S.js_off then
+      S.js_gate, S.js_debug = nil, nil
+      return false
+    end
     if S.js_step then
       S.js_debug = { steps = state.steps, page = page }
       Async.await(function(resolve)
@@ -686,11 +690,18 @@ local function run_chunk(page, chunk, label)
         end
       end)
       if Async.cancelled() or page.gen ~= gen then
+        S.js_gate, S.js_debug = nil, nil
         return false
       end
-      JSVM.step(state, 1)
-      pcall(JSVM.drain_microtasks, page.rt)
-      invalidate()
+      if S.js_off then
+        S.js_gate, S.js_debug = nil, nil
+        return false
+      end
+      if S.js_step then
+        JSVM.step(state, 1)
+        pcall(JSVM.drain_microtasks, page.rt)
+        invalidate()
+      end
     else
       JSVM.step(state, 2000)
       pcall(JSVM.drain_microtasks, page.rt)
@@ -1162,7 +1173,7 @@ function Browser.load(url, opts)
         charset = Charset.sniff(head)
       end)
     end
-    local scripts = size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp) and load_js()
+    local scripts = not S.js_off and size <= Browser.MAX_JS_PAGE_BYTES and has_scripts(temp) and load_js()
     if scripts then
       local dom = DOM.build(S.ctx, temp, base, {
         max_nodes = 3500,
@@ -1601,8 +1612,27 @@ function Browser.close_menu()
 end
 
 function Browser.toggle_js_step()
-  S.js_step = not S.js_step
+  local was_off = S.js_off == true
+  if S.js_off then
+    S.js_off = false
+    S.js_step = false
+  elseif S.js_step then
+    S.js_step = false
+    S.js_off = true
+  else
+    S.js_step = true
+  end
   S.menu = false
+  if was_off ~= (S.js_off == true) then
+    local url = (S.loading and S.loading_url) or (S.error and S.error_url) or S.url or ''
+    if url ~= '' then
+      Browser.reload()
+    end
+  elseif S.js_gate and not S.js_step then
+    local resume = S.js_gate
+    S.js_gate = nil
+    resume()
+  end
   invalidate()
 end
 

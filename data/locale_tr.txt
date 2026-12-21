@@ -69,6 +69,7 @@ menu.desktop_off	Masaüstü sitesi: kapalı
 menu.desktop_on	Masaüstü sitesi: açık
 menu.history	Geçmiş
 menu.home	Ana sayfa
+menu.js_off	JS kapalı
 menu.reload	Yeniden yükle
 menu.save_page	Sayfayı kaydet
 menu.share	Paylaş

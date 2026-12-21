@@ -69,6 +69,7 @@ menu.desktop_off	Trang dành cho máy tính: tắt
 menu.desktop_on	Trang dành cho máy tính: bật
 menu.history	Lịch sử
 menu.home	Trang chủ
+menu.js_off	JS tắt
 menu.reload	Tải lại
 menu.save_page	Lưu trang
 menu.share	Chia sẻ
