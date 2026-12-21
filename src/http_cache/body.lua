@@ -7,10 +7,10 @@ local function read_body(ctx, entry)
   if entry.body then
     return entry.body
   end
-  if not (ctx and ctx.files and entry.file) then
+  if not (ctx and ctx.files and entry.file) or entry.size > Index.MAX_MEMORY_BYTES then
     return nil
   end
-  local text = Files.read(ctx, entry.file, Index.MAX_ENTRY_BYTES)
+  local text = Files.read(ctx, entry.file, Index.MAX_MEMORY_BYTES)
   return type(text) == 'string' and text or nil
 end
 
@@ -48,6 +48,9 @@ local function replay_save(ctx, entry, save)
     return nil, 'too_large'
   end
   if not save.keep then
+    if entry.size > Index.MAX_MEMORY_BYTES then
+      return nil, 'too_large'
+    end
     local body = read_body(ctx, entry)
     if not body then
       return nil, 'io_error'

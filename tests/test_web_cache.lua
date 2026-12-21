@@ -25,6 +25,14 @@ local function files_for(store)
     store[name] = nil
     return true
   end
+  function files:list()
+    local out = {}
+    for name in pairs(store) do
+      out[#out + 1] = name
+    end
+    table.sort(out)
+    return out
+  end
   return files
 end
 
@@ -279,6 +287,50 @@ check(
   Cache.lookup(reload_ctx, 'https://cache.test/' .. (Cache.MAX_ENTRIES + 3)) ~= nil,
   'cache index survives reload'
 )
+
+eq(Cache.MAX_ENTRIES, 32, 'cache entry count allows a larger library')
+eq(Cache.MAX_ENTRY_BYTES, 8 * 1024 * 1024, 'cache entry supports the 8 MB host saved-file cap')
+eq(Cache.MAX_TOTAL_BYTES, 32 * 1024 * 1024, 'cache total supports tens of megabytes on SD')
+eq(Cache.MAX_MEMORY_BYTES, 131072, 'non-saved cache bodies stay bounded in RAM')
+
+local big_store = {}
+local big_body = '<html>' .. string.rep('a', 300 * 1024) .. '</html>'
+local big_ctx = net_ctx(function(opts)
+  if opts.headers['If-None-Match'] == '"big"' then
+    return { ok = true, status = 304, headers = { ETag = '"big"' }, body = '' }
+  end
+  return {
+    ok = true,
+    status = 200,
+    headers = { ETag = '"big"', ['Content-Type'] = 'text/html' },
+    body = big_body,
+  }
+end, big_store)
+local big1 = fetch(
+  big_ctx,
+  'https://big.test/page',
+  { save = { to = 'files', name = 'b1.tmp', keep = true, max_bytes = 8 * 1024 * 1024 } }
+)
+eq(big1.err, nil, 'large saved response succeeds')
+check(Cache.lookup(big_ctx, 'https://big.test/page') ~= nil, 'large page cached on disk')
+local big2 = fetch(
+  big_ctx,
+  'https://big.test/page',
+  { save = { to = 'files', name = 'b2.tmp', keep = true, max_bytes = 8 * 1024 * 1024 } }
+)
+eq(big2.err, nil, 'large cached replay succeeds')
+eq(big2.status, 200, 'large cached replay status')
+check(big_store['b2.tmp'] == big_body, 'large cached body replayed in chunks')
+check(
+  not Cache.store({}, 'https://big.test/string', { ETag = '"s"' }, 200, big_body, #big_body, false),
+  'large unsaved string body is not retained in RAM cache'
+)
+big_store['hc_deadbeef_99.dat'] = 'orphan'
+local orphan_ctx = net_ctx(function()
+  return { ok = true, status = 200, headers = {}, body = '' }
+end, big_store)
+check(Cache.lookup(orphan_ctx, 'https://big.test/page') ~= nil, 'large cache index reloads')
+eq(big_store['hc_deadbeef_99.dat'], nil, 'orphan cache body file is removed on index load')
 
 local both_ctx, both_seen = net_ctx(function(opts)
   if

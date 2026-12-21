@@ -4,9 +4,10 @@ local Codec = dofile('src/web_codec.lua')
 local Index = {}
 
 Index.INDEX = 'httpcache.idx'
-Index.MAX_ENTRIES = 16
-Index.MAX_ENTRY_BYTES = 131072
-Index.MAX_TOTAL_BYTES = 262144
+Index.MAX_ENTRIES = 32
+Index.MAX_ENTRY_BYTES = 8 * 1024 * 1024
+Index.MAX_TOTAL_BYTES = 32 * 1024 * 1024
+Index.MAX_MEMORY_BYTES = 131072
 Index.MAX_KEY = 1024
 Index.MAX_INDEX = 262144
 Index.MAX_HEADER = 512
@@ -191,6 +192,7 @@ function Index.load(ctx, state)
   table.sort(entries, function(a, b)
     return a.seq < b.seq
   end)
+  local kept = {}
   for _, entry in ipairs(entries) do
     if entry.etag == '' then
       entry.etag = nil
@@ -203,9 +205,20 @@ function Index.load(ctx, state)
         state.entries[entry.key] = entry
         state.count = state.count + 1
         state.total = state.total + entry.size
+        kept[entry.file] = true
       end
     else
       Files.remove(ctx, entry.file)
+    end
+  end
+  local ok, names = pcall(function()
+    return ctx.files:list()
+  end)
+  if ok and type(names) == 'table' then
+    for _, name in ipairs(names) do
+      if type(name) == 'string' and name:match('^hc_%x+_%d+%.dat$') and not kept[name] then
+        Files.remove(ctx, name)
+      end
     end
   end
 end

@@ -9,6 +9,7 @@ Cache.INDEX = Index.INDEX
 Cache.MAX_ENTRIES = Index.MAX_ENTRIES
 Cache.MAX_ENTRY_BYTES = Index.MAX_ENTRY_BYTES
 Cache.MAX_TOTAL_BYTES = Index.MAX_TOTAL_BYTES
+Cache.MAX_MEMORY_BYTES = Index.MAX_MEMORY_BYTES
 Cache.MAX_KEY = Index.MAX_KEY
 Cache.MAX_INDEX = Index.MAX_INDEX
 Cache.MAX_HEADER = Index.MAX_HEADER
@@ -187,7 +188,7 @@ function Cache.store(ctx, key, headers, status, body_or_src, size, is_file)
     Index.persist(ctx, state)
     return true
   end
-  if is_file or type(body_or_src) ~= 'string' then
+  if is_file or type(body_or_src) ~= 'string' or size > Cache.MAX_MEMORY_BYTES then
     return false
   end
   remove_entry(state, ctx, key)
