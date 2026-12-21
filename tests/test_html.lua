@@ -150,6 +150,7 @@ eq(#imgs.images, 2, 'svg, pixel and tiny icons skipped')
 eq(imgs.images[1].url, 'https://cdn.example.org/cover.jpg', 'protocol-relative image resolved')
 eq(imgs.images[1].href, 'https://example.org/book', 'image link kept')
 eq(imgs.images[1].alt, 'Cover', 'image alt kept')
+eq(imgs.images[1].loading, true, 'image starts in loading placeholder state')
 eq(imgs.images[2].w, 200, 'normal image width kept')
 eq(imgs.images[1].box.x >= 16, true, 'image box placed on page')
 

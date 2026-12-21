@@ -57,6 +57,11 @@ Wikipedia portal) and Wikipedia article pages.
   default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
   Yahoo Japan). Settings are saved in `/AppFiles/inkbrowser/settings.cfg` and
   restored on the next launch.
+- **Images and unsupported content**: images show a bordered placeholder with
+  their alt text while loading (and an unavailable state if decoding or fetching
+  fails). Unsupported embeds such as `iframe`, `object`, `embed`, `video`,
+  `audio` and `canvas` render a labelled placeholder instead of silently
+  vanishing.
 - **Lightweight forms**: text/search inputs and `<textarea>` fields submit GET
   or POST forms with hidden fields and selected `<select>` defaults — enough
   for the Wikipedia portal search and simple HTML search engines. Real
@@ -122,4 +127,5 @@ and [docs/HOST.md](docs/HOST.md). Style rules follow [docs/STYLE.md](docs/STYLE.
 
 MIT. The Lua image codecs and async/storage toolkit are carried over from the
 OPDS Browser project; vendored packaging code keeps its own license in
-`tools/vendor/LICENSE-xtpack`.
+`tools/vendor/LICENSE-xtpack`. The refresh icon geometry comes from MIT-licensed
+Feather Icons; see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).

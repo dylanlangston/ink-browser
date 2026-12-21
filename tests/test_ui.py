@@ -326,6 +326,26 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('q=rust', posts[0][2] or '')
         self.assertIn('DDG new results', host.texts())
 
+    def test_unsupported_embed_placeholders_and_image_failure(self):
+        page = b'''<html><head><title>Embeds</title></head><body><main>
+<img src="https://cdn.example.org/missing.jpg" width="200" height="100" alt="Cover">
+<iframe src="ad"></iframe>
+<video src="clip.mp4"></video>
+<audio src="sound.mp3"></audio>
+<canvas></canvas>
+<object data="thing.swf"></object>
+</main></body></html>'''
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        pump(host)
+        texts = host.texts()
+        self.assertTrue(any('Cover' in t for t in texts), texts)
+        self.assertTrue(any('unavailable' in t for t in texts), texts)
+        self.assertTrue(any('Embedded frame not supported' in t for t in texts), texts)
+        self.assertTrue(any('Video not supported' in t for t in texts), texts)
+        self.assertTrue(any('Audio not supported' in t for t in texts), texts)
+        self.assertTrue(any('Canvas not supported' in t for t in texts), texts)
+        self.assertTrue(any('Embedded object not supported' in t for t in texts), texts)
+
     def test_address_bar_edits_and_reloads(self):
         requests = []
         host = boot(router(portal_routes(article_routes()), requests))

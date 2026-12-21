@@ -44,6 +44,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   relaunch or cold boot. The omnibar tries the input as an `http(s)` URL first
   and otherwise queries the configured engine (DuckDuckGo Lite, FrogFind or
   Wikipedia).
+- **Embedded content:** unsupported embeds (`iframe`, `object`, `embed`,
+  `video`, `audio`, `canvas`, `math`) are skipped for layout but show a terse
+  labelled placeholder; images show alt-text placeholders while loading and an
+  unavailable state if fetching or decoding fails.
 - **Dark mode:** `ctx.device:display().dark` follows the host; images are drawn
   with `invert = true` through `Canvas.proxy` so they keep their original
   pixels while chrome/background follow the host.

@@ -381,6 +381,22 @@ function Layout:field(field)
   block.first = false
 end
 
+function Layout:placeholder(text)
+  if not self.block then
+    self:begin_block('p', {}, nil)
+  end
+  self:flush_line()
+  local block = self.block
+  local x = self.margin + block.indent
+  local w = self.screen_w - self.margin - x
+  local h = 40
+  local rec = { text = text, box = { x = x, y = self.y, w = w, h = h } }
+  self.lines[#self.lines + 1] = { kind = 'placeholder', y = self.y, h = h + 10, rec = rec, x = x, w = w }
+  self.y = self.y + h + 10
+  self.pending_space = false
+  block.first = false
+end
+
 function Layout:rule()
   if self.block then
     self:flush_line()

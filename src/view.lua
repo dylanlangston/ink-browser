@@ -2,6 +2,7 @@
 local S = dofile('src/state.lua')
 local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
+local Icons = dofile('src/ui/icons.lua')
 
 local View = {}
 View.TOP = 64
@@ -46,31 +47,6 @@ local function chevron(g, x, cy, dir, enabled)
   local dx = dir == 'back' and 6 or -6
   g:line(x + dx, cy - 10, x - dx, cy, { line_width = w })
   g:line(x - dx, cy, x + dx, cy + 10, { line_width = w })
-end
-
-local function reload_icon(g, cx, cy, loading)
-  if loading then
-    g:line(cx - 7, cy - 7, cx + 7, cy + 7, { line_width = 3 })
-    g:line(cx + 7, cy - 7, cx - 7, cy + 7, { line_width = 3 })
-    return
-  end
-  local r = 9
-  local a0, a1 = math.rad(50), math.rad(310)
-  local pts = {}
-  for i = 0, 14 do
-    local ang = a0 + (a1 - a0) * i / 14
-    pts[#pts + 1] = math.floor(cx + math.cos(ang) * r + 0.5)
-    pts[#pts + 1] = math.floor(cy + math.sin(ang) * r + 0.5)
-  end
-  g:polyline(pts, { line_width = 2 })
-  local ex, ey = cx + math.cos(a1) * r, cy + math.sin(a1) * r
-  local fx, fy = -math.sin(a1), math.cos(a1)
-  local nx, ny = -fy, fx
-  local bx, by = ex - fx * 7, ey - fy * 7
-  local wing = 4
-  local w1x, w1y = math.floor(bx + nx * wing + 0.5), math.floor(by + ny * wing + 0.5)
-  local w2x, w2y = math.floor(bx - nx * wing + 0.5), math.floor(by - ny * wing + 0.5)
-  g:polyline({ w1x, w1y, math.floor(ex + 0.5), math.floor(ey + 0.5), w2x, w2y, w1x, w1y }, { line_width = 2 })
 end
 
 local function draw_top(g, fonts)
@@ -118,7 +94,7 @@ local function draw_top(g, fonts)
     Text.short(small, url, text_w),
     opts_for(small)
   )
-  reload_icon(g, btn_x + 21, py + radius, loading)
+  Icons.refresh(g, btn_x + 21, py + radius, loading)
   S.hits[#S.hits + 1] = {
     x = px,
     y = 6,
@@ -352,6 +328,11 @@ local function draw_content(g, fonts, doc)
           g:rect(box.x, by, box.w, box.h, { radius = 4, line_width = 1 })
           local small = fonts.small
           local label = rec.alt ~= '' and rec.alt or 'Image'
+          if rec.failed then
+            label = label .. ' (image unavailable)'
+          elseif rec.loading then
+            label = label .. ' (loading…)'
+          end
           local wrapped = Text.wrap(small, label, math.max(40, box.w - 20))
           local lh = small.line_height or 20
           local max_lines = math.max(1, math.floor((box.h - 12) / lh))
@@ -396,6 +377,19 @@ local function draw_content(g, fonts, doc)
             Browser.edit_field(field)
           end,
         }
+      elseif line.kind == 'placeholder' then
+        local rec = line.rec
+        local box = rec.box
+        g:rect(box.x, sy, box.w, box.h, { radius = 6, line_width = 1 })
+        local small = fonts.small
+        local label = Text.short(small, rec.text or 'Content not supported', box.w - 24)
+        local tw = Text.width(small, label)
+        g:text(
+          box.x + math.floor((box.w - tw) / 2),
+          sy + math.floor((box.h - (small.line_height or 20)) / 2) + 1,
+          label,
+          opts_for(small)
+        )
       elseif line.kind == 'rule' then
         g:line(line.x, sy, line.x + line.w, sy, { line_width = 1 })
       end

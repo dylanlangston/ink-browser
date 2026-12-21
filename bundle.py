@@ -12,7 +12,7 @@ ORDER = [
     'image/vp8/modes', 'image/vp8/tokens', 'image/vp8/decoder', 'image/codec',
     'url', 'settings', 'net', 'html/entities', 'html/tokenizer', 'css', 'layout', 'html/parser',
     'js/opcodes', 'js/lexer', 'js/compiler', 'js/values', 'js/builtins', 'js/vm', 'js/dom',
-    'state', 'images', 'browser', 'view', 'ui/canvas', 'main',
+    'state', 'images', 'browser', 'ui/icons', 'view', 'ui/canvas', 'main',
 ]
 IMPORT = re.compile(r"^local (\w+) = dofile\('src/([\w/]+)\.lua'\)\n?", re.M)
 IMPORT_EXPR = re.compile(r"dofile\('src/([\w/]+)\.lua'\)")

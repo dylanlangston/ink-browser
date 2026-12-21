@@ -148,6 +148,7 @@ function Images.start()
         return
       end
       local err = res and res[2]
+      local img = nil
       if not err then
         local files = S.ctx.files
         local size = 0
@@ -157,7 +158,6 @@ function Images.start()
         if size > 0 then
           local head = files:read(temp, 0, 512) or ''
           local fmt = Image.format(head)
-          local img
           if (fmt == 'jpeg' or fmt == 'png' or fmt == 'bmp') and size <= Images.MAX_NATIVE_BYTES then
             img = decode_native(read_file(temp, size), 480, 480)
           elseif fmt == 'webp' or fmt == 'gif' then
@@ -169,27 +169,37 @@ function Images.start()
           elseif fmt then
             LOG.debug('images', 'skip large ' .. fmt .. ' ' .. size .. ' ' .. rec.url)
           end
-          if Async.cancelled() or mygen ~= gen then
-            if img and img.release then
-              pcall(img.release, img)
-            end
-            remove(temp)
-            return
-          end
-          if img then
-            rec.image = img
-            live[#live + 1] = img
-            loaded = loaded + 1
-            LOG.debug('images', 'ready ' .. rec.url)
-            invalidate()
-          end
         end
       end
+      if Async.cancelled() or mygen ~= gen then
+        if img and img.release then
+          pcall(img.release, img)
+        end
+        remove(temp)
+        return
+      end
+      rec.loading = false
+      if img then
+        rec.image = img
+        rec.failed = false
+        live[#live + 1] = img
+        loaded = loaded + 1
+        LOG.debug('images', 'ready ' .. rec.url)
+      else
+        rec.failed = true
+      end
+      invalidate()
       remove(temp)
       Async.checkpoint()
     end
     remove(temp)
     if mygen == gen then
+      for _, rec in ipairs(doc.images) do
+        if rec.loading then
+          rec.loading = false
+          rec.failed = true
+        end
+      end
       job = nil
       invalidate()
     end

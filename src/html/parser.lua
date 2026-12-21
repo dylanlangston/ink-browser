@@ -12,6 +12,15 @@ local MAX_DEPTH = 256
 local MAX_IMAGES = 16
 local MAX_PRE = 16384
 local MAX_STYLE = 65536
+local UNSUPPORTED = {
+  iframe = 'Embedded frame not supported',
+  object = 'Embedded object not supported',
+  embed = 'Embedded object not supported',
+  video = 'Video not supported',
+  audio = 'Audio not supported',
+  canvas = 'Canvas not supported',
+  math = 'Math not supported',
+}
 local SKIP_TAGS = {
   script = true,
   noscript = true,
@@ -507,6 +516,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
       w = w > 0 and w or nil,
       h = h > 0 and h or nil,
       href = st.href,
+      loading = true,
     }
     ensure_block()
     layout:image(rec)
@@ -680,6 +690,15 @@ function Parser.parse(ctx, filename, base, layout, opts)
         st.hidden = st.hidden + 1
       end
       return
+    end
+    if UNSUPPORTED[tag] and attrs.hidden == nil and not display_hidden then
+      local label = UNSUPPORTED[tag]
+      local source = attrs.src or attrs.data
+      if source and source ~= '' then
+        label = label .. ': ' .. source
+      end
+      ensure_block()
+      layout:placeholder(label)
     end
     if VOID[tag] then
       return
