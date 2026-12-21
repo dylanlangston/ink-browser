@@ -87,7 +87,10 @@ local function decode_lua(src, fmt)
 end
 
 local function fetch_image(rec, temp)
-  if Adblock.enabled(S.settings) and Adblock.match(rec.url, { page_url = S.base or S.url }) then
+  if
+    Adblock.enabled(S.settings)
+    and Adblock.match(rec.url, { page_url = S.base or S.url, settings = S.settings })
+  then
     LOG.debug('adblock', 'blocked image ' .. rec.url)
     return { [2] = 'blocked' }
   end

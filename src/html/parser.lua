@@ -512,7 +512,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if not url then
       return
     end
-    if adblock and Adblock.match(url, { page_url = base }) then
+    if adblock and Adblock.match(url, { page_url = base, settings = opts.adblock_settings }) then
       LOG.debug('adblock', 'blocked image ' .. url)
       return
     end
@@ -692,7 +692,8 @@ function Parser.parse(ctx, filename, base, layout, opts)
     end
     local props, classes = compute_props(tag, attrs)
     local display_hidden = props and (props.display == 'none' or props.visibility == 'hidden')
-    local adblock_hidden = adblock and Adblock.hidden(tag, attrs, classes)
+    local adblock_hidden = adblock
+      and Adblock.hidden(tag, attrs, classes, { page_url = base, settings = opts.adblock_settings })
     if tag == 'img' then
       if not adblock_hidden then
         add_image(attrs, props)

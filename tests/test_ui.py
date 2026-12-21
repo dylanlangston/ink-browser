@@ -1570,6 +1570,205 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertIn('OFF', off.texts())
         self.assertTrue(any('Lines: 0' in t for t in off.texts()), off.texts())
 
+    def test_adblock_download_cache_offline_and_clear_settings(self):
+        list_data = b'''! sample list
+[Adblock Plus 2.0]
+||tracker.example^
+/banner/
+0.0.0.0 hosts-ad.example
+##.promo-ad
+###promo-id
+||skip.example^$third-party
+'''
+        page = b'''<html><head><title>Adblock Download Test</title></head><body><main>
+<p>Filter page content</p>
+<img src="https://tracker.example/x.png" width="200" height="100" alt="Tracker dl">
+<img src="https://cdn.test/banner/x.png" width="200" height="100" alt="Banner dl">
+<img src="https://hosts-ad.example/y.png" width="200" height="100" alt="Hosts dl">
+<img src="https://doubleclick.net/ad.png" width="200" height="100" alt="Builtin ad">
+<img src="https://example.test/photo.png" width="200" height="100" alt="Photo dl">
+<div class="promo-ad">Downloaded class hidden</div>
+<div id="promo-id">Downloaded id hidden</div>
+</main></body></html>'''
+        routes = portal_routes({
+            'https://lists.example/abp.txt': (200, list_data, {'content-type': 'text/plain'}),
+            'https://example.test/page': (200, page, {'content-type': 'text/html'}),
+            'https://tracker.example/x.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://cdn.test/banner/x.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://hosts-ad.example/y.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://doubleclick.net/ad.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://example.test/photo.png': (200, png(200, 100), {'content-type': 'image/png'}),
+        })
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-adblock-cache-'))
+        requests = []
+        host = Host(ROOT, work, net=router(routes, requests))
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Settings')
+        host.draw()
+        scroll_until(host, 'Blocklist URL')
+        host.tap_label('Blocklist URL')
+        self.assertIsNotNone(host.pending_input)
+        self.assertEqual(host.initial_text(), '')
+        host.type_text('https://lists.example/abp.txt')
+        pump(host)
+        cfg = (host.sandbox / 'settings.cfg').read_text()
+        self.assertIn('adblock_url=https://lists.example/abp.txt', cfg)
+        scroll_until(host, 'Filter list')
+        self.assertTrue(any('Built-in rules only' in t for t in host.texts()), host.texts())
+        host.tap_label('Filter list')
+        pump(host)
+        host.draw()
+        self.assertIn('https://lists.example/abp.txt', requests)
+        self.assertTrue(any('2 hosts, 1 network, 2 hidden' in t for t in host.texts()), host.texts())
+        self.assertEqual((host.sandbox / 'adblock.txt').read_bytes(), list_data)
+        self.assertEqual([p.name for p in host.sandbox.glob('*.tmp')], [])
+        host.tap_label('Done')
+        host.draw()
+        host.tap(*ADDRESS)
+        host.type_text('https://example.test/page')
+        pump(host, 10000)
+        texts = host.texts()
+        self.assertNotIn('https://tracker.example/x.png', requests)
+        self.assertNotIn('https://cdn.test/banner/x.png', requests)
+        self.assertNotIn('https://hosts-ad.example/y.png', requests)
+        self.assertNotIn('https://doubleclick.net/ad.png', requests)
+        self.assertIn('https://example.test/photo.png', requests)
+        self.assertNotIn('Downloaded class hidden', texts)
+        self.assertNotIn('Downloaded id hidden', texts)
+
+        requests2 = []
+        host2 = Host(ROOT, work, net=router(routes, requests2))
+        pump(host2, 10000)
+        self.assertNotIn('https://lists.example/abp.txt', requests2)
+        host2.tap(*ADDRESS)
+        host2.type_text('https://example.test/page')
+        pump(host2, 10000)
+        texts2 = host2.texts()
+        self.assertNotIn('https://tracker.example/x.png', requests2)
+        self.assertNotIn('https://cdn.test/banner/x.png', requests2)
+        self.assertNotIn('https://hosts-ad.example/y.png', requests2)
+        self.assertNotIn('https://doubleclick.net/ad.png', requests2)
+        self.assertIn('https://example.test/photo.png', requests2)
+        self.assertNotIn('Downloaded class hidden', texts2)
+        self.assertNotIn('Downloaded id hidden', texts2)
+        host2.tap(*MENU)
+        host2.draw()
+        host2.tap_label('Settings')
+        host2.draw()
+        scroll_until(host2, 'Filter list')
+        self.assertTrue(any('2 hosts, 1 network, 2 hidden' in t for t in host2.texts()), host2.texts())
+        scroll_until(host2, 'Clear filter list')
+        host2.tap_label('Clear filter list')
+        host2.draw()
+        self.assertFalse((host2.sandbox / 'adblock.txt').exists())
+        self.assertTrue(any('Built-in rules only' in t for t in host2.texts()), host2.texts())
+        host2.tap_label('Done')
+        host2.draw()
+        requests2.clear()
+        host2.tap(*ADDRESS)
+        host2.type_text('https://example.test/page')
+        pump(host2, 10000)
+        texts3 = host2.texts()
+        self.assertIn('https://tracker.example/x.png', requests2)
+        self.assertIn('https://cdn.test/banner/x.png', requests2)
+        self.assertIn('https://hosts-ad.example/y.png', requests2)
+        self.assertNotIn('https://doubleclick.net/ad.png', requests2)
+        joined3 = ' '.join(texts3)
+        self.assertIn('Downloaded class hidden', joined3)
+        self.assertIn('Downloaded id hidden', joined3)
+
+    def test_adblock_blacklist_whitelist_ui_and_page_navigation(self):
+        site_page = b'''<html><head><title>Blacklist page</title></head><body><main>
+<p>Blacklist page content</p>
+<img src="https://blocked.example/a.png" width="200" height="100" alt="Blocked image">
+<img src="https://both.example/b.png" width="200" height="100" alt="Both image">
+<img src="https://doubleclick.net/wl.png" width="200" height="100" alt="Whitelisted ad">
+<img src="https://site.example/ads/x.png" width="200" height="100" alt="Builtin path">
+<img src="https://site.example/photo.png" width="200" height="100" alt="Site photo">
+</main></body></html>'''
+        routes = portal_routes({
+            'https://blocked.example/page': (
+                200,
+                b'<html><head><title>Blocked host</title></head><body><main><p>Blocked host page loaded</p></main></body></html>',
+                {'content-type': 'text/html'},
+            ),
+            'https://site.example/page': (200, site_page, {'content-type': 'text/html'}),
+            'https://blocked.example/a.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://both.example/b.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://doubleclick.net/wl.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://site.example/ads/x.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://site.example/photo.png': (200, png(200, 100), {'content-type': 'image/png'}),
+        })
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-adblock-lists-'))
+        requests = []
+        host = Host(ROOT, work, net=router(routes, requests))
+        pump(host)
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Settings')
+        host.draw()
+        scroll_until(host, 'URL blacklist')
+        host.tap_label('URL blacklist')
+        self.assertIsNotNone(host.pending_input)
+        self.assertEqual(host.initial_text(), '')
+        host.type_text('blocked.example, both.example')
+        pump(host)
+        host.draw()
+        cfg = (host.sandbox / 'settings.cfg').read_text()
+        self.assertIn('adblock_blacklist=blocked.example', cfg)
+        self.assertIn('adblock_blacklist=both.example', cfg)
+        scroll_until(host, 'URL whitelist')
+        host.tap_label('URL whitelist')
+        host.type_text('both.example, doubleclick.net')
+        pump(host)
+        host.draw()
+        cfg = (host.sandbox / 'settings.cfg').read_text()
+        self.assertIn('adblock_whitelist=both.example', cfg)
+        self.assertIn('adblock_whitelist=doubleclick.net', cfg)
+        host.tap_label('Done')
+        host.draw()
+        host.tap(*ADDRESS)
+        host.type_text('https://blocked.example/page')
+        pump(host)
+        self.assertIn('https://blocked.example/page', requests)
+        self.assertIn('Blocked host page loaded', host.texts())
+        requests.clear()
+        host.tap(*ADDRESS)
+        host.type_text('https://site.example/page')
+        pump(host, 10000)
+        texts = host.texts()
+        self.assertIn('Blacklist page content', texts)
+        self.assertNotIn('https://blocked.example/a.png', requests)
+        self.assertIn('https://both.example/b.png', requests)
+        self.assertIn('https://doubleclick.net/wl.png', requests)
+        self.assertNotIn('https://site.example/ads/x.png', requests)
+        self.assertIn('https://site.example/photo.png', requests)
+        host2 = Host(ROOT, work, net=router(routes, requests))
+        pump(host2)
+        requests.clear()
+        host2.tap(*ADDRESS)
+        host2.type_text('https://site.example/page')
+        pump(host2, 10000)
+        self.assertNotIn('https://blocked.example/a.png', requests)
+        self.assertIn('https://both.example/b.png', requests)
+        self.assertIn('https://doubleclick.net/wl.png', requests)
+        self.assertNotIn('https://site.example/ads/x.png', requests)
+        self.assertIn('https://site.example/photo.png', requests)
+        host2.tap(*MENU)
+        host2.draw()
+        host2.tap_label('Settings')
+        host2.draw()
+        scroll_until(host2, 'URL blacklist')
+        self.assertTrue(any('blocked.example, both.example' in t for t in host2.texts()), host2.texts())
+        scroll_until(host2, 'URL whitelist')
+        self.assertTrue(any('both.example, doubleclick.net' in t for t in host2.texts()), host2.texts())
+        host2.tap_label('URL whitelist')
+        self.assertEqual(host2.initial_text(), 'both.example, doubleclick.net')
+        host2.cancel_text()
+        host2.draw()
+
     def test_acid3_executes_scripts(self):
         host = boot(router({
             HOME: (301, b'', {'location': 'http://acid3.acidtests.org/'}),

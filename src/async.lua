@@ -1,6 +1,10 @@
 -- Cooperative async runtime over ctx:after: coroutine tasks run in bounded
 -- slices, yield through checkpoints, await callbacks, cancel cooperatively and
 -- keep the host longtask/budget fed while any task runs.
+if package and package.loaded and package.loaded['src/async.lua'] then
+  return package.loaded['src/async.lua']
+end
+
 local Async = {}
 
 Async.SLICE_STEPS = 64
@@ -298,6 +302,10 @@ Async.on_cancel = function(fn)
   if current and type(fn) == 'function' then
     current.cleanups[#current.cleanups + 1] = fn
   end
+end
+
+if package and package.loaded then
+  package.loaded['src/async.lua'] = Async
 end
 
 return Async

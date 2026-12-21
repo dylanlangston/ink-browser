@@ -1,6 +1,7 @@
 local URL = dofile('src/url.lua')
 local I18N = dofile('src/i18n.lua')
 local LOG = dofile('src/log.lua')
+local Lists = dofile('src/adblock/lists.lua')
 
 local Settings = {}
 
@@ -24,8 +25,12 @@ Settings.ENGINES = {
   { id = 'yahoojp', label = 'Yahoo Japan', prefix = 'https://search.yahoo.co.jp/search?p=' },
 }
 
+Settings.MAX_FILE_BYTES = 49152
+Settings.MAX_ADBLOCK_ENTRIES = 32
+Settings.MAX_ADBLOCK_URL = 512
+
 local MAX_SITES = 32
-local MAX_FILE_BYTES = 4096
+local MAX_FILE_BYTES = Settings.MAX_FILE_BYTES
 
 local function valid_language(value)
   for _, entry in ipairs(I18N.languages) do
@@ -142,6 +147,9 @@ function Settings.default()
     home = Settings.DEFAULT_HOME,
     engine = Settings.DEFAULT_ENGINE,
     adblock = true,
+    adblock_url = '',
+    adblock_blacklist = {},
+    adblock_whitelist = {},
     lang = Settings.DEFAULT_LANG,
     theme = Settings.DEFAULT_THEME,
     log = Settings.DEFAULT_LOG,
@@ -151,6 +159,94 @@ end
 
 function Settings.adblock_enabled(cfg)
   return not (cfg and cfg.adblock == false)
+end
+
+function Settings.adblock_url(cfg)
+  local value = cfg and cfg.adblock_url
+  if type(value) == 'string' and Settings.valid_adblock_url(value) then
+    return URL.normalize_url(value) or ''
+  end
+  return ''
+end
+
+function Settings.valid_adblock_url(value)
+  if type(value) ~= 'string' then
+    return false
+  end
+  local s = URL.trim(value)
+  if s == '' or #s > Settings.MAX_ADBLOCK_URL or s:find('%s') or s:find('*', 1, true) then
+    return false
+  end
+  local normalized = URL.normalize_url(s)
+  return normalized ~= nil and #normalized <= Settings.MAX_ADBLOCK_URL
+end
+
+function Settings.set_adblock_url(cfg, value)
+  if not cfg then
+    return false
+  end
+  local s = URL.trim(value or '')
+  if s == '' then
+    cfg.adblock_url = ''
+    return true
+  end
+  if not Settings.valid_adblock_url(s) then
+    return false
+  end
+  cfg.adblock_url = URL.normalize_url(s)
+  return true
+end
+
+local function entry_list(cfg, key)
+  local list = cfg and cfg[key]
+  if type(list) == 'table' then
+    return list
+  end
+  return {}
+end
+
+function Settings.adblock_blacklist(cfg)
+  return entry_list(cfg, 'adblock_blacklist')
+end
+
+function Settings.adblock_whitelist(cfg)
+  return entry_list(cfg, 'adblock_whitelist')
+end
+
+local function set_entries(cfg, key, text)
+  if not cfg then
+    return false, 'invalid'
+  end
+  local entries, err = Lists.parse(text, Settings.MAX_ADBLOCK_ENTRIES, true)
+  if not entries then
+    return false, err
+  end
+  cfg[key] = entries
+  return true
+end
+
+function Settings.set_adblock_blacklist(cfg, text)
+  return set_entries(cfg, 'adblock_blacklist', text)
+end
+
+function Settings.set_adblock_whitelist(cfg, text)
+  return set_entries(cfg, 'adblock_whitelist', text)
+end
+
+local function add_entries(dest, entries)
+  local seen = {}
+  for _, entry in ipairs(dest) do
+    seen[entry] = true
+  end
+  for _, entry in ipairs(entries or {}) do
+    if #dest >= Settings.MAX_ADBLOCK_ENTRIES then
+      break
+    end
+    if not seen[entry] then
+      dest[#dest + 1] = entry
+      seen[entry] = true
+    end
+  end
 end
 
 local function parse_site(cfg, value)
@@ -227,6 +323,13 @@ function Settings.load(ctx)
         if valid_log(value) then
           cfg.log = value
         end
+      elseif key == 'adblock_url' then
+        if Settings.valid_adblock_url(value) then
+          cfg.adblock_url = URL.normalize_url(value)
+        end
+      elseif key == 'adblock_blacklist' or key == 'adblock_whitelist' then
+        local entries = Lists.parse(value, Settings.MAX_ADBLOCK_ENTRIES, false)
+        add_entries(cfg[key], entries)
       elseif key == 'site' then
         parse_site(cfg, value)
       end
@@ -253,10 +356,36 @@ function Settings.save(ctx, cfg)
     'theme=' .. theme,
     'log=' .. log,
   }
+  local adblock_url = Settings.adblock_url(cfg)
+  if adblock_url ~= '' then
+    lines[#lines + 1] = 'adblock_url=' .. adblock_url
+  end
   local size = 0
   for _, line in ipairs(lines) do
     size = size + #line + 1
   end
+  local function append_entries(key, prefix)
+    local seen = {}
+    local saved = 0
+    for _, entry in ipairs(entry_list(cfg, key)) do
+      if saved >= Settings.MAX_ADBLOCK_ENTRIES then
+        break
+      end
+      local canonical = Lists.canonical(entry)
+      if canonical and not seen[canonical] then
+        local line = prefix .. canonical
+        if size + #line + 1 > MAX_FILE_BYTES then
+          break
+        end
+        lines[#lines + 1] = line
+        size = size + #line + 1
+        seen[canonical] = true
+        saved = saved + 1
+      end
+    end
+  end
+  append_entries('adblock_blacklist', 'adblock_blacklist=')
+  append_entries('adblock_whitelist', 'adblock_whitelist=')
   local hosts = {}
   for host in pairs(cfg.sites or {}) do
     if valid_host(host) then

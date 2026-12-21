@@ -70,12 +70,28 @@ fixtures remain for deterministic unit/UI edge-case tests).
   following it; **Share link as QR** opens the same alert/QR flow for that link
   URL instead of the current page. Cancel, back or tapping outside closes the
   menu; normal link taps and scrolling are unchanged.
-- **Built-in ad/tracker blocking**: a bounded, bundled static rule set blocks
-  common ad/tracker hosts, ad-like URL paths and query parameters, and common
-  ad container classes/ids/attributes before images or external scripts are
-  fetched. Page navigation and ordinary first-party assets are not filtered.
-  It is on by default, can be toggled in Settings, and needs no runtime list
-  downloads.
+- **Configurable ad/tracker blocking**: a bounded bundled fallback set
+  (73 host suffixes, 30 path patterns, 26 query keys plus `utm_*`, 24 classes,
+  14 ids and 5 data attributes) blocks common ad/tracker hosts, paths, query
+  parameters and elements before images or external scripts are fetched. The
+  Wikimedia/Wikipedia image `utm_*` exemption is preserved. Settings adds a
+  remote **Blocklist URL** that downloads standard Adblock Plus / EasyList or
+  hosts-file text through the saved-file network path and caches it in
+  `adblock.txt` for offline starts (256 KB cap; at most 512
+  network/host/exception rules and 256 basic `##.class` / `###id` cosmetic
+  rules). Comments (`!`/`#`), `[Adblock Plus …]` headers, `||domain^`,
+  `@@||domain^` exceptions, `|url`, `/path/`, simple `*` wildcards, plain
+  domains and `0.0.0.0 domain` hosts lines are parsed; unsupported `$` options
+  and domain-scoped cosmetic selectors are skipped. Settings also stores
+  explicit comma- or newline-separated **URL blacklist** and **URL whitelist**
+  entries (up to 32 each, 512 characters each). A bare host matches that host
+  and its subdomains, a URL ending in `*` matches a URL prefix, and other URLs
+  match exactly (lowercase, fragment ignored). Whitelist and downloaded `@@`
+  exceptions override the blacklist, downloaded rules and bundled rules;
+  downloaded rules override bundled rules. The explicit blacklist filters
+  subresources only, never page navigation, and same-host exemptions for
+  listed hosts remain. Settings shows loaded rule counts/status and provides
+  update and clear actions; **Adblock** stays on by default.
 - **File downloads**: links with a `download` attribute and navigation or
   form responses with `Content-Disposition: attachment` or a non-renderable
   binary type (PDF, ZIP, octet-stream, images, audio/video, etc.) are saved in
@@ -87,9 +103,12 @@ fixtures remain for deterministic unit/UI edge-case tests).
 - **Settings**: a scrollable panel with a fixed **Done** footer keeps the home
   page, search engine (DuckDuckGo Lite by default, plus FrogFind, Wikipedia,
   Bing, Yandex, Baidu, Naver, Seznam and Yahoo Japan), **Adblock** toggle,
-  **Theme**, **Language** and **Diagnostics** reachable on the 480x800 screen.
-  Settings, including per-host zoom and desktop-site preferences, are saved in
-  `/AppFiles/inkbrowser/settings.cfg` and restored on the next launch.
+  **Blocklist URL**, **Filter list** status/update, **Clear filter list**,
+  **URL blacklist** and **URL whitelist** fields, **Theme**, **Language** and
+  **Diagnostics** reachable on the 480x800 screen. Settings, including the
+  blocklist URL, explicit lists, per-host zoom and desktop-site preferences,
+  are saved in `/AppFiles/inkbrowser/settings.cfg` and restored on the next
+  launch; the downloaded filter cache lives in `adblock.txt`.
 - **Localization and RTL**: all interface text comes from bundled locale
   catalogs (English fallback, interpolation, automatic locale from
   `ctx.i18n.locale` or an explicit **Language** setting). Arabic mirrors the
@@ -145,10 +164,13 @@ fixtures remain for deterministic unit/UI edge-case tests).
 - Single-step JS mode pauses before each bytecode instruction and advances one
   instruction per tap (menu → Step JS); it is meant for debugging small pages.
 - No cookies/auth UI yet (the network layer supports basic auth headers).
-- **Ad blocking is a small curated static list, not a full filter engine.**
-  It filters images and external scripts only (the JS subset has no
-  `fetch`/XHR), uses class/id/attribute element hiding rather than a CSS
-  selector engine, and does not download or auto-update filter lists.
+- **Ad blocking is a bounded filter engine, not a full EasyList
+  implementation.** It filters images and external scripts only (the JS
+  subset has no `fetch`/XHR), parses basic global cosmetic class/id rules and
+  bundled data attributes rather than a CSS selector engine, skips `$` options,
+  regex filters and domain-scoped cosmetic rules, does not auto-update on a
+  schedule, and caps downloaded lists at 256 KB, 512 network rules and 256
+  cosmetic rules to stay inside the heap.
 - Downloads stay in the app file sandbox (`/AppFiles/inkbrowser`), with no
   public Downloads folder, history list or progress bar; Save page re-fetches
   the URL rather than saving script-mutated DOM state.

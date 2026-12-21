@@ -49,6 +49,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   zoom/desktop toggles, link share actions, language/theme cycling and
   diagnostics actions.
 - **`src/settings.lua`** loads/saves app settings (`home`, `engine`, `adblock`,
+  `adblock_url`, bounded `adblock_blacklist`/`adblock_whitelist` entries,
   `lang`, `theme`, `log`) plus bounded per-host zoom and desktop-site
   preferences. **`src/zoom.lua`** builds bounded scaled font roles for
   100/125/150% zoom, with a guarded fallback to built-in fonts.
@@ -60,12 +61,19 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   retry timer, manual redirect handling, per-host User-Agent selection (mobile
   by default, desktop override), saved-file size checks, error mapping and
   cancellation.
-- **`src/adblock.lua`** and **`src/adblock/rules.lua`** provide the bundled
-  static blocker: curated host suffixes, path/query patterns and common ad
-  container classes/ids/attributes. `Adblock.match` runs before image and
-  external-script fetches with a same-host exemption for listed hosts;
-  `Adblock.hidden` skips matching HTML subtrees during parsing. Rules are
-  bounded in code and memory, with no runtime downloads or caches.
+- **`src/adblock.lua`**, **`src/adblock/pattern.lua`**,
+  **`src/adblock/lists.lua`**, **`src/adblock/parse.lua`**,
+  **`src/adblock/store.lua`** and **`src/adblock/rules.lua`** provide the
+  blocker: bundled host/path/query/tag fallback rules, explicit
+  blacklist/whitelist URL matching, bounded parsing of Adblock Plus/EasyList
+  and hosts-file text (network/host/exception rules plus basic global
+  cosmetic classes/ids), and the saved-file downloader/cache (`adblock.txt`)
+  with temp cleanup and cancellation. `Adblock.match` runs before image and
+  external-script fetches with whitelist/`@@` > blacklist > downloaded >
+  bundled precedence and a same-host exemption for host rules;
+  `Adblock.hidden` skips matching HTML subtrees during parsing. The explicit
+  blacklist never filters page navigation. Rules and caches are bounded in
+  code and memory to fit the 1 MB heap.
 - **`src/downloads.lua`** runs explicit downloads (download-attribute links
   and Save page), streams the saved temp response to a final file in 32 KB
   chunks with cancellation cleanup, and owns download status state.

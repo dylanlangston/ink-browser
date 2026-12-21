@@ -129,3 +129,70 @@ local invalid_prefs = Settings.load(ctx)
 eq(invalid_prefs.lang, 'auto', 'invalid language ignored')
 eq(invalid_prefs.theme, 'auto', 'invalid theme ignored')
 eq(invalid_prefs.log, 'info', 'invalid log level ignored')
+
+files[Settings.FILE] = ''
+local adblock_cfg = Settings.default()
+eq(adblock_cfg.adblock_url, '', 'default blocklist URL empty')
+eq(#adblock_cfg.adblock_blacklist, 0, 'default blacklist empty')
+eq(#adblock_cfg.adblock_whitelist, 0, 'default whitelist empty')
+check(Settings.set_adblock_url(adblock_cfg, 'https://lists.example/abp.txt'), 'valid blocklist URL set')
+eq(adblock_cfg.adblock_url, 'https://lists.example/abp.txt', 'blocklist URL stored')
+check(not Settings.set_adblock_url(adblock_cfg, 'javascript:alert(1)'), 'javascript URL rejected')
+check(
+  not Settings.set_adblock_url(adblock_cfg, 'https://lists.example/' .. string.rep('a', 500)),
+  'long URL rejected'
+)
+eq(adblock_cfg.adblock_url, 'https://lists.example/abp.txt', 'invalid URL leaves old value')
+local ok_black, black_err = Settings.set_adblock_blacklist(
+  adblock_cfg,
+  'Blocked.Example, .sub.example.org\nhttps://exact.example/a.js?x=1, https://pfx.example/ads/*'
+)
+eq(ok_black, true, 'blacklist entries set')
+eq(black_err, nil, 'blacklist no error')
+eq(#adblock_cfg.adblock_blacklist, 4, 'blacklist comma/newline entries stored')
+eq(adblock_cfg.adblock_blacklist[1], 'blocked.example', 'blacklist host canonical')
+eq(adblock_cfg.adblock_blacklist[4], 'https://pfx.example/ads/*', 'blacklist prefix canonical')
+local ok_white = Settings.set_adblock_whitelist(adblock_cfg, 'safe.example, https://whitelisted.example/page')
+eq(ok_white, true, 'whitelist entries set')
+eq(#adblock_cfg.adblock_whitelist, 2, 'whitelist entries stored')
+local bad_entries, bad_err = Settings.set_adblock_blacklist(adblock_cfg, 'example.com, bad entry')
+eq(bad_entries, false, 'invalid blacklist entry rejected')
+eq(bad_err, 'invalid', 'invalid blacklist reason')
+eq(#adblock_cfg.adblock_blacklist, 4, 'rejected blacklist leaves old entries')
+local entries = {}
+for i = 1, 33 do
+  entries[#entries + 1] = 'h' .. i .. '.example.com'
+end
+local too_many, too_many_err = Settings.set_adblock_blacklist(adblock_cfg, table.concat(entries, ','))
+eq(too_many, false, 'too many blacklist entries rejected')
+eq(too_many_err, 'too_many', 'too many blacklist reason')
+check(Settings.save(ctx, adblock_cfg), 'save adblock config')
+local adblock_raw = files[Settings.FILE]
+check(
+  adblock_raw:find('adblock_url=https://lists.example/abp.txt', 1, true) ~= nil,
+  'blocklist URL persisted'
+)
+check(adblock_raw:find('adblock_blacklist=blocked.example', 1, true) ~= nil, 'blacklist persisted')
+check(adblock_raw:find('adblock_whitelist=safe.example', 1, true) ~= nil, 'whitelist persisted')
+local adblock_loaded = Settings.load(ctx)
+eq(adblock_loaded.adblock_url, 'https://lists.example/abp.txt', 'blocklist URL restored')
+eq(#adblock_loaded.adblock_blacklist, 4, 'blacklist restored')
+eq(adblock_loaded.adblock_blacklist[2], 'sub.example.org', 'blacklist host restored')
+eq(#adblock_loaded.adblock_whitelist, 2, 'whitelist restored')
+eq(adblock_loaded.adblock_whitelist[2], 'https://whitelisted.example/page', 'whitelist URL restored')
+check(Settings.set_adblock_url(adblock_loaded, ''), 'empty URL clears setting')
+check(Settings.save(ctx, adblock_loaded), 'save cleared URL')
+check(not files[Settings.FILE]:find('adblock_url=', 1, true), 'cleared URL not written')
+files[Settings.FILE] = table.concat({
+  'adblock_url=javascript:alert(1)',
+  'adblock_blacklist=good.example, bad entry',
+  'adblock_blacklist=GOOD.example',
+  'adblock_blacklist=h1.example.com',
+  'adblock_blacklist=h2.example.com',
+  'adblock_whitelist=allow.example',
+}, '\n')
+local loaded_mixed = Settings.load(ctx)
+eq(loaded_mixed.adblock_url, '', 'invalid saved URL ignored')
+eq(#loaded_mixed.adblock_blacklist, 3, 'saved invalid and duplicate list entries ignored')
+eq(loaded_mixed.adblock_blacklist[1], 'good.example', 'valid saved entry kept')
+eq(#loaded_mixed.adblock_whitelist, 1, 'saved whitelist kept')

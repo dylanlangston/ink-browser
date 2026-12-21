@@ -4,6 +4,7 @@ local Async = dofile('src/async.lua')
 local NET = dofile('src/net.lua')
 local URL = dofile('src/url.lua')
 local Adblock = dofile('src/adblock.lua')
+local Store = dofile('src/adblock/store.lua')
 local Settings = dofile('src/settings.lua')
 local Zoom = dofile('src/zoom.lua')
 local Stream = dofile('src/stream.lua')
@@ -215,6 +216,7 @@ function Browser.cancel()
     job = nil
   end
   Downloads.cancel()
+  Store.cancel()
   Images.cancel()
   cancel_js()
 end
@@ -263,6 +265,7 @@ local function schedule_rerender(page)
       local doc = Parser.parse(S.ctx, rtmp, page.base, layout, {
         max_images = 12,
         adblock = Adblock.enabled(S.settings),
+        adblock_settings = S.settings,
       })
       remove(rtmp)
       return doc
@@ -365,7 +368,7 @@ local function prepare_js(dom, base, page_gen)
 end
 
 local function fetch_script(url, page_url)
-  if Adblock.enabled(S.settings) and Adblock.match(url, { page_url = page_url }) then
+  if Adblock.enabled(S.settings) and Adblock.match(url, { page_url = page_url, settings = S.settings }) then
     LOG.debug('adblock', 'blocked script ' .. url)
     return nil
   end
@@ -748,6 +751,7 @@ function Browser.load(url, opts)
     local doc = Parser.parse(S.ctx, temp, base, layout, {
       max_images = 12,
       adblock = Adblock.enabled(S.settings),
+      adblock_settings = S.settings,
     })
     if Async.cancelled() or mygen ~= gen then
       cleanup()
@@ -1243,6 +1247,56 @@ function Browser.set_engine(id)
   S.settings.engine = id
   Settings.save(S.ctx, S.settings)
   invalidate()
+end
+
+function Browser.edit_adblock_url()
+  local current = (S.settings and S.settings.adblock_url) or ''
+  edit_text(T('settings.adblock_url'), current, function(value)
+    S.settings = S.settings or Settings.default()
+    if URL.trim(value) == '' then
+      Settings.set_adblock_url(S.settings, '')
+      Settings.save(S.ctx, S.settings)
+      invalidate()
+      return
+    end
+    if Settings.set_adblock_url(S.settings, value) then
+      Settings.save(S.ctx, S.settings)
+      invalidate()
+    else
+      toast(T('settings.adblock_url_invalid'))
+    end
+  end)
+end
+
+local function edit_adblock_entries(title, key, setter)
+  local current = table.concat((S.settings and S.settings[key]) or {}, ', ')
+  edit_text(title, current, function(value)
+    S.settings = S.settings or Settings.default()
+    local ok = setter(S.settings, value)
+    if ok then
+      Settings.save(S.ctx, S.settings)
+      invalidate()
+    else
+      toast(T('settings.adblock_entries_invalid'))
+    end
+  end)
+end
+
+function Browser.edit_adblock_blacklist()
+  edit_adblock_entries(T('settings.adblock_blacklist'), 'adblock_blacklist', Settings.set_adblock_blacklist)
+end
+
+function Browser.edit_adblock_whitelist()
+  edit_adblock_entries(T('settings.adblock_whitelist'), 'adblock_whitelist', Settings.set_adblock_whitelist)
+end
+
+function Browser.update_adblock()
+  Store.update()
+  invalidate()
+end
+
+function Browser.clear_adblock()
+  Store.clear()
 end
 
 function Browser.leave()

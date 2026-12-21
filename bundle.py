@@ -15,10 +15,10 @@ ORDER = [
     'i18n_data/ko', 'i18n_data/ms', 'i18n_data/nl', 'i18n_data/pl', 'i18n_data/pt', 'i18n_data/ru',
     'i18n_data/sv', 'i18n_data/th', 'i18n_data/tr', 'i18n_data/vi', 'i18n_data/zh', 'i18n_data/zh_TW',
     'i18n', 'theme',
-    'url', 'adblock/rules', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'html/entities', 'html/tokenizer', 'css', 'layout', 'html/parser',
+    'url', 'adblock/pattern', 'adblock/lists', 'adblock/rules', 'adblock/parse', 'adblock', 'settings', 'zoom', 'net', 'download_name', 'html/entities', 'html/tokenizer', 'css', 'layout', 'html/parser',
     'js/opcodes', 'js/lexer', 'js/compiler', 'js/values', 'js/builtins', 'js/vm', 'js/dom',
     'qr/tables', 'qr/reedsolomon', 'qr/encode', 'qr/pattern', 'qr/data', 'qr/penalty', 'qr/matrix', 'qr',
-    'state', 'downloads', 'images', 'browser', 'ui/widgets', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'view', 'ui/canvas', 'main',
+    'state', 'downloads', 'images', 'adblock/store', 'browser', 'ui/widgets', 'ui/placeholder', 'ui/icons', 'ui/alert', 'ui/share', 'ui/link_menu', 'ui/settings', 'ui/diag', 'ui/engines', 'view', 'ui/canvas', 'main',
 ]
 IMPORT = re.compile(r"^local (\w+) = dofile\('src/([\w/]+)\.lua'\)\n?", re.M)
 IMPORT_EXPR = re.compile(r"dofile\('src/([\w/]+)\.lua'\)")

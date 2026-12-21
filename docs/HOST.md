@@ -52,11 +52,14 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   timer callbacks and 20 DOM re-renders. Timer-driven re-renders serialize the
   bounded DOM, write a temporary HTML file, and re-enter the normal parser
   synchronously from the timer callback.
-- **Settings:** stored in `settings.cfg` under the app's `ctx.files`
-  directory (`home`, `engine`, `adblock=on|off`, `lang=auto|<locale>`,
-  `theme=auto|light|dark`, `log=off|error|warn|info|debug|verbose`, and bounded
-  per-host `site=<host> zoom=<100|125|150> desktop=on` lines), loaded on start
-  so changes survive a relaunch or cold boot. The omnibar tries the input as an
+- **Settings:** stored in `settings.cfg` (max 48 KB, read in one bounded call)
+  under the app's `ctx.files` directory (`home`, `engine`, `adblock=on|off`,
+  `lang=auto|<locale>`, `theme=auto|light|dark`,
+  `log=off|error|warn|info|debug|verbose`, optional `adblock_url=<http(s) URL>`,
+  repeated `adblock_blacklist=<entry>` / `adblock_whitelist=<entry>` lines at
+  most 32 entries and 512 bytes each, and bounded per-host
+  `site=<host> zoom=<100|125|150> desktop=on` lines), loaded on start so
+  changes survive a relaunch or cold boot. The omnibar tries the input as an
   `http(s)` URL first and otherwise queries the configured engine (DuckDuckGo
   Lite, FrogFind or Wikipedia). The log level defaults to `info` to preserve
   the app's previous startup logging; `LOG.set_level` is applied from the saved
@@ -67,11 +70,18 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   calls `ctx.dialog:toast` (pcall-guarded) for export feedback when the host
   provides it; on-device toast behavior has not been verified. Settings and
   diagnostics rows fit 480x800 with a scrollable settings panel.
-- **Ad blocking:** bundled static rule tables (bounded host suffixes, path and
-  query patterns, and ad class/id/attribute names) are matched in-process
-  with no downloads or caches. Images and external scripts are filtered
-  before `ctx.net:request`; page loads, redirects, forms and ordinary
-  first-party assets are not filtered.
+- **Ad blocking:** bundled static rule tables (73 host suffixes, 30 path
+  patterns, 26 query keys plus `utm_*`, 24 classes, 14 ids and 5 data
+  attributes) remain the default fallback. Settings can download a standard
+  Adblock Plus / EasyList / hosts-file list through `NET.get` saved-file mode
+  and cache its raw text in `ctx.files` as `adblock.txt` (256 KB cap, 512
+  network/host/exception rules and 256 basic cosmetic rules) so later starts
+  work offline; temp files are removed on success, failure and cancellation.
+  Explicit URL blacklist/whitelist entries (32 each) are applied in-process
+  with precedence whitelist/`@@` exception > explicit blacklist > downloaded
+  rules > bundled rules. The explicit blacklist filters subresources only,
+  never page navigation. Images and external scripts are filtered before
+  `ctx.net:request`; forms and ordinary first-party assets are not filtered.
 - **Embedded content:** unsupported embeds (`iframe`, `object`, `embed`,
   `video`, `audio`, `canvas`, `math`) are skipped for layout but show a terse
   labelled placeholder; images show alt-text placeholders while loading and an

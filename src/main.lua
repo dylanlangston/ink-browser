@@ -9,6 +9,7 @@ local Canvas = dofile('src/ui/canvas.lua')
 local View = dofile('src/view.lua')
 local Browser = dofile('src/browser.lua')
 local Settings = dofile('src/settings.lua')
+local Store = dofile('src/adblock/store.lua')
 
 local function hit(hits, x, y, field)
   for i = #(hits or {}), 1, -1 do
@@ -43,6 +44,7 @@ function on_load(ctx)
   S.t = I18N.new({ setting = S.settings.lang, locale = locale })
   S.rtl = I18N.rtl_of(S.settings.lang ~= 'auto' and S.settings.lang or locale)
   LOG.set_level(S.settings.log)
+  S.adblock_status = Store.load_cache(ctx)
   local sw, sh = 480, 800
   pcall(function()
     if ctx.screen then

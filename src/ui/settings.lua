@@ -42,6 +42,55 @@ local function engine_label()
   return current
 end
 
+local function adblock_error_text(err)
+  if err == 'network' or err == 'too_many_redirects' then
+    return T('settings.adblock_error_network')
+  elseif err == 'too_large' then
+    return T('settings.adblock_error_too_large')
+  elseif err == 'empty' then
+    return T('settings.adblock_error_empty')
+  elseif err == 'io_error' then
+    return T('settings.adblock_error_io')
+  elseif err == 'invalid_url' then
+    return T('settings.adblock_error_url')
+  elseif tostring(err):match('^http_%d+$') then
+    return T('settings.adblock_error_network')
+  end
+  return T('settings.adblock_error_other')
+end
+
+local function adblock_status_text()
+  local status = S.adblock_status or {}
+  local counts = status.counts or {}
+  local total = tonumber(counts.total) or 0
+  local summary = T('settings.adblock_loaded', {
+    hosts = tostring(tonumber(counts.hosts) or 0),
+    network = tostring((tonumber(counts.network) or 0) + (tonumber(counts.exceptions) or 0)),
+    hidden = tostring(tonumber(counts.cosmetic) or 0),
+  })
+  if status.state == 'loading' then
+    return T('settings.adblock_loading')
+  end
+  if status.state == 'error' then
+    local err = adblock_error_text(status.err)
+    if total > 0 then
+      return T('settings.adblock_failed_kept', { err = err, counts = summary })
+    end
+    return T('settings.adblock_failed', { err = err })
+  end
+  if total > 0 then
+    return summary
+  end
+  return T('settings.adblock_builtin')
+end
+
+local function entries_text(entries)
+  if type(entries) ~= 'table' or #entries == 0 then
+    return T('settings.adblock_none')
+  end
+  return table.concat(entries, ', ')
+end
+
 local function rows()
   local settings = S.settings or {}
   local out = {}
@@ -83,6 +132,47 @@ local function rows()
     label = T('settings.diagnostics'),
     value = S.rtl and '‹' or '›',
     action = Browser.open_diag,
+  })
+  add({ kind = 'label', h = 30, text = T('settings.adblock_section') })
+  add({
+    kind = 'field',
+    h = 60,
+    hit_h = 58,
+    label = T('settings.adblock_url'),
+    value = settings.adblock_url ~= '' and settings.adblock_url or T('settings.adblock_url_none'),
+    action = Browser.edit_adblock_url,
+  })
+  add({
+    kind = 'field',
+    h = 60,
+    hit_h = 58,
+    label = T('settings.adblock_status'),
+    value = adblock_status_text(),
+    action = Browser.update_adblock,
+  })
+  add({
+    kind = 'field',
+    h = 60,
+    hit_h = 58,
+    label = T('settings.adblock_clear'),
+    value = T('settings.adblock_clear_hint'),
+    action = Browser.clear_adblock,
+  })
+  add({
+    kind = 'field',
+    h = 60,
+    hit_h = 58,
+    label = T('settings.adblock_blacklist'),
+    value = entries_text(settings.adblock_blacklist),
+    action = Browser.edit_adblock_blacklist,
+  })
+  add({
+    kind = 'field',
+    h = 60,
+    hit_h = 58,
+    label = T('settings.adblock_whitelist'),
+    value = entries_text(settings.adblock_whitelist),
+    action = Browser.edit_adblock_whitelist,
   })
   return out
 end
@@ -156,7 +246,7 @@ Panel.draw = function(g, fonts, top, margin)
         local settings = S.settings or {}
         local on = not (settings.adblock == false)
         local toggle_y = y + 2
-        g:rect(margin, toggle_y, tw, 44, { radius = 10, line_width = 2 })
+        g:rect(margin, toggle_y, tw, 44, { radius = 10, line_width = Widgets.LINE })
         local label = (on and '• ' or '  ') .. T(on and 'settings.adblock_on' or 'settings.adblock_off')
         local tx = S.rtl and left_edge or (margin + 14)
         draw_text(
