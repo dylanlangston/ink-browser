@@ -598,7 +598,11 @@ local function draw_content(g, fonts, doc)
         g:rect(box_x, by, box.w, box.h, { radius = 8, fill = true, color = 0 })
         g:rect(box_x, by, box.w, box.h, { radius = 8, line_width = Widgets.LINE })
         local small = page_fonts.small or fonts.small
-        local label = Text.short(small, field.label or T(field.label_key or 'form.search'), box.w - 24)
+        local shown = field.value
+        if shown == nil or shown == '' then
+          shown = field.label or T(field.label_key or 'form.search')
+        end
+        local label = Text.short(small, shown, box.w - 24)
         g:text(
           box_x + 12,
           by + math.floor((box.h - (small.line_height or 20)) / 2) + 1,

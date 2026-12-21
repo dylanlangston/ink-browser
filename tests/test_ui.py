@@ -314,6 +314,31 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('https://m.wikipedia.com/find?site=1&q=a%26b%3Dc', requests)
         self.assertIn('Find result page', host.texts())
 
+    def test_form_input_value_displayed_and_used_as_initial_edit_text(self):
+        requests = []
+        page = (
+            b'<html><head><title>Query</title></head><body><main>'
+            b'<form action="/find" method="get">'
+            b'<input name="q" value="web browser">'
+            b'<input type="submit" value="Search">'
+            b'</form></main></body></html>'
+        )
+        result = b'<html><head><title>Found</title></head><body><main><p>Updated query results</p></main></body></html>'
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/find': (200, result, {'content-type': 'text/html'}),
+        }
+        host = boot(router(routes, requests))
+        texts = host.texts()
+        self.assertIn('web browser', texts, 'input value is rendered in the field')
+        host.tap_label('web browser')
+        self.assertIsNotNone(host.pending_input)
+        self.assertEqual(host.initial_text(), 'web browser')
+        host.type_text('next query')
+        pump(host)
+        self.assertIn('https://m.wikipedia.com/find?q=next%20query', requests)
+        self.assertIn('Updated query results', host.texts())
+
     def test_form_post_and_textarea_search(self):
         posts = []
         page = (b'<html><head><title>Search</title></head><body><main>'
@@ -403,7 +428,8 @@ class BrowserTest(unittest.TestCase):
         }))
         texts = host.texts()
         self.assertTrue(any('DuckDuckGo' in t for t in texts), texts)
-        host.tap_label('q')
+        self.assertTrue(any('web browser' in t for t in texts), 'query value prefilled in page field')
+        host.tap_label('web browser')
         host.type_text('rust')
         pump(host)
         self.assertEqual(posts[0][0], 'https://lite.duckduckgo.com/lite/')
