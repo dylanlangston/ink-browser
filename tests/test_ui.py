@@ -631,6 +631,132 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
                 break
         self.assertIn('stepped', host.texts())
 
+    def test_adblock_blocks_tracker_images_and_scripts(self):
+        requests = []
+        page = b'''<html><head><title>Adblock</title></head><body><main>
+<p>Visible article</p>
+<img src="https://doubleclick.net/pixel.png" width="200" height="100" alt="Ad pixel">
+<img src="https://www.google-analytics.com/collect?e=view" width="200" height="100" alt="Tracker">
+<img src="https://cdn.example.org/ads/banner.png" width="200" height="100" alt="Ad banner">
+<img src="https://m.wikipedia.com/images/photo.png" width="200" height="100" alt="Photo">
+<div class="ad-banner">Hidden advertisement text</div>
+<div class="sponsored">Hidden sponsored text</div>
+<p id="app">waiting</p>
+</main>
+<script src="https://googlesyndication.com/pagead/js/adsbygoogle.js"></script>
+<script src="/app.js"></script>
+</body></html>'''
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/images/photo.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://m.wikipedia.com/app.js': (
+                200,
+                b'document.getElementById("app").textContent = "app ran";',
+                {'content-type': 'application/javascript'},
+            ),
+            'https://doubleclick.net/pixel.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://www.google-analytics.com/collect': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://cdn.example.org/ads/banner.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://googlesyndication.com/pagead/js/adsbygoogle.js': (
+                200,
+                b'document.getElementById("app").textContent = "ad script ran";',
+                {'content-type': 'application/javascript'},
+            ),
+            'https://m.wikipedia.com/ads/landing': (
+                200,
+                b'<html><head><title>Landing</title></head><body><main><p>Landing page</p></main></body></html>',
+                {'content-type': 'text/html'},
+            ),
+        }
+        host = boot(router(routes, requests))
+        pump(host, 5000)
+        texts = host.texts()
+        self.assertIn('Visible article', texts)
+        self.assertIn('app ran', texts)
+        self.assertNotIn('Hidden advertisement text', texts)
+        self.assertNotIn('Hidden sponsored text', texts)
+        for blocked in (
+            'https://doubleclick.net/pixel.png',
+            'https://www.google-analytics.com/collect',
+            'https://cdn.example.org/ads/banner.png',
+            'https://googlesyndication.com/pagead/js/adsbygoogle.js',
+        ):
+            self.assertNotIn(blocked, requests)
+        self.assertIn('https://m.wikipedia.com/images/photo.png', requests)
+        self.assertIn('https://m.wikipedia.com/app.js', requests)
+        images = kinds(host, 'image')
+        self.assertEqual(len(images), 1, [str(c) for c in images])
+        self.assertFalse(any('Ad pixel' in t or 'Ad banner' in t for t in texts), texts)
+        host.tap(*ADDRESS)
+        host.type_text('https://m.wikipedia.com/ads/landing')
+        pump(host)
+        self.assertIn('https://m.wikipedia.com/ads/landing', requests)
+        self.assertIn('Landing page', host.texts())
+
+    def test_adblock_setting_toggle_persists(self):
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-adblock-'))
+        page = b'''<html><head><title>Adblock toggle</title></head><body><main>
+<p>Toggle page</p>
+<img src="https://doubleclick.net/ad.png" width="200" height="100" alt="Ad image">
+<div class="ad-banner">Ad class text</div>
+<p id="script">no</p>
+</main><script src="https://googlesyndication.com/ad.js"></script></body></html>'''
+        requests = []
+        routes = {
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://doubleclick.net/ad.png': (200, png(200, 100), {'content-type': 'image/png'}),
+            'https://googlesyndication.com/ad.js': (
+                200,
+                b'document.getElementById("script").textContent = "ad js ran";',
+                {'content-type': 'application/javascript'},
+            ),
+        }
+        host = Host(ROOT, work, net=router(routes, requests))
+        pump(host)
+        self.assertNotIn('https://doubleclick.net/ad.png', requests)
+        self.assertNotIn('https://googlesyndication.com/ad.js', requests)
+        host.tap(*MENU)
+        host.draw()
+        host.tap_label('Settings')
+        host.draw()
+        self.assertTrue(any('Adblock: on' in t for t in host.texts()), host.texts())
+        host.tap_label('Adblock: on')
+        host.draw()
+        self.assertTrue(any('Adblock: off' in t for t in host.texts()), host.texts())
+        cfg = (host.sandbox / 'settings.cfg').read_text()
+        self.assertIn('adblock=off', cfg)
+        host.tap_label('Done')
+        host.draw()
+        requests.clear()
+        host.tap(*ADDRESS)
+        host.type_text(HOME)
+        pump(host, 5000)
+        self.assertIn('https://doubleclick.net/ad.png', requests)
+        self.assertIn('https://googlesyndication.com/ad.js', requests)
+        self.assertIn('Ad class text', host.texts())
+
+        host2 = Host(ROOT, work, net=router(routes, requests))
+        pump(host2)
+        host2.tap(*MENU)
+        host2.draw()
+        host2.tap_label('Settings')
+        host2.draw()
+        self.assertTrue(any('Adblock: off' in t for t in host2.texts()), host2.texts())
+        host2.tap_label('Adblock: off')
+        host2.draw()
+        self.assertTrue(any('Adblock: on' in t for t in host2.texts()), host2.texts())
+        cfg = (host2.sandbox / 'settings.cfg').read_text()
+        self.assertIn('adblock=on', cfg)
+        host2.tap_label('Done')
+        host2.draw()
+        requests.clear()
+        host2.tap(*ADDRESS)
+        host2.type_text(HOME)
+        pump(host2, 5000)
+        self.assertNotIn('https://doubleclick.net/ad.png', requests)
+        self.assertNotIn('https://googlesyndication.com/ad.js', requests)
+        self.assertNotIn('Ad class text', host2.texts())
+
     def test_acid3_executes_scripts(self):
         host = boot(router({
             HOME: (301, b'', {'location': 'http://acid3.acidtests.org/'}),

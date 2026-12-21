@@ -1,5 +1,6 @@
 -- Background image loader: bounded downloads, native/Lua decode, runtime-image cleanup.
 local S = dofile('src/state.lua')
+local Adblock = dofile('src/adblock.lua')
 local NET = dofile('src/net.lua')
 local Async = dofile('src/async.lua')
 local Stream = dofile('src/stream.lua')
@@ -77,6 +78,10 @@ local function decode_lua(src, fmt)
 end
 
 local function fetch_image(rec, temp)
+  if Adblock.enabled(S.settings) and Adblock.match(rec.url, { page_url = S.base or S.url }) then
+    LOG.debug('adblock', 'blocked image ' .. rec.url)
+    return { [2] = 'blocked' }
+  end
   local result
   Async.await(function(resolve)
     return NET.get(S.ctx, rec.url, {

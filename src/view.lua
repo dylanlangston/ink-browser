@@ -225,11 +225,25 @@ local function draw_settings(g, fonts)
   y = y + home_h + 10
   g:text(left, y, 'Tap to change; leave blank to reset.', opts_for(small))
   y = y + 36
+  local adblock_on = not (S.settings and S.settings.adblock == false)
+  local toggle_h = 40
+  g:rect(left, y, tw, toggle_h, { radius = 10, line_width = 2 })
+  g:text(left + 14, y + 8, adblock_on and '• Adblock: on' or '  Adblock: off', opts_for(medium))
+  S.hits[#S.hits + 1] = {
+    x = left,
+    y = y,
+    w = tw,
+    h = toggle_h,
+    action = function()
+      Browser.toggle_adblock()
+    end,
+  }
+  y = y + toggle_h + 10
   g:text(left, y, 'Search engine', opts_for(small))
   y = y + 26
   local engines = S.settings_engines or {}
   local selected = (S.settings and S.settings.engine) or 'ddg'
-  local row_h, gap = 44, 4
+  local row_h, gap = 40, 3
   for _, engine in ipairs(engines) do
     local active = engine.id == selected
     g:rect(left, y, tw, row_h, { radius = 10, line_width = active and 3 or 1 })

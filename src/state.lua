@@ -17,7 +17,7 @@ local S = {
   menu = false,
   js_step = false,
   settings_open = false,
-  settings = { home = 'https://m.wikipedia.com/', engine = 'ddg' },
+  settings = { home = 'https://m.wikipedia.com/', engine = 'ddg', adblock = true },
 }
 
 if package and package.loaded then

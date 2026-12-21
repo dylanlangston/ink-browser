@@ -40,10 +40,15 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   bounded DOM, write a temporary HTML file, and re-enter the normal parser
   synchronously from the timer callback.
 - **Settings:** stored in `settings.cfg` under the app's `ctx.files`
-  directory (`home` and `engine`), loaded on start so changes survive a
-  relaunch or cold boot. The omnibar tries the input as an `http(s)` URL first
-  and otherwise queries the configured engine (DuckDuckGo Lite, FrogFind or
-  Wikipedia).
+  directory (`home`, `engine` and `adblock=on|off`), loaded on start so
+  changes survive a relaunch or cold boot. The omnibar tries the input as an
+  `http(s)` URL first and otherwise queries the configured engine (DuckDuckGo
+  Lite, FrogFind or Wikipedia).
+- **Ad blocking:** bundled static rule tables (bounded host suffixes, path and
+  query patterns, and ad class/id/attribute names) are matched in-process
+  with no downloads or caches. Images and external scripts are filtered
+  before `ctx.net:request`; page loads, redirects, forms and ordinary
+  first-party assets are not filtered.
 - **Embedded content:** unsupported embeds (`iframe`, `object`, `embed`,
   `video`, `audio`, `canvas`, `math`) are skipped for layout but show a terse
   labelled placeholder; images show alt-text placeholders while loading and an

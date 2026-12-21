@@ -197,3 +197,37 @@ local base_tag = parse(
 )
 local bl = base_tag.lines[1]
 eq(bl.links[1].href, 'https://other.example.org/dir/x', 'base href changes relative resolution')
+
+local adblocked = parse(
+  [[
+<main><p>Adblock test</p>
+<img src="https://doubleclick.net/pixel.png" width="200" height="100" alt="Ad">
+<img src="https://cdn.example.org/ads/banner.png" width="200" height="100" alt="Banner">
+<img src="https://example.org/images/photo.png" width="200" height="100" alt="Photo">
+<div class="ad-banner">Hidden ad text</div>
+<div id="ads"><p>Nested hidden ad</p></div>
+<div data-ad-slot="7">Attribute ad</div>
+<div class="article-body">Visible body</div>
+</main>
+]],
+  'https://example.org/article',
+  { adblock = true }
+)
+eq(#adblocked.images, 1, 'blocked ad images skipped, normal image kept')
+eq(adblocked.images[1].url, 'https://example.org/images/photo.png', 'normal image remains')
+check(has_text(adblocked, 'Visible body'), 'normal content kept')
+check(not has_text(adblocked, 'Hidden ad text'), 'ad class hidden')
+check(not has_text(adblocked, 'Nested hidden ad'), 'ad id hides subtree')
+check(not has_text(adblocked, 'Attribute ad'), 'data-ad-slot hides element')
+local adblock_off = parse(
+  [[
+<main><p>Adblock off</p>
+<img src="https://doubleclick.net/pixel.png" width="200" height="100" alt="Ad">
+<div class="ad-banner">Shown ad text</div>
+</main>
+]],
+  'https://example.org/article',
+  { adblock = false }
+)
+eq(#adblock_off.images, 1, 'adblock off keeps ad image')
+check(has_text(adblock_off, 'Shown ad text'), 'adblock off keeps ad class text')

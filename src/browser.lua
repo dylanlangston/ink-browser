@@ -3,6 +3,7 @@ local S = dofile('src/state.lua')
 local Async = dofile('src/async.lua')
 local NET = dofile('src/net.lua')
 local URL = dofile('src/url.lua')
+local Adblock = dofile('src/adblock.lua')
 local Settings = dofile('src/settings.lua')
 local Stream = dofile('src/stream.lua')
 local Layout = dofile('src/layout.lua')
@@ -165,7 +166,10 @@ local function schedule_rerender(page)
       write_file(rtmp, html)
       html = nil
       local layout = Layout.new(S.fonts, { width = S.width or 480 })
-      local doc = Parser.parse(S.ctx, rtmp, page.base, layout, { max_images = 12 })
+      local doc = Parser.parse(S.ctx, rtmp, page.base, layout, {
+        max_images = 12,
+        adblock = Adblock.enabled(S.settings),
+      })
       remove(rtmp)
       return doc
     end)
@@ -266,7 +270,11 @@ local function prepare_js(dom, base, page_gen)
   return page
 end
 
-local function fetch_script(url)
+local function fetch_script(url, page_url)
+  if Adblock.enabled(S.settings) and Adblock.match(url, { page_url = page_url }) then
+    LOG.debug('adblock', 'blocked script ' .. url)
+    return nil
+  end
   counter = counter + 1
   local tmp = 'j' .. tostring(counter % 1000) .. '.tmp'
   local result = Async.await(function(resolve)
@@ -369,7 +377,7 @@ local function run_page_scripts(page)
         if not source then
           local url = URL.absolute(page.base, attrs.src)
           if url then
-            source, label = fetch_script(url), url
+            source, label = fetch_script(url, page.base), url
           end
         end
       else
@@ -573,7 +581,10 @@ function Browser.load(url, opts)
       end
     end
     local layout = Layout.new(S.fonts, { width = S.width or 480 })
-    local doc = Parser.parse(S.ctx, temp, base, layout, { max_images = 12 })
+    local doc = Parser.parse(S.ctx, temp, base, layout, {
+      max_images = 12,
+      adblock = Adblock.enabled(S.settings),
+    })
     if Async.cancelled() or mygen ~= gen then
       cleanup()
       return
@@ -810,6 +821,13 @@ function Browser.edit_home()
       Browser.set_home(target)
     end
   end)
+end
+
+function Browser.toggle_adblock()
+  S.settings = S.settings or Settings.default()
+  S.settings.adblock = not Settings.adblock_enabled(S.settings)
+  Settings.save(S.ctx, S.settings)
+  invalidate()
 end
 
 function Browser.set_engine(id)

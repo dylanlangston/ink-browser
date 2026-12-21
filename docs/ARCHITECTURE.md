@@ -15,7 +15,7 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    │
    ├─ if HTML <= 256 KB and contains <script>:
    │    DOM.build ──► JSVM (bytecode compile + sliced execution)
-   │       ├─ inline scripts + downloaded external scripts
+   │       ├─ inline scripts + adblock-filtered external scripts
    │       ├─ DOM APIs, events, document.write, timers
    │       └─ mutated DOM serialized back to HTML
    │
@@ -23,6 +23,7 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
 Parser.parse
    ├─ prescan: collect <style> blocks + detect <main>
    ├─ Tokenizer.run: streaming tokens in 32 KB buffers
+   ├─ Adblock.match / Adblock.hidden: skip ad images and ad containers
    ├─ CSS.decls: small stylesheet cascade
    └─ Layout: wrap words into positioned lines, link spans, image boxes
    │
@@ -44,6 +45,12 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/net.lua`** wraps `ctx.net:request`: one in-flight request, `busy`
   retry timer, manual redirect handling, saved-file size checks, error mapping
   and cancellation.
+- **`src/adblock.lua`** and **`src/adblock/rules.lua`** provide the bundled
+  static blocker: curated host suffixes, path/query patterns and common ad
+  container classes/ids/attributes. `Adblock.match` runs before image and
+  external-script fetches with a same-host exemption for listed hosts;
+  `Adblock.hidden` skips matching HTML subtrees during parsing. Rules are
+  bounded in code and memory, with no runtime downloads or caches.
 - **`src/html/tokenizer.lua`** streams a saved HTML file and reports tag/text
   callbacks. It handles comments, raw-text elements (`script`, `style`,
   `title`, `svg`, `textarea`), quoted attributes and chunk boundaries. Only
@@ -106,6 +113,7 @@ raw HTML is never retained after parsing.
   total per page, 80k bytecode instructions compiled, 1M VM steps per script,
   400 timer callbacks and 20 DOM re-renders.
 - External scripts are fetched with the normal saved-file network path and
-  executed in document order; syntax/runtime errors are logged and skipped.
+  executed in document order, after adblock filtering; syntax/runtime errors
+  are logged and skipped.
 - The Acid3 suite executes and currently scores 60/100 in the host harness; the
   remaining DOM/CSSOM/SVG/Range/RegExp surface is documented in the README.

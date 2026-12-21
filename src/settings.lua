@@ -27,7 +27,11 @@ function Settings.engine_by_id(id)
 end
 
 function Settings.default()
-  return { home = Settings.DEFAULT_HOME, engine = Settings.DEFAULT_ENGINE }
+  return { home = Settings.DEFAULT_HOME, engine = Settings.DEFAULT_ENGINE, adblock = true }
+end
+
+function Settings.adblock_enabled(cfg)
+  return not (cfg and cfg.adblock == false)
 end
 
 function Settings.load(ctx)
@@ -53,6 +57,12 @@ function Settings.load(ctx)
         end
       elseif key == 'engine' and Settings.engine_by_id(value) then
         cfg.engine = value
+      elseif key == 'adblock' then
+        if value == 'on' or value == 'true' or value == '1' then
+          cfg.adblock = true
+        elseif value == 'off' or value == 'false' or value == '0' then
+          cfg.adblock = false
+        end
       end
     end
   end)
@@ -65,8 +75,12 @@ function Settings.save(ctx, cfg)
   end
   local home = URL.normalize_url(cfg.home) or Settings.DEFAULT_HOME
   local engine = Settings.engine_by_id(cfg.engine) and cfg.engine or Settings.DEFAULT_ENGINE
+  local adblock = Settings.adblock_enabled(cfg)
   local ok = pcall(function()
-    ctx.files:write(Settings.FILE, 'home=' .. home .. '\nengine=' .. engine .. '\n')
+    ctx.files:write(
+      Settings.FILE,
+      'home=' .. home .. '\nengine=' .. engine .. '\nadblock=' .. (adblock and 'on' or 'off') .. '\n'
+    )
   end)
   return ok
 end

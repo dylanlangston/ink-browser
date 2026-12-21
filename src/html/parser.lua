@@ -2,6 +2,7 @@
 local Tokenizer = dofile('src/html/tokenizer.lua')
 local CSS = dofile('src/css.lua')
 local URL = dofile('src/url.lua')
+local Adblock = dofile('src/adblock.lua')
 local Stream = dofile('src/stream.lua')
 local Async = dofile('src/async.lua')
 local LOG = dofile('src/log.lua')
@@ -239,6 +240,7 @@ end
 
 function Parser.parse(ctx, filename, base, layout, opts)
   opts = opts or {}
+  local adblock = opts.adblock ~= false
   local sheet = CSS.new()
   local found_main = prescan(ctx, filename, sheet)
   local only_main = opts.main_only ~= false and found_main
@@ -290,7 +292,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if attrs.style then
       props = CSS.merge(props, CSS.inline(attrs.style))
     end
-    return props
+    return props, classes
   end
 
   local function block_options(indent, extra)
@@ -498,6 +500,10 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if not url then
       return
     end
+    if adblock and Adblock.match(url, { page_url = base }) then
+      LOG.debug('adblock', 'blocked image ' .. url)
+      return
+    end
     local path = url:lower():gsub('[?#].*$', '')
     if path:sub(-4) == '.svg' then
       return
@@ -669,20 +675,23 @@ function Parser.parse(ctx, filename, base, layout, opts)
       layout:rule()
       return
     end
-    local props = compute_props(tag, attrs)
+    local props, classes = compute_props(tag, attrs)
     local display_hidden = props and (props.display == 'none' or props.visibility == 'hidden')
+    local adblock_hidden = adblock and Adblock.hidden(tag, attrs, classes)
     if tag == 'img' then
-      add_image(attrs, props)
+      if not adblock_hidden then
+        add_image(attrs, props)
+      end
       return
     end
     if tag == 'input' then
-      if attrs.hidden == nil and not display_hidden then
+      if attrs.hidden == nil and not display_hidden and not adblock_hidden then
         add_input(attrs)
       end
       return
     end
     if tag == 'textarea' then
-      if attrs.hidden == nil and not display_hidden then
+      if attrs.hidden == nil and not display_hidden and not adblock_hidden then
         add_field(attrs, 'Text')
       end
       local entry = push(tag, { hidden_added = true })
@@ -691,7 +700,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
       end
       return
     end
-    if UNSUPPORTED[tag] and attrs.hidden == nil and not display_hidden then
+    if UNSUPPORTED[tag] and attrs.hidden == nil and not display_hidden and not adblock_hidden then
       local label = UNSUPPORTED[tag]
       local source = attrs.src or attrs.data
       if source and source ~= '' then
@@ -703,7 +712,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if VOID[tag] then
       return
     end
-    if attrs.hidden ~= nil or display_hidden then
+    if attrs.hidden ~= nil or display_hidden or adblock_hidden then
       local entry = push(tag, { hidden_added = true })
       if entry then
         st.hidden = st.hidden + 1

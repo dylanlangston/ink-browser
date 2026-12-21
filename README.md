@@ -53,10 +53,16 @@ Wikipedia portal) and Wikipedia article pages.
   omnibar: it opens a valid URL directly and falls back to the configured
   search engine for ordinary words. Tap links to follow them, drag or swipe to
   scroll, and use the host's back key or chevron for history.
-- **Settings**: choose the home page and search engine (DuckDuckGo Lite by
+- **Built-in ad/tracker blocking**: a bounded, bundled static rule set blocks
+  common ad/tracker hosts, ad-like URL paths and query parameters, and common
+  ad container classes/ids/attributes before images or external scripts are
+  fetched. Page navigation and ordinary first-party assets are not filtered.
+  It is on by default, can be toggled in Settings, and needs no runtime list
+  downloads.
+- **Settings**: choose the home page, search engine (DuckDuckGo Lite by
   default, plus FrogFind, Wikipedia, Bing, Yandex, Baidu, Naver, Seznam and
-  Yahoo Japan). Settings are saved in `/AppFiles/inkbrowser/settings.cfg` and
-  restored on the next launch.
+  Yahoo Japan) and the **Adblock** toggle. Settings are saved in
+  `/AppFiles/inkbrowser/settings.cfg` and restored on the next launch.
 - **Images and unsupported content**: images show a bordered placeholder with
   their alt text while loading (and an unavailable state if decoding or fetching
   fails). Unsupported embeds such as `iframe`, `object`, `embed`, `video`,
@@ -95,6 +101,10 @@ Wikipedia portal) and Wikipedia article pages.
 - Single-step JS mode pauses before each bytecode instruction and advances one
   instruction per tap (menu → Step JS); it is meant for debugging small pages.
 - No cookies/auth UI yet (the network layer supports basic auth headers).
+- **Ad blocking is a small curated static list, not a full filter engine.**
+  It filters images and external scripts only (the JS subset has no
+  `fetch`/XHR), uses class/id/attribute element hiding rather than a CSS
+  selector engine, and does not download or auto-update filter lists.
 - No tabbed browsing; history stores URLs and scroll positions and refetches a
   page when going back.
 
