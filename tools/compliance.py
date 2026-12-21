@@ -308,15 +308,21 @@ CHECKS = [
         'hidden'
     )),
     ('css.box_model', 'CSS', lambda: check_js(
-        '(function(){var s=document.defaultView.getComputedStyle(document.getElementById("out"),"");return s.width !== undefined && s.width !== "";})()',
+        '(function(){var e=document.getElementById("out");var st=document.createElement("style");'
+        'st.textContent="#out{width:120px;padding:4px}";document.head.appendChild(st);'
+        'var s=document.defaultView.getComputedStyle(e,"");return s.width === "120px" && s.padding === "4px";})()',
         'true'
     )),
     ('css.float_layout', 'CSS', lambda: check_js(
-        '(function(){var s=document.defaultView.getComputedStyle(document.getElementById("out"),"");return s.cssFloat === "left";})()',
+        '(function(){var e=document.getElementById("out");var st=document.createElement("style");'
+        'st.textContent="#out{float:left}";document.head.appendChild(st);'
+        'var s=document.defaultView.getComputedStyle(e,"");return s.cssFloat === "left";})()',
         'true'
     )),
     ('css.position_absolute', 'CSS', lambda: check_js(
-        '(function(){var s=document.defaultView.getComputedStyle(document.getElementById("out"),"");return s.position === "absolute";})()',
+        '(function(){var e=document.getElementById("out");var st=document.createElement("style");'
+        'st.textContent="#out{position:absolute}";document.head.appendChild(st);'
+        'var s=document.defaultView.getComputedStyle(e,"");return s.position === "absolute";})()',
         'true'
     )),
     ('css.flexbox', 'CSS', lambda: check_js(

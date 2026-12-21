@@ -283,12 +283,25 @@ function Parser.parse(ctx, filename, base, layout, opts)
     return math.min(80, st.quote * 16 + #st.list * 14)
   end
 
+  local open_attrs
+
   local function push(tag, extra)
     if #stack >= MAX_DEPTH then
       overflow = overflow + 1
       return nil
     end
-    local entry = { tag = tag, depth = #stack + 1 }
+    local parent = stack[#stack]
+    local entry = {
+      tag = tag,
+      depth = #stack + 1,
+      type = 'element',
+      attrs = open_attrs or {},
+      parent = parent,
+    }
+    if parent then
+      parent.children = parent.children or {}
+      parent.children[#parent.children + 1] = entry
+    end
     if extra then
       for k, v in pairs(extra) do
         entry[k] = v
@@ -299,9 +312,17 @@ function Parser.parse(ctx, filename, base, layout, opts)
   end
 
   local function compute_props(tag, attrs)
-    local classes, set = class_list(attrs)
-    local el = { tag = tag, id = attrs.id, classes = classes, set = set }
+    local classes = class_list(attrs)
+    local parent = stack[#stack]
+    local el = { type = 'element', tag = tag, attrs = attrs or {}, parent = parent }
+    if parent then
+      parent.children = parent.children or {}
+      parent.children[#parent.children + 1] = el
+    end
     local props = CSS.decls(sheet, el)
+    if parent then
+      table.remove(parent.children)
+    end
     if attrs.style then
       props = CSS.merge(props, CSS.inline(attrs.style))
     end
@@ -512,23 +533,32 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if not src and attrs.srcset then
       src = attrs.srcset:match('^%s*(%S+)')
     end
-    local url = URL.absolute(parser.base, src or '')
-    if not url then
-      return
-    end
-    if adblock and Adblock.match(url, { page_url = base, settings = opts.adblock_settings }) then
-      LOG.debug('adblock', 'blocked image ' .. url)
-      return
-    end
-    local path = url:lower():gsub('[?#].*$', '')
-    if path:sub(-4) == '.svg' then
-      return
+    local data_uri = type(src) == 'string' and src:sub(1, 5):lower() == 'data:'
+    local url
+    if data_uri then
+      if #src > 262144 then
+        return
+      end
+      url = src
+    else
+      url = URL.absolute(parser.base, src or '')
+      if not url then
+        return
+      end
+      if adblock and Adblock.match(url, { page_url = base, settings = opts.adblock_settings }) then
+        LOG.debug('adblock', 'blocked image ' .. url)
+        return
+      end
+      local path = url:lower():gsub('[?#].*$', '')
+      if path:sub(-4) == '.svg' then
+        return
+      end
     end
     local w, h = parse_number(attrs.width), parse_number(attrs.height)
     if (w > 0 and w <= 2) or (h > 0 and h <= 2) then
       return
     end
-    if w > 0 and h > 0 and w <= 48 and h <= 48 then
+    if not data_uri and w > 0 and h > 0 and w <= 48 and h <= 48 then
       return
     end
     image_count = image_count + 1
@@ -582,6 +612,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
   end
 
   function handlers.open(tag, attrs, selfclose)
+    open_attrs = attrs
     if overflow > 0 then
       if not VOID[tag] and not selfclose then
         overflow = overflow + 1

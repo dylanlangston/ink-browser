@@ -1,4 +1,5 @@
--- Small CSS subset: compound selectors and layout-relevant declarations.
+-- Small CSS subset: selectors and layout-relevant declarations.
+local Selector = dofile('src/css_selector.lua')
 local CSS = {}
 
 CSS.PROPS = {
@@ -110,117 +111,8 @@ CSS.inline = function(text)
   return parse_decls(text)
 end
 
-local function trim_selector(s)
-  s = tostring(s or ''):gsub('^%s+', '')
-  while #s > 0 and s:sub(-1):match('%s') do
-    local backslashes = 0
-    local i = #s - 1
-    while i >= 1 and s:sub(i, i) == '\\' do
-      backslashes = backslashes + 1
-      i = i - 1
-    end
-    if backslashes % 2 == 1 then
-      break
-    end
-    s = s:sub(1, -2)
-  end
-  return s
-end
-
-local function utf8_char(cp)
-  if cp < 128 then
-    return string.char(cp)
-  elseif cp < 2048 then
-    return string.char(192 + math.floor(cp / 64), 128 + cp % 64)
-  elseif cp < 65536 then
-    return string.char(224 + math.floor(cp / 4096), 128 + math.floor(cp / 64) % 64, 128 + cp % 64)
-  end
-  return string.char(
-    240 + math.floor(cp / 262144),
-    128 + math.floor(cp / 4096) % 64,
-    128 + math.floor(cp / 64) % 64,
-    128 + cp % 64
-  )
-end
-
-local function read_ident(s, i)
-  local out = {}
-  local n = #s
-  while i <= n do
-    local c = s:sub(i, i)
-    if c:match('[%w%-_]') or c:byte() >= 128 then
-      out[#out + 1] = c
-      i = i + 1
-    elseif c == '\\' and i < n then
-      local j = i + 1
-      local hex = ''
-      while j <= n and #hex < 6 and s:sub(j, j):match('%x') do
-        hex = hex .. s:sub(j, j)
-        j = j + 1
-      end
-      if #hex > 0 then
-        if j <= n and s:sub(j, j):match('%s') then
-          j = j + 1
-        end
-        out[#out + 1] = utf8_char(tonumber(hex, 16) or 0)
-        i = j
-      else
-        local ch = s:sub(i + 1, i + 1)
-        if ch ~= '\n' and ch ~= '\r' and ch ~= '\f' then
-          out[#out + 1] = ch
-          i = i + 2
-        else
-          return nil
-        end
-      end
-    else
-      break
-    end
-  end
-  if #out == 0 then
-    return nil
-  end
-  return table.concat(out), i
-end
-
 local function parse_selector(sel)
-  sel = trim_selector(sel)
-  if sel == '' then
-    return nil
-  end
-  local i, n = 1, #sel
-  local tag, id, classes = nil, nil, nil
-  if sel:sub(1, 1):match('[%a_\\]') then
-    local name
-    name, i = read_ident(sel, i)
-    if not name then
-      return nil
-    end
-    tag = name:lower()
-  end
-  while i <= n do
-    local c = sel:sub(i, i)
-    if c == '#' or c == '.' then
-      local name
-      name, i = read_ident(sel, i + 1)
-      if not name then
-        return nil
-      end
-      if c == '#' then
-        id = name
-      else
-        classes = classes or {}
-        classes[#classes + 1] = name
-      end
-    else
-      return nil
-    end
-  end
-  if not tag and not id and not classes then
-    return nil
-  end
-  local spec = (id and 100 or 0) + (#(classes or {}) * 10) + (tag and 1 or 0)
-  return { tag = tag, id = id, classes = classes, spec = spec }
+  return Selector.parse(sel)
 end
 
 local function skip_block(s, at)
@@ -254,6 +146,7 @@ CSS.new = function()
     by_tag = {},
     by_class = {},
     by_id = {},
+    general = {},
     count = 0,
     cache = {},
     caches = 0,
@@ -314,19 +207,22 @@ CSS.parse = function(sheet, text)
       local selectors = text:sub(i, brace - 1)
       local props = parse_decls(text:sub(brace + 1, close - 1))
       if props then
-        for part in selectors:gmatch('[^,]+') do
+        for _, part in ipairs(Selector.split(selectors) or {}) do
           local parsed = parse_selector(part)
           if parsed and sheet.count < 1024 then
             sheet.count = sheet.count + 1
             parsed.order = sheet.count
             parsed.props = props
             sheet.rules[#sheet.rules + 1] = parsed
-            if parsed.id then
-              add_bucket(sheet.by_id, parsed.id, parsed)
-            elseif parsed.tag then
-              add_bucket(sheet.by_tag, parsed.tag, parsed)
-            elseif parsed.classes then
-              add_bucket(sheet.by_class, parsed.classes[1], parsed)
+            local last = parsed.parts[#parsed.parts]
+            if last.id then
+              add_bucket(sheet.by_id, last.id, parsed)
+            elseif last.tag then
+              add_bucket(sheet.by_tag, last.tag, parsed)
+            elseif last.classes and #last.classes > 0 then
+              add_bucket(sheet.by_class, last.classes[1], parsed)
+            else
+              add_bucket(sheet.general, 'all', parsed)
             end
           end
         end
@@ -336,26 +232,64 @@ CSS.parse = function(sheet, text)
   end
 end
 
-local function matches(rule, el)
-  if rule.tag and rule.tag ~= el.tag then
-    return false
+local function match_node(el)
+  if el.attrs then
+    return el
   end
-  if rule.id and rule.id ~= el.id then
-    return false
+  local attrs = {}
+  if el.id then
+    attrs.id = el.id
   end
-  if rule.classes then
-    for _, c in ipairs(rule.classes) do
-      if not el.set[c] then
-        return false
+  if el.classes and #el.classes > 0 then
+    attrs.class = table.concat(el.classes, ' ')
+  end
+  return { type = 'element', tag = el.tag, attrs = attrs, parent = el.parent, children = el.children }
+end
+
+local function node_key(node)
+  local parts, depth = {}, 0
+  local cur = node
+  while cur do
+    depth = depth + 1
+    if depth > 16 then
+      return nil
+    end
+    local attrs = cur.attrs or {}
+    if not cur.attrs and cur.classes then
+      attrs = { id = cur.id, class = table.concat(cur.classes, ' ') }
+    end
+    parts[#parts + 1] = tostring(cur.tag or '')
+    parts[#parts + 1] = '\0'
+    parts[#parts + 1] = tostring(attrs.id or '')
+    parts[#parts + 1] = '\0'
+    parts[#parts + 1] = tostring(attrs.class or '')
+    local keys = {}
+    for k in pairs(attrs) do
+      if k ~= 'id' and k ~= 'class' then
+        keys[#keys + 1] = k
       end
     end
+    table.sort(keys)
+    for _, k in ipairs(keys) do
+      parts[#parts + 1] = '\1'
+      parts[#parts + 1] = tostring(k)
+      parts[#parts + 1] = '='
+      parts[#parts + 1] = tostring(attrs[k])
+    end
+    parts[#parts + 1] = '\2'
+    cur = cur.parent
   end
-  return true
+  local key = table.concat(parts)
+  if #key > 2048 then
+    return nil
+  end
+  return key
 end
 
 CSS.decls = function(sheet, el)
-  local key = el.tag .. '\0' .. (el.id or '') .. '\0' .. table.concat(el.classes, ',')
-  local hit = sheet.cache[key]
+  local node = match_node(el)
+  local key = node_key(node)
+  local hit = key and sheet.cache[key]
   if hit ~= nil then
     return hit or nil
   end
@@ -369,18 +303,21 @@ CSS.decls = function(sheet, el)
     for _, rule in ipairs(list) do
       if rule.seen ~= gen then
         rule.seen = gen
-        if matches(rule, el) then
+        if Selector.match(node, rule) then
           found[#found + 1] = rule
         end
       end
     end
   end
-  consider(sheet.by_tag[el.tag])
-  if el.id then
-    consider(sheet.by_id[el.id])
+  consider(sheet.general.all)
+  consider(sheet.by_tag[node.tag])
+  if node.attrs.id then
+    consider(sheet.by_id[node.attrs.id])
   end
-  for _, c in ipairs(el.classes) do
-    consider(sheet.by_class[c])
+  if node.attrs.class then
+    for c in node.attrs.class:gmatch('%S+') do
+      consider(sheet.by_class[c])
+    end
   end
   local props = nil
   if #found > 0 then
@@ -397,11 +334,13 @@ CSS.decls = function(sheet, el)
       end
     end
   end
-  if sheet.caches >= 512 then
-    sheet.cache, sheet.caches = {}, 0
+  if key then
+    if sheet.caches >= 512 then
+      sheet.cache, sheet.caches = {}, 0
+    end
+    sheet.cache[key] = props or false
+    sheet.caches = sheet.caches + 1
   end
-  sheet.cache[key] = props or false
-  sheet.caches = sheet.caches + 1
   return props
 end
 

@@ -278,3 +278,18 @@ eq(placeholder_rec.text, 'Embedded frame not supported', 'placeholder keeps engl
 eq(placeholder_rec.source, 'ad', 'placeholder keeps source')
 eq(labels[1], 'form.text', 'textarea uses form.text fallback key')
 eq(labels[2], 'form.search', 'text input uses form.search fallback key')
+
+local css_sel = parse([[
+<style>
+.outer .inner { display: none }
+[data-hidden] { display: none }
+</style>
+<main>
+<p>Selector target</p>
+<div class="outer"><span class="inner">hidden descendant</span></div>
+<div data-hidden>hidden attribute</div>
+</main>
+]])
+check(has_text(css_sel, 'Selector target'), 'visible selector text kept')
+check(not has_text(css_sel, 'hidden descendant'), 'descendant selector hides text')
+check(not has_text(css_sel, 'hidden attribute'), 'attribute selector hides text')

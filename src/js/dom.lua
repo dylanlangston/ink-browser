@@ -1828,85 +1828,20 @@ function DOM.install(rt, doc, install_opts)
           local k, v = part:match('^%s*([%w%-]+)%s*:%s*(.-)%s*$')
           if k then
             k = k:lower()
-            v = v:lower():gsub('%s*!important$', '')
-            if k == 'white-space' and VALID_WS[v] then
-              props['white-space'] = v
-            elseif k == 'float' and VALID_FLOAT[v] then
-              props['float'] = v
-            elseif k == 'z-index' then
-              props['z-index'] = v
+            v = v:gsub('%s*!important%s*$', '')
+            if #k <= 64 and #v <= 512 then
+              props[k] = v
             end
           end
         end
-        for one in sel:gmatch('[^,]+') do
-          local sel2 = one:match('^%s*(.-)%s*$')
-          if sel2 ~= '' then
-            rules[#rules + 1] = { sel = sel2, props = props }
+        if next(props) then
+          local compiled = Selectors.compile(sel)
+          if compiled then
+            rules[#rules + 1] = { sel = compiled, props = props }
           end
         end
       end
     end
-  end
-
-  local function match_compound(node, sel)
-    if node.type ~= 'element' then
-      return false
-    end
-    local last_child = sel:find(':last-child', 1, true) ~= nil
-    local first_child = sel:find(':first-child', 1, true) ~= nil
-    sel = sel:gsub(':last%-child', ''):gsub(':first%-child', '')
-    if sel == '' or sel:find('[%s>+~%[%]:]') then
-      return false
-    end
-    if last_child or first_child then
-      local p = node.parent
-      if not p then
-        return false
-      end
-      local sibs = element_children(p)
-      if last_child and sibs[#sibs] ~= node then
-        return false
-      end
-      if first_child and sibs[1] ~= node then
-        return false
-      end
-    end
-    local tag = sel:match('^([%a][%w%-]*)')
-    if tag then
-      if node.tag ~= tag:lower() then
-        return false
-      end
-      sel = sel:sub(#tag + 1)
-    end
-    while #sel > 0 do
-      local c = sel:sub(1, 1)
-      if c == '#' then
-        local id = sel:match('^#([%w%-_]+)')
-        if not id or node.attrs.id ~= id then
-          return false
-        end
-        sel = sel:sub(#id + 2)
-      elseif c == '.' then
-        local cls = sel:match('^%.([%w%-_]+)')
-        if not cls then
-          return false
-        end
-        local found = false
-        for c2 in tostring(node.attrs.class or ''):gmatch('%S+') do
-          if c2 == cls then
-            found = true
-            break
-          end
-        end
-        if not found then
-          return false
-        end
-        sel = sel:sub(#cls + 2)
-      else
-        return false
-      end
-    end
-    return true
   end
 
   local function dom_css_rules(node)
@@ -1926,19 +1861,40 @@ function DOM.install(rt, doc, install_opts)
   end
 
   local function computed_props(node)
-    local props = { ['white-space'] = 'normal', ['float'] = 'none', ['z-index'] = 'auto' }
+    local props = {
+      ['white-space'] = 'normal',
+      ['float'] = 'none',
+      ['position'] = 'static',
+      ['display'] = 'inline',
+      ['width'] = 'auto',
+      ['height'] = 'auto',
+      ['z-index'] = 'auto',
+    }
     for _, rule in ipairs(dom_css_rules(node)) do
-      if match_compound(node, rule.sel) then
+      if Selectors.matches(node, rule.sel) then
         for k, v in pairs(rule.props) do
-          props[k] = v
+          local value = tostring(v):lower()
+          if k == 'white-space' and not VALID_WS[value] then
+            value = nil
+          elseif k == 'float' and not VALID_FLOAT[value] then
+            value = nil
+          end
+          if value then
+            props[k] = value
+          end
         end
       end
     end
     local inline = parse_style(node.attrs.style or '')
     for k, v in pairs(inline) do
-      v = tostring(v):lower()
-      if (k == 'white-space' and VALID_WS[v]) or (k == 'float' and VALID_FLOAT[v]) or k == 'z-index' then
-        props[k] = v
+      local value = tostring(v):lower()
+      if k == 'white-space' and not VALID_WS[value] then
+        value = nil
+      elseif k == 'float' and not VALID_FLOAT[value] then
+        value = nil
+      end
+      if value then
+        props[k] = value
       end
     end
     return props
@@ -2023,6 +1979,95 @@ function DOM.install(rt, doc, install_opts)
     defaultValue = 'value',
   }
 
+  local function canvas_context(node)
+    if node._canvas_context then
+      return node._canvas_context
+    end
+    local state = node._canvas_state or {}
+    node._canvas_state = state
+    local ctx_obj = V.new_host(rt, 'CanvasRenderingContext2D', { node = node }, nil, nil)
+    local function noop(name, length)
+      return native(name, function()
+        return V.UNDEF
+      end, length or 0)
+    end
+    ctx_obj.host.get = function(_, key)
+      if key == 'canvas' then
+        return wrap(node)
+      elseif key == 'fillStyle' then
+        return state.fillStyle or '#000000'
+      elseif key == 'strokeStyle' then
+        return state.strokeStyle or '#000000'
+      elseif key == 'lineWidth' then
+        return state.lineWidth or 1
+      elseif key == 'font' then
+        return state.font or '10px sans-serif'
+      elseif key == 'globalAlpha' then
+        return state.globalAlpha or 1
+      elseif key == 'textAlign' then
+        return state.textAlign or 'start'
+      elseif key == 'textBaseline' then
+        return state.textBaseline or 'alphabetic'
+      elseif key == 'measureText' then
+        return native('measureText', function(_, _, args)
+          local text = V.to_string(rt, args[1] or '')
+          local metrics = V.new_object(rt, rt.Object_proto, 'TextMetrics')
+          V.set(rt, metrics, 'width', math.min(4096, #text * 8))
+          return metrics
+        end, 1)
+      elseif key == 'getImageData' then
+        return native('getImageData', function()
+          local obj = V.new_object(rt, rt.Object_proto, 'ImageData')
+          V.set(rt, obj, 'width', 0)
+          V.set(rt, obj, 'height', 0)
+          V.set(rt, obj, 'data', V.new_array(rt, {}))
+          return obj
+        end, 4)
+      elseif
+        key == 'fillRect'
+        or key == 'clearRect'
+        or key == 'strokeRect'
+        or key == 'beginPath'
+        or key == 'closePath'
+        or key == 'moveTo'
+        or key == 'lineTo'
+        or key == 'arc'
+        or key == 'fill'
+        or key == 'stroke'
+        or key == 'save'
+        or key == 'restore'
+        or key == 'translate'
+        or key == 'scale'
+        or key == 'rotate'
+        or key == 'fillText'
+        or key == 'strokeText'
+        or key == 'drawImage'
+        or key == 'setTransform'
+      then
+        return noop(key, key == 'fillRect' and 4 or 0)
+      end
+      return V.NOTFOUND
+    end
+    ctx_obj.host.set = function(_, key, val)
+      if
+        key == 'fillStyle'
+        or key == 'strokeStyle'
+        or key == 'font'
+        or key == 'textAlign'
+        or key == 'textBaseline'
+      then
+        state[key] = V.to_string(rt, val)
+        return true
+      elseif key == 'lineWidth' or key == 'globalAlpha' then
+        state[key] = V.to_number(rt, val)
+        return true
+      end
+      return false
+    end
+    node._canvas_context = ctx_obj
+    return ctx_obj
+  end
+
   local function sibling_element(node, direction)
     local p = node.parent
     if not p then
@@ -2054,6 +2099,55 @@ function DOM.install(rt, doc, install_opts)
     end
     if methods[key] then
       return methods[key]
+    end
+    if node.type == 'element' and node.tag == 'canvas' then
+      if key == 'width' or key == 'height' then
+        local n = tonumber(node.attrs[key] or '')
+        if n and n >= 0 then
+          return math.floor(n)
+        end
+        return key == 'width' and 300 or 150
+      elseif key == 'getContext' then
+        return native('getContext', function(_, _, args)
+          if V.to_string(rt, args[1] or ''):lower() ~= '2d' then
+            return V.NULL
+          end
+          return canvas_context(node)
+        end, 1)
+      end
+    elseif node.type == 'element' and node.tag == 'video' then
+      if key == 'play' then
+        return native('play', function()
+          local ctor = rawget(rt.global.props, 'Promise')
+          if ctor then
+            local resolve = V.get(rt, ctor, 'resolve')
+            if V.is_function(resolve) then
+              return rt.call(resolve, ctor, {})
+            end
+          end
+          return V.UNDEF
+        end, 0)
+      elseif key == 'pause' or key == 'load' then
+        return native(key, function()
+          return V.UNDEF
+        end, 0)
+      elseif key == 'canPlayType' then
+        return native('canPlayType', function(_, _, args)
+          local typ = V.to_string(rt, args[1] or ''):lower()
+          if typ ~= '' and typ:find('video/', 1, true) then
+            return 'maybe'
+          end
+          return ''
+        end, 1)
+      elseif key == 'videoWidth' or key == 'videoHeight' or key == 'readyState' then
+        return 0
+      elseif key == 'paused' then
+        return true
+      elseif key == 'duration' then
+        return V.NAN
+      elseif key == 'currentTime' then
+        return (node.jsprops and tonumber(rawget(node.jsprops, 'currentTime'))) or 0
+      end
     end
     if node.jsprops and rawget(node.jsprops, key) ~= nil then
       return node.jsprops[key]
@@ -2462,6 +2556,22 @@ function DOM.install(rt, doc, install_opts)
         return true
       end
       return false
+    end
+    if node.type == 'element' and node.tag == 'canvas' and (key == 'width' or key == 'height') then
+      local n = math.floor(tonumber(str(val)) or 0)
+      if n < 0 then
+        n = 0
+      elseif n > 4096 then
+        n = 4096
+      end
+      node.attrs[key] = tostring(n)
+      mark_dirty()
+      return true
+    end
+    if node.type == 'element' and node.tag == 'video' and key == 'currentTime' then
+      node.jsprops = node.jsprops or {}
+      rawset(node.jsprops, 'currentTime', V.to_number(rt, val))
+      return true
     end
     if key == 'textContent' then
       for _, c in ipairs(node.children or {}) do

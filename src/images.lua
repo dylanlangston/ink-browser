@@ -15,7 +15,7 @@ local Images = {}
 
 Images.MAX_LOAD = 6
 Images.MAX_BYTES = 1048576
-Images.MAX_NATIVE_BYTES = 131072
+Images.MAX_NATIVE_BYTES = 524288
 Images.MAX_PIXELS = 262144
 
 local job, gen, counter = nil, 0, 0
@@ -67,6 +67,19 @@ local function decode_native(bytes, w, h)
   return ok and img or nil
 end
 
+local function target_size(rec)
+  local box = rec.box
+  local w = box and tonumber(box.w) or 0
+  local h = box and tonumber(box.h) or 0
+  if w <= 0 then
+    w = 480
+  end
+  if h <= 0 then
+    h = 480
+  end
+  return math.min(480, math.ceil(w)), math.min(480, math.ceil(h))
+end
+
 local function decode_lua(src, fmt)
   local open = Codec.open(src, { max_pixels = Images.MAX_PIXELS })
   if not open then
@@ -84,6 +97,59 @@ local function decode_lua(src, fmt)
   local bmp = BMPWrite.gray(open.width, open.height, rows)
   LOG.debug('images', 'decoded ' .. tostring(fmt) .. ' ' .. open.width .. 'x' .. open.height)
   return bmp
+end
+
+local B64 = {}
+do
+  local chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  for i = 1, #chars do
+    B64[chars:byte(i)] = i - 1
+  end
+end
+
+local function decode_data_uri(uri)
+  if type(uri) ~= 'string' or uri:sub(1, 5):lower() ~= 'data:' then
+    return nil
+  end
+  local comma = uri:find(',', 6, true)
+  if not comma then
+    return nil
+  end
+  local meta = uri:sub(6, comma - 1):lower()
+  local payload = uri:sub(comma + 1)
+  if #payload > 262144 then
+    return nil
+  end
+  if not meta:find(';base64', 1, true) then
+    return (payload:gsub('%%(%x%x)', function(h)
+      return string.char(tonumber(h, 16))
+    end))
+  end
+  payload = payload:gsub('%s+', '')
+  local out, n = {}, 0
+  local i, len = 1, #payload
+  while i <= len do
+    local a = B64[payload:byte(i) or 0]
+    local b = B64[payload:byte(i + 1) or 0]
+    local c = payload:sub(i + 2, i + 2) ~= '=' and B64[payload:byte(i + 2) or 0] or nil
+    local d = payload:sub(i + 3, i + 3) ~= '=' and B64[payload:byte(i + 3) or 0] or nil
+    if not a or not b then
+      break
+    end
+    local v = a * 262144 + b * 4096 + (c or 0) * 64 + (d or 0)
+    n = n + 1
+    out[n] = string.char(math.floor(v / 65536) % 256)
+    if c then
+      n = n + 1
+      out[n] = string.char(math.floor(v / 256) % 256)
+    end
+    if d then
+      n = n + 1
+      out[n] = string.char(v % 256)
+    end
+    i = i + 4
+  end
+  return table.concat(out)
 end
 
 local function fetch_image(rec, temp)
@@ -161,32 +227,40 @@ function Images.start()
       if Async.cancelled() or mygen ~= gen then
         return
       end
-      local res = fetch_image(rec, temp)
-      if Async.cancelled() or mygen ~= gen then
-        remove(temp)
-        return
-      end
-      local err = res and res[2]
       local img = nil
-      if not err then
-        local files = S.ctx.files
-        local size = 0
-        pcall(function()
-          size = tonumber(files:size(temp) or 0)
-        end)
-        if size > 0 then
-          local head = files:read(temp, 0, 512) or ''
-          local fmt = Image.format(head)
-          if (fmt == 'jpeg' or fmt == 'png' or fmt == 'bmp') and size <= Images.MAX_NATIVE_BYTES then
-            img = decode_native(read_file(temp, size), 480, 480)
-          elseif fmt == 'webp' or fmt == 'gif' then
-            local src = Stream.bytes(S.ctx, temp)
-            local bytes = decode_lua(src, fmt)
-            if bytes then
-              img = decode_native(bytes, 480, 480)
+      local tw, th = target_size(rec)
+      if rec.url:sub(1, 5):lower() == 'data:' then
+        local bytes = decode_data_uri(rec.url)
+        if bytes then
+          img = decode_native(bytes, tw, th)
+        end
+      else
+        local res = fetch_image(rec, temp)
+        if Async.cancelled() or mygen ~= gen then
+          remove(temp)
+          return
+        end
+        local err = res and res[2]
+        if not err then
+          local files = S.ctx.files
+          local size = 0
+          pcall(function()
+            size = tonumber(files:size(temp) or 0)
+          end)
+          if size > 0 then
+            local head = files:read(temp, 0, 512) or ''
+            local fmt = Image.format(head)
+            if (fmt == 'jpeg' or fmt == 'png' or fmt == 'bmp') and size <= Images.MAX_NATIVE_BYTES then
+              img = decode_native(read_file(temp, size), tw, th)
+            elseif fmt == 'webp' or fmt == 'gif' then
+              local src = Stream.bytes(S.ctx, temp)
+              local bytes = decode_lua(src, fmt)
+              if bytes then
+                img = decode_native(bytes, tw, th)
+              end
+            elseif fmt then
+              LOG.debug('images', 'skip large ' .. fmt .. ' ' .. size .. ' ' .. rec.url)
             end
-          elseif fmt then
-            LOG.debug('images', 'skip large ' .. fmt .. ' ' .. size .. ' ' .. rec.url)
           end
         end
       end

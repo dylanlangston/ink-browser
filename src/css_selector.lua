@@ -4,7 +4,20 @@ local MAX_PARTS = 12
 local MAX_COMPOUND = 16
 
 local function trim(s)
-  return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', ''))
+  s = tostring(s or ''):gsub('^%s+', '')
+  while #s > 0 and s:sub(-1):match('%s') do
+    local backslashes = 0
+    local i = #s - 1
+    while i >= 1 and s:sub(i, i) == '\\' do
+      backslashes = backslashes + 1
+      i = i - 1
+    end
+    if backslashes % 2 == 1 then
+      break
+    end
+    s = s:sub(1, -2)
+  end
+  return s
 end
 
 local function decode_escape(s, i)

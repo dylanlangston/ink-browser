@@ -1,4 +1,5 @@
 import io
+import random
 import re
 import sys
 import tempfile
@@ -34,6 +35,12 @@ def fixture(name):
 def png(w=40, h=40, value=120):
     buf = io.BytesIO()
     Image.new('L', (w, h), value).save(buf, 'PNG')
+    return buf.getvalue()
+
+
+def noise_png(w=500, h=400):
+    buf = io.BytesIO()
+    Image.frombytes('L', (w, h), random.Random(1).randbytes(w * h)).save(buf, 'PNG')
     return buf.getvalue()
 
 
@@ -853,6 +860,21 @@ class BrowserTest(unittest.TestCase):
         self.assertIn('Other page', host.texts())
         self.assertEqual(len(host.live_images), 0, 'old page images are released')
         self.assertEqual(len(kinds(host, 'image')), 0)
+
+    def test_image_decodes_at_layout_size_and_accepts_over_128kb(self):
+        big = noise_png(500, 400)
+        self.assertGreater(len(big), 131072)
+        page = (b'<html><head><title>Sized</title></head><body><main>'
+                b'<img src="https://cdn.example.org/big.png" width="160" height="120" alt="Big">'
+                b'</main></body></html>')
+        host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://cdn.example.org/big.png': (200, big, {'content-type': 'image/png'}),
+        }))
+        pump(host, 10000)
+        self.assertEqual(len(host.live_images), 1)
+        key = next(iter(host.live_images))
+        self.assertEqual(host.images[key].size, (150, 120))
 
     def test_image_limit_bounds_work_per_page(self):
         imgs = ''.join(f'<img src="https://img.example.org/{i}.png" width="120" height="80" alt="Pic {i}">'
@@ -2217,6 +2239,40 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertTrue(any('fetch err' in t for t in texts), texts)
         self.assertEqual(len([c for c in kinds(host, 'text') if b'wait' in c[3]]), 0, 'all async placeholders replaced')
 
+
+    def test_data_uri_image_and_modern_dom_style_media(self):
+        data_png = ('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+                    '+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+        page = (
+            '<html><head><title>Modern</title><style>'
+            '.outer .inner{display:none}[data-hidden]{display:none}'
+            '#out{width:120px;float:left;position:absolute}'
+            '</style></head><body><main>'
+            '<p id="out">style</p>'
+            '<div class="outer"><span class="inner">hidden descendant</span></div>'
+            '<div data-hidden>hidden attribute</div>'
+            f'<img src="data:image/png;base64,{data_png}" width="40" height="40" alt="Data">'
+            '<script>'
+            'var c=document.createElement("canvas");'
+            'var ok=c.tagName==="CANVAS"&&c.width===300&&c.height===150;'
+            'c.width=120;c.height=80;var g=c.getContext("2d");'
+            'var v=document.createElement("video");'
+            'var e=document.getElementById("out");'
+            'var s=document.defaultView.getComputedStyle(e,"");'
+            'e.textContent=[s.width,s.cssFloat,s.position,ok,c.width,c.height,'
+            'typeof g.fillRect,typeof g.measureText,g===c.getContext("2d"),'
+            'typeof v.play,typeof v.canPlayType,v.canPlayType("video/mp4")].join("|");'
+            '</script></main></body></html>'
+        ).encode()
+        host = boot(router({HOME: (200, page, {'content-type': 'text/html'})}))
+        pump(host, 1000)
+        texts = host.texts()
+        joined = ' '.join(texts)
+        self.assertIn('120px|left|absolute|true|120|80', joined)
+        self.assertIn('function|function|maybe', joined)
+        self.assertFalse(any('hidden descendant' in t for t in texts), texts)
+        self.assertFalse(any('hidden attribute' in t for t in texts), texts)
+        self.assertTrue(kinds(host, 'image'), 'data URI image is decoded and drawn')
 
     def test_browser_log_marks_page_lifecycle_for_test_sync(self):
         host = boot(router(portal_routes()))
