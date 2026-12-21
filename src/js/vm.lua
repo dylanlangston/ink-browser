@@ -376,20 +376,17 @@ local function execute(state, limit)
                     and not obj.__js_symbol
                   then
                     local p = obj.props
-                    if p ~= nil then
-                      local v = rawget(p, key)
-                      if v ~= nil then
-                        stack[#stack + 1] = v
-                        goto get_prop_done
-                      end
-                    end
-                    if obj.class == 'Array' and key == 'length' then
+                    local v = p and rawget(p, key)
+                    if v ~= nil then
+                      stack[#stack + 1] = v
+                    elseif obj.class == 'Array' and key == 'length' then
                       stack[#stack + 1] = obj.array_len or 0
-                      goto get_prop_done
+                    else
+                      stack[#stack + 1] = V.get(rt, obj, key)
                     end
+                  else
+                    stack[#stack + 1] = V.get(rt, obj, key)
                   end
-                  stack[#stack + 1] = V.get(rt, obj, key)
-                  ::get_prop_done::
                 end
               end
             else
@@ -406,20 +403,17 @@ local function execute(state, limit)
                       and not obj.__js_symbol
                     then
                       local p = obj.props
-                      if p ~= nil then
-                        local v = rawget(p, key)
-                        if v ~= nil then
-                          stack[#stack + 1] = v
-                          goto get_prop_keep_done
-                        end
-                      end
-                      if obj.class == 'Array' and key == 'length' then
+                      local v = p and rawget(p, key)
+                      if v ~= nil then
+                        stack[#stack + 1] = v
+                      elseif obj.class == 'Array' and key == 'length' then
                         stack[#stack + 1] = obj.array_len or 0
-                        goto get_prop_keep_done
+                      else
+                        stack[#stack + 1] = V.get(rt, obj, key)
                       end
+                    else
+                      stack[#stack + 1] = V.get(rt, obj, key)
                     end
-                    stack[#stack + 1] = V.get(rt, obj, key)
-                    ::get_prop_keep_done::
                   else
                     local val = pop(stack)
                     local key = pop(stack)
@@ -438,20 +432,19 @@ local function execute(state, limit)
                         local old = rawget(p, key)
                         if old ~= nil then
                           p[key] = val
-                          stack[#stack + 1] = val
-                          goto set_prop_done
-                        end
-                        if obj.proto == nil or obj.proto == rt.Object_proto then
+                        elseif obj.proto == nil or obj.proto == rt.Object_proto then
                           obj.order[#obj.order + 1] = key
                           p[key] = val
-                          stack[#stack + 1] = val
-                          goto set_prop_done
+                        else
+                          V.set(rt, obj, key, val)
                         end
+                      else
+                        V.set(rt, obj, key, val)
                       end
+                    else
+                      V.set(rt, obj, key, val)
                     end
-                    V.set(rt, obj, key, val)
                     stack[#stack + 1] = val
-                    ::set_prop_done::
                   end
                 else
                   local key = pop(stack)
@@ -474,20 +467,17 @@ local function execute(state, limit)
                       k = tostring(k)
                     end
                     local p = obj.props
-                    if p ~= nil then
-                      local v = rawget(p, k)
-                      if v ~= nil then
-                        stack[#stack + 1] = v
-                        goto get_elem_done
-                      end
-                    end
-                    if obj.class == 'Array' and k == 'length' then
+                    local v = p and rawget(p, k)
+                    if v ~= nil then
+                      stack[#stack + 1] = v
+                    elseif obj.class == 'Array' and k == 'length' then
                       stack[#stack + 1] = obj.array_len or 0
-                      goto get_elem_done
+                    else
+                      stack[#stack + 1] = V.get(rt, obj, key)
                     end
+                  else
+                    stack[#stack + 1] = V.get(rt, obj, key)
                   end
-                  stack[#stack + 1] = V.get(rt, obj, key)
-                  ::get_elem_done::
                 else
                   local key = stack[#stack]
                   local obj = stack[#stack - 1]
@@ -520,20 +510,19 @@ local function execute(state, limit)
                         local old = rawget(p, k)
                         if old ~= nil then
                           p[k] = val
-                          stack[#stack + 1] = val
-                          goto set_elem_done
-                        end
-                        if obj.proto == nil or obj.proto == rt.Object_proto then
+                        elseif obj.proto == nil or obj.proto == rt.Object_proto then
                           obj.order[#obj.order + 1] = k
                           p[k] = val
-                          stack[#stack + 1] = val
-                          goto set_elem_done
+                        else
+                          V.set(rt, obj, key, val)
                         end
+                      else
+                        V.set(rt, obj, key, val)
                       end
+                    else
+                      V.set(rt, obj, key, val)
                     end
-                    V.set(rt, obj, key, val)
                     stack[#stack + 1] = val
-                    ::set_elem_done::
                   else
                     error('unknown opcode ' .. tostring(op))
                   end

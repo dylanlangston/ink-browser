@@ -1874,9 +1874,7 @@ function DOM.install(rt, doc, install_opts)
       if Selectors.matches(node, rule.sel) then
         for k, v in pairs(rule.props) do
           local value = tostring(v):lower()
-          if k == 'white-space' and not VALID_WS[value] then
-            value = nil
-          elseif k == 'float' and not VALID_FLOAT[value] then
+          if (k == 'white-space' and not VALID_WS[value]) or (k == 'float' and not VALID_FLOAT[value]) then
             value = nil
           end
           if value then
@@ -1888,9 +1886,7 @@ function DOM.install(rt, doc, install_opts)
     local inline = parse_style(node.attrs.style or '')
     for k, v in pairs(inline) do
       local value = tostring(v):lower()
-      if k == 'white-space' and not VALID_WS[value] then
-        value = nil
-      elseif k == 'float' and not VALID_FLOAT[value] then
+      if (k == 'white-space' and not VALID_WS[value]) or (k == 'float' and not VALID_FLOAT[value]) then
         value = nil
       end
       if value then

@@ -415,6 +415,7 @@ function Lexer:next()
   local regex_ok = self.regex_ok
   local kind, value, flags
   local b2, b3, b4, tok, adv
+  b2 = s:byte(pos + 1)
   if IDENT_START[b] then
     local start = pos
     local stop = start + 1
@@ -425,209 +426,197 @@ function Lexer:next()
     local word = s:sub(start, stop - 1)
     kind = KEYWORDS[word] and 'kw' or 'ident'
     value = word
-    goto done
-  end
-  b2 = s:byte(pos + 1)
-  if (b >= 48 and b <= 57) or (b == 46 and b2 and b2 >= 48 and b2 <= 57) then
+  elseif (b >= 48 and b <= 57) or (b == 46 and b2 and b2 >= 48 and b2 <= 57) then
     local start = pos
-    if b == 48 and (b2 == 120 or b2 == 88) then
-      local hex = s:match('^0[xX](%x+)', start)
-      if hex then
-        self.pos = start + 2 + #hex
-        kind = 'num'
-        value = tonumber(hex, 16)
-        goto done
-      end
-    end
-    local i = start
-    while i <= n do
-      local c = s:byte(i)
-      if (c >= 48 and c <= 57) or c == 46 or c == 101 or c == 69 then
-        i = i + 1
-      elseif c == 43 or c == 45 then
-        local p = s:byte(i - 1)
-        if p == 101 or p == 69 then
+    local hex = b == 48 and (b2 == 120 or b2 == 88) and s:match('^0[xX](%x+)', start) or nil
+    if hex then
+      self.pos = start + 2 + #hex
+      kind = 'num'
+      value = tonumber(hex, 16)
+    else
+      local i = start
+      while i <= n do
+        local c = s:byte(i)
+        if (c >= 48 and c <= 57) or c == 46 or c == 101 or c == 69 then
           i = i + 1
+        elseif c == 43 or c == 45 then
+          local p = s:byte(i - 1)
+          if p == 101 or p == 69 then
+            i = i + 1
+          else
+            break
+          end
         else
           break
         end
-      else
-        break
       end
-    end
-    local text = s:sub(start, i - 1)
-    local num = tonumber(text)
-    if not num then
+      local text = s:sub(start, i - 1)
+      local num = tonumber(text)
+      if not num then
+        self.pos = i
+        self:fail('bad number ' .. text)
+      end
       self.pos = i
-      self:fail('bad number ' .. text)
+      kind = 'num'
+      value = num
     end
-    self.pos = i
-    kind = 'num'
-    value = num
-    goto done
-  end
-  if b == 34 or b == 39 then
+  elseif b == 34 or b == 39 then
     kind = 'str'
     value = scan_string(self)
-    goto done
-  end
-  if b == 96 then
+  elseif b == 96 then
     self.pos = pos + 1
     kind = 'tmpl'
     value = '`'
-    goto done
-  end
-  if b == 47 and regex_ok and b2 ~= 47 and b2 ~= 42 then
+  elseif b == 47 and regex_ok and b2 ~= 47 and b2 ~= 42 then
     local pattern
     pattern, flags = scan_regex(self)
     kind = 'regex'
     value = pattern
-    goto done
-  end
-  b3 = s:byte(pos + 2)
-  b4 = s:byte(pos + 3)
-  if b == 62 then
-    if b2 == 62 then
-      if b3 == 62 then
-        if b4 == 61 then
-          tok, adv = '>>>=', 4
-        else
-          tok, adv = '>>>', 3
-        end
-      elseif b3 == 61 then
-        tok, adv = '>>=', 3
-      else
-        tok, adv = '>>', 2
-      end
-    elseif b2 == 61 then
-      tok, adv = '>=', 2
-    else
-      tok, adv = '>', 1
-    end
-  elseif b == 60 then
-    if b2 == 60 then
-      if b3 == 61 then
-        tok, adv = '<<=', 3
-      else
-        tok, adv = '<<', 2
-      end
-    elseif b2 == 61 then
-      tok, adv = '<=', 2
-    else
-      tok, adv = '<', 1
-    end
-  elseif b == 61 then
-    if b2 == 61 then
-      if b3 == 61 then
-        tok, adv = '===', 3
-      else
-        tok, adv = '==', 2
-      end
-    elseif b2 == 62 then
-      tok, adv = '=>', 2
-    else
-      tok, adv = '=', 1
-    end
-  elseif b == 33 then
-    if b2 == 61 then
-      if b3 == 61 then
-        tok, adv = '!==', 3
-      else
-        tok, adv = '!=', 2
-      end
-    else
-      tok, adv = '!', 1
-    end
-  elseif b == 43 then
-    if b2 == 43 then
-      tok, adv = '++', 2
-    elseif b2 == 61 then
-      tok, adv = '+=', 2
-    else
-      tok, adv = '+', 1
-    end
-  elseif b == 45 then
-    if b2 == 45 then
-      tok, adv = '--', 2
-    elseif b2 == 61 then
-      tok, adv = '-=', 2
-    else
-      tok, adv = '-', 1
-    end
-  elseif b == 42 then
-    if b2 == 42 then
-      if b3 == 61 then
-        tok, adv = '**=', 3
-      else
-        tok, adv = '**', 2
-      end
-    elseif b2 == 61 then
-      tok, adv = '*=', 2
-    else
-      tok, adv = '*', 1
-    end
-  elseif b == 47 then
-    if b2 == 61 then
-      tok, adv = '/=', 2
-    else
-      tok, adv = '/', 1
-    end
-  elseif b == 37 then
-    if b2 == 61 then
-      tok, adv = '%=', 2
-    else
-      tok, adv = '%', 1
-    end
-  elseif b == 38 then
-    if b2 == 38 then
-      tok, adv = '&&', 2
-    elseif b2 == 61 then
-      tok, adv = '&=', 2
-    else
-      tok, adv = '&', 1
-    end
-  elseif b == 124 then
-    if b2 == 124 then
-      tok, adv = '||', 2
-    elseif b2 == 61 then
-      tok, adv = '|=', 2
-    else
-      tok, adv = '|', 1
-    end
-  elseif b == 94 then
-    if b2 == 61 then
-      tok, adv = '^=', 2
-    else
-      tok, adv = '^', 1
-    end
-  elseif b == 63 then
-    if b2 == 63 then
-      tok, adv = '??', 2
-    elseif b2 == 46 then
-      tok, adv = '?.', 2
-    else
-      tok, adv = '?', 1
-    end
-  elseif b == 46 then
-    if b2 == 46 and b3 == 46 then
-      tok, adv = '...', 3
-    else
-      tok, adv = '.', 1
-    end
   else
-    tok = SINGLE_PUNC[b]
+    b3 = s:byte(pos + 2)
+    b4 = s:byte(pos + 3)
+    if b == 62 then
+      if b2 == 62 then
+        if b3 == 62 then
+          if b4 == 61 then
+            tok, adv = '>>>=', 4
+          else
+            tok, adv = '>>>', 3
+          end
+        elseif b3 == 61 then
+          tok, adv = '>>=', 3
+        else
+          tok, adv = '>>', 2
+        end
+      elseif b2 == 61 then
+        tok, adv = '>=', 2
+      else
+        tok, adv = '>', 1
+      end
+    elseif b == 60 then
+      if b2 == 60 then
+        if b3 == 61 then
+          tok, adv = '<<=', 3
+        else
+          tok, adv = '<<', 2
+        end
+      elseif b2 == 61 then
+        tok, adv = '<=', 2
+      else
+        tok, adv = '<', 1
+      end
+    elseif b == 61 then
+      if b2 == 61 then
+        if b3 == 61 then
+          tok, adv = '===', 3
+        else
+          tok, adv = '==', 2
+        end
+      elseif b2 == 62 then
+        tok, adv = '=>', 2
+      else
+        tok, adv = '=', 1
+      end
+    elseif b == 33 then
+      if b2 == 61 then
+        if b3 == 61 then
+          tok, adv = '!==', 3
+        else
+          tok, adv = '!=', 2
+        end
+      else
+        tok, adv = '!', 1
+      end
+    elseif b == 43 then
+      if b2 == 43 then
+        tok, adv = '++', 2
+      elseif b2 == 61 then
+        tok, adv = '+=', 2
+      else
+        tok, adv = '+', 1
+      end
+    elseif b == 45 then
+      if b2 == 45 then
+        tok, adv = '--', 2
+      elseif b2 == 61 then
+        tok, adv = '-=', 2
+      else
+        tok, adv = '-', 1
+      end
+    elseif b == 42 then
+      if b2 == 42 then
+        if b3 == 61 then
+          tok, adv = '**=', 3
+        else
+          tok, adv = '**', 2
+        end
+      elseif b2 == 61 then
+        tok, adv = '*=', 2
+      else
+        tok, adv = '*', 1
+      end
+    elseif b == 47 then
+      if b2 == 61 then
+        tok, adv = '/=', 2
+      else
+        tok, adv = '/', 1
+      end
+    elseif b == 37 then
+      if b2 == 61 then
+        tok, adv = '%=', 2
+      else
+        tok, adv = '%', 1
+      end
+    elseif b == 38 then
+      if b2 == 38 then
+        tok, adv = '&&', 2
+      elseif b2 == 61 then
+        tok, adv = '&=', 2
+      else
+        tok, adv = '&', 1
+      end
+    elseif b == 124 then
+      if b2 == 124 then
+        tok, adv = '||', 2
+      elseif b2 == 61 then
+        tok, adv = '|=', 2
+      else
+        tok, adv = '|', 1
+      end
+    elseif b == 94 then
+      if b2 == 61 then
+        tok, adv = '^=', 2
+      else
+        tok, adv = '^', 1
+      end
+    elseif b == 63 then
+      if b2 == 63 then
+        tok, adv = '??', 2
+      elseif b2 == 46 then
+        tok, adv = '?.', 2
+      else
+        tok, adv = '?', 1
+      end
+    elseif b == 46 then
+      if b2 == 46 and b3 == 46 then
+        tok, adv = '...', 3
+      else
+        tok, adv = '.', 1
+      end
+    else
+      tok = SINGLE_PUNC[b]
+      if tok then
+        adv = 1
+      end
+    end
     if tok then
-      adv = 1
+      self.pos = pos + adv
+      kind = 'punc'
+      value = tok
+    else
+      self:fail('unexpected character ' .. string.format('%q', s:sub(pos, pos)))
     end
   end
-  if tok then
-    self.pos = pos + adv
-    kind = 'punc'
-    value = tok
-    goto done
-  end
-  self:fail('unexpected character ' .. string.format('%q', s:sub(pos, pos)))
-  ::done::
   self.type, self.value, self.flags = kind, value, flags
   if kind == 'num' or kind == 'str' or kind == 'regex' or kind == 'ident' then
     self.regex_ok = false
