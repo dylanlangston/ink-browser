@@ -113,6 +113,7 @@ make check     # format, lint, Lua unit tests on three number models, UI tests
 make package   # dist/inkbrowser.xtapp
 make shots     # refresh screenshots/ from the demo fixtures
 make flows     # refresh animated GIF tours in screenshots/flows/
+make compliance # run the pinned HTML/CSS/JS feature scorecard (24/47 baseline)
 ```
 
 The UI tests drive the app through [tools/harness.py](tools/harness.py), a
@@ -120,7 +121,9 @@ host-stub sandbox that mimics the InkApp API. For live testing, see
 [docs/EMULATOR.md](docs/EMULATOR.md) — the project boots the real XTOS Licorice
 firmware under QEMU with the network agent from the `x4pro-emu` fork.
 
-Code layout and limits are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+The current compliance baseline is tracked in [docs/COMPLIANCE.md](docs/COMPLIANCE.md)
+(24/47 WPT-style smoke checks). Code layout and limits are described in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 and [docs/HOST.md](docs/HOST.md). Style rules follow [docs/STYLE.md](docs/STYLE.md).
 
 ## License

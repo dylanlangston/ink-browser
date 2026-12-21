@@ -15,7 +15,7 @@ PACKAGE := dist/inkbrowser.xtapp
 VERSION ?=
 VERSION_ARG := $(if $(VERSION),--version $(VERSION),)
 
-.PHONY: help setup icon version bundle minify format format-check lint test test-min test-lua55 test-lua32 check shots flows package all clean distclean
+.PHONY: help setup icon version bundle minify format format-check lint test test-min test-lua55 test-lua32 check shots flows compliance package all clean distclean
 
 help: ## Show this help.
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -103,6 +103,9 @@ shots: bundle ## Refresh screenshots in screenshots/.
 
 flows: bundle ## Refresh animated GIF tours in screenshots/flows/.
 	$(PY) tools/record.py
+
+compliance: bundle ## Run the pinned HTML/CSS/JS feature compliance baseline.
+	$(PY) tools/compliance.py
 
 package: test-min ## Build the installable .xtapp from the minified bundle.
 	mkdir -p build/app dist
