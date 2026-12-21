@@ -4,6 +4,7 @@ local Browser = dofile('src/browser.lua')
 local Text = dofile('src/ui/text.lua')
 local Icons = dofile('src/ui/icons.lua')
 local Widgets = dofile('src/ui/widgets.lua')
+local Loading = dofile('src/ui/loading.lua')
 local Placeholder = dofile('src/ui/placeholder.lua')
 local Name = dofile('src/download_name.lua')
 local Share = dofile('src/ui/share.lua')
@@ -735,10 +736,27 @@ function View.draw(g)
   elseif S.download then
     draw_download(g, fonts, S.download)
   else
-    draw_center(g, fonts, T('nav.loading'), S.loading_url or S.url or '', nil, nil)
+    draw_center(
+      g,
+      fonts,
+      Loading.label(T('nav.loading'), S.loading_frame),
+      S.loading_url or S.url or '',
+      nil,
+      nil
+    )
   end
   draw_top(g, fonts)
   draw_menu(g, fonts)
+  if
+    S.loading
+    and S.doc
+    and not S.settings_open
+    and not S.history_open
+    and not S.bookmarks_open
+    and not S.menu
+  then
+    Loading.draw_pill(g, fonts, S.loading_frame)
+  end
   if S.download and (S.doc or S.error) and not S.settings_open then
     draw_notice(g, fonts)
   end

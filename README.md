@@ -108,6 +108,9 @@ fixtures remain for deterministic unit/UI edge-case tests).
   scroll (horizontally too on desktop-site pages), use the side buttons to page
   up/down (left/up scrolls up, right/down scrolls down, including scrollable
   Settings submenus), and use the host's back key or chevron for history.
+  While loading, the loading screen animates its ellipsis (`Loading.` /
+  `Loading..` / `Loading...`) and partial snapshots show a pulsing three-dot
+  pill until the page is ready, fails or stops.
 - **Persistent history**: **Menu → History** opens a scrollable screen of
   recently visited pages, newest first, with a **Clear history** action and
   tap-to-reopen entries. History is saved on the SD card in

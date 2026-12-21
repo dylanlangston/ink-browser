@@ -1141,6 +1141,28 @@ class BrowserTest(unittest.TestCase):
         error_host.draw()
         self.assertTrue(any('No page to bookmark' in t for t in error_host.toasts), error_host.toasts)
 
+    def test_loading_dots_animate_and_stop_after_page_ready(self):
+        host = boot(router(portal_routes()))
+        host.net_busy = 50
+        host.tap(*ADDRESS)
+        host.type_text(HOME)
+        texts = host.texts()
+        self.assertIn('Loading.', texts)
+        host.advance(260)
+        host.draw()
+        self.assertIn('Loading..', host.texts())
+        host.advance(260)
+        host.draw()
+        self.assertIn('Loading...', host.texts())
+        host.net_busy = 0
+        pump(host, 5000)
+        texts = host.texts()
+        self.assertFalse(any(t.startswith('Loading') for t in texts), texts)
+        self.assertTrue(any('The Free Encyclopedia' in t for t in texts), texts)
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('page: ready', log)
+        self.assertIn('page: settled', log)
+
     def test_error_and_retry(self):
         state = {'fail': True}
 
@@ -2696,6 +2718,8 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         early = host.texts()
         self.assertTrue(any('Paragraph 0 ' in t for t in early), early)
         self.assertFalse(any('Paragraph 59' in t for t in early), early)
+        pill = [c for c in kinds(host, 'circle') if int(c[2]) > host.height - 60]
+        self.assertEqual(len(pill), 3, 'partial snapshots show the animated loading dots')
         logfile = host.sandbox / 'browser.log'
         early_log = logfile.read_text()
         self.assertIn('page: progress', early_log)
@@ -2707,6 +2731,9 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertIn('page: ready https://m.wikipedia.com/ 180 lines', log)
         self.assertIn('page: settled', log)
         scroll_until(host, 'Paragraph 59', tries=16)
+        host.draw()
+        pill = [c for c in kinds(host, 'circle') if int(c[2]) > host.height - 60]
+        self.assertEqual(pill, [], 'loading dots disappear after the page is ready')
 
     def test_data_uri_svg_image_and_network_svg_image(self):
         inline = (

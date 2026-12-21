@@ -31,6 +31,7 @@ function on_load(ctx)
   LOG.init(ctx)
   S.hits, S.history, S.forward = {}, {}, {}
   S.scroll, S.scroll_x, S.doc, S.loading, S.error = 0, 0, nil, false, nil
+  S.loading_frame = 0
   S.menu, S.download, S.js_step, S.js_page, S.js_gate, S.js_debug = false, nil, false, nil, nil, nil
   S.settings_open = false
   S.diag_open = false

@@ -94,6 +94,28 @@ local function invalidate()
   end
 end
 
+local loading_anim_gen = 0
+
+local function stop_loading_anim()
+  loading_anim_gen = loading_anim_gen + 1
+  S.loading_frame = 0
+end
+
+local function start_loading_anim()
+  loading_anim_gen = loading_anim_gen + 1
+  local my = loading_anim_gen
+  S.loading_frame = 0
+  local function tick()
+    if my ~= loading_anim_gen or not S.loading then
+      return
+    end
+    S.loading_frame = ((S.loading_frame or 0) + 1) % 3
+    invalidate()
+    pcall(S.ctx.after, S.ctx, 260, tick)
+  end
+  pcall(S.ctx.after, S.ctx, 260, tick)
+end
+
 local function T(key, vars)
   return S.t and S.t(key, vars) or key
 end
@@ -199,6 +221,7 @@ local function restore_view(previous, fallback_url)
   if not previous.doc and not previous.error then
     S.url = fallback_url
   end
+  stop_loading_anim()
   S.loading = false
   S.loading_url = nil
 end
@@ -240,6 +263,7 @@ local function cancel_js()
 end
 
 function Browser.cancel()
+  stop_loading_anim()
   gen = gen + 1
   if job then
     Async.cancel(job)
@@ -991,6 +1015,7 @@ function Browser.load(url, opts)
   S.url = target
   S.title = ''
   S.loading = true
+  start_loading_anim()
   S.error = nil
   S.error_url = nil
   S.loading_url = target
@@ -1032,6 +1057,7 @@ function Browser.load(url, opts)
     end
     cancel_js()
     S.doc = nil
+    stop_loading_anim()
     S.loading = false
     S.error = why
     S.error_url = target
@@ -1188,6 +1214,7 @@ function Browser.load(url, opts)
         S.url = base
         rich.url = base
         S.title = rich.title ~= '' and rich.title or base
+        stop_loading_anim()
         S.loading = false
         S.error = nil
         S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
@@ -1256,6 +1283,7 @@ function Browser.load(url, opts)
     S.base = base
     S.url = base
     S.title = doc.title ~= '' and doc.title or base
+    stop_loading_anim()
     S.loading = false
     S.error = nil
     S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
@@ -1287,6 +1315,7 @@ function Browser.load(url, opts)
       if mygen == gen then
         job = nil
         S.doc = nil
+        stop_loading_anim()
         S.loading = false
         S.error = 'crash'
         S.error_url = target

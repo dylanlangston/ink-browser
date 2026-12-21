@@ -59,8 +59,9 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 - **`src/browser.lua`** handles navigation, forward/back history, redirect
   final URLs, address editing, GET form submission, scrolling, page loading
   (including progressive partial-layout publication), external script and
-  ES-module downloads, async VM execution, JS timers/stepping, DOM
-  re-renders, per-site zoom/desktop toggles (desktop pages use a 1024px
+  ES-module downloads, async VM execution, JS timers/stepping, 260 ms
+  loading-dot animation scheduling/stop, DOM re-renders, per-site
+  zoom/desktop toggles (desktop pages use a 1024px
   virtual viewport, capped at 2048px of rich CSS content before scaling),
   persistent History screen actions, **Add bookmark**/**Bookmarks** screen
   actions, link share actions, language/theme cycling and diagnostics actions
@@ -182,7 +183,9 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   content, links and forms, and registers hit regions. Page text uses
   `S.page_fonts` for zoom; link hit regions carry `link`/`href` for long-press
   actions. **`src/ui/settings.lua`** renders the scrollable settings panel with
-  a fixed Done footer; **`src/ui/diag.lua`** renders Diagnostics with log
+  a fixed Done footer; **`src/ui/loading.lua`** provides animated ellipsis
+  labels for the loading screen and a pulsing three-dot pill drawn over
+  partial snapshots while `S.loading`; **`src/ui/diag.lua`** renders Diagnostics with log
   level, export/line count, clear, log file path, HTTP cache stats/clear,
   runtime image count, host performance stats, in-app export/clear notice and
   Back. **`src/ui/share.lua`** and **`src/ui/link_menu.lua`** render the QR
@@ -198,7 +201,7 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
 
 ## Lazy modules and bundle
 
-`bundle.py` emits a compact entry chunk (`build/index.lua`, ~301 KB minified)
+`bundle.py` emits a compact entry chunk (`build/index.lua`, ~302 KB minified)
 plus two lazy modules: `build/lazy_web.lua` containing the rich CSS pipeline
 (`css_values`, `css_style`, `css_inline`, `css_flex`, `css_grid`, `css_box`,
 `css_paint`, `css_layout`) and SVG/PNG CSS image decoders, and

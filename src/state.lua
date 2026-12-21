@@ -8,6 +8,7 @@ local S = {
   history = {},
   forward = {},
   loading = false,
+  loading_frame = 0,
   scroll = 0,
   scroll_x = 0,
   url = '',
