@@ -13,8 +13,14 @@ Lazy.clear()
 check(true, 'lazy clear works without the bundle shared table')
 
 local doc = Lazy.doc()
+local cleared = false
+doc.release_memory = function()
+  cleared = true
+end
 rawset(_ENV, '_INK_SHARED', shared)
 Lazy.clear()
+check(cleared, 'lazy clear calls module cleanup hooks')
+check(doc.release_memory ~= nil, 'cleanup hook remains on cached module')
 local reloaded = Lazy.doc()
 check(reloaded ~= nil, 'lazy doc loads through require')
 check(shared.DOM_DOC == reloaded, 'lazy doc republishes shared DOM builder after clear')

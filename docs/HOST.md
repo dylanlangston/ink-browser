@@ -8,16 +8,16 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Code section:** up to 512 KB is loaded into RAM whole; larger encrypted code
   sections (up to the 1 MB streamed-file limit) are streamed from the card and
   decrypted per file. A 560 KB single-entry bundle, a 544 KB two-file streamed
-  package and the current 1,047,632 B package (837,015 B streamed code in 22
-  files: 224,217 B entry + 184,038 B lazy JS core + 131,543 B lazy CSS/SVG/rich
-  draw + 56,331 B lazy codec + 28,762 B lazy UI/QR + 23,835 B lazy
-  packed-bytecode cache + 23,303 B lazy JS extras + 22,719 B lazy DOM
-  traversal + 20,056 B lazy script host + 19,831 B lazy DOM forms + 19,605 B
-  lazy web APIs + 11,046 B lazy image loader/raster cache + 10,579 B lazy DOM
-  selectors + 10,022 B lazy page store + 8,866 B lazy DOM events + 8,801 B
-  lazy browser actions + 8,431 B lazy DOM document builder + 5,639 B lazy
-  English fallback + 5,308 B lazy downloads + 4,532 B lazy adblock store +
-  3,860 B lazy DOM tables + 3,387 B lazy DOM attrs, plus 208,275 B DATA)
+  package and the current 1,047,920 B package (837,302 B streamed code in 22
+  files: 224,443 B entry + 184,025 B lazy JS core + 131,777 B lazy CSS/SVG/rich
+  draw + 56,331 B lazy codec + 28,749 B lazy UI/QR + 23,791 B lazy
+  packed-bytecode cache + 23,290 B lazy JS extras + 22,681 B lazy DOM
+  traversal + 20,076 B lazy script host + 19,793 B lazy DOM forms + 19,878 B
+  lazy web APIs + 11,047 B lazy image loader/raster cache + 10,522 B lazy DOM
+  selectors + 10,007 B lazy page store + 8,803 B lazy DOM events + 8,788 B
+  lazy browser actions + 8,418 B lazy DOM document builder + 5,603 B lazy
+  English fallback + 5,295 B lazy downloads + 4,519 B lazy adblock store +
+  3,811 B lazy DOM tables + 3,351 B lazy DOM attrs, plus 208,275 B DATA)
   builds in the host harness; the current package also passed the QEMU local
   smoke with scripted/rich heap fallback, PNG + SVG raster loading, SVG
   raster-cache reuse and CSS/SVG deep-validation flows. The QEMU boot baseline
@@ -30,14 +30,15 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   builtins and optional DOM libraries until used, keeps the entry chunk small.
   On XTOS Licorice `require` caches returned
   module tables permanently and `package` is unavailable, so `Lazy.clear`
-  cannot unload host modules; it drops the wrapper cache and shared
+  cannot unload host modules; it calls optional `release_memory` module hooks,
+  drops the wrapper cache and shared
   `DOM_DOC`/`VALUES` keys (which `Lazy.doc`/`Lazy.js` republish from cached
   modules). `src/heap.lua` uses the host `ctx.gc:count()` to enforce a 960
-  KB Lua heap budget: script and rich-CSS paths are skipped before loading
-  heavy modules when their estimated reserve does not fit, and image decodes
-  are skipped when headroom is low; those limits degrade to streaming text or
+  KB Lua heap budget: script, rich-CSS and mobile CSS enhancement paths are skipped before loading
+  heavy modules/parsing sheets when their estimated reserve does not fit, and
+  image decodes are skipped when headroom is low; those limits degrade to streaming text or
   image placeholders, never truncate the article. Streaming pages spill lines
-  past the first window (`Layout.WINDOW_LINES` = 240 lines) to a compact
+  past the first window (`Layout.WINDOW_LINES` = 120 lines) to a compact
   checkpointed `w*.lay` file in `ctx.files` via the lazy `src/page_store.lua`
   module (checkpoints every 64 lines), keep a bounded visible window plus
   overscan, load adjacent windows on scroll, and prefetch the next window
@@ -87,7 +88,8 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   up to 8 MB. Pages are fetched without gzip, so a Wikipedia article is ~420 KB
   and must use saved-file mode. The persistent HTTP cache keeps up to 32
   entries / 8 MB each / 32 MB total on disk; bodies over 128 KB stay in saved
-  files and replay in chunks instead of being retained in RAM.
+  files and replay in chunks instead of being retained in RAM (in-memory bodies
+  are capped at 256 KB total; Web Storage caches at most 8 origins in memory).
 - **Redirects are returned as responses** (`3xx` with `Location`), not followed
   by the host. `Net.get` follows up to 8 hops and reports the final URL for
   relative-link resolution.
@@ -97,7 +99,10 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
 - **Native image decoding** handles JPEG/PNG/BMP (the app passes inputs up to
   512 KB and decodes at the layout box size with `max_w`/`max_h`, capped at
   480 px). GIF and WebP are decoded by the bundled Lua codecs to BMP/PNG and
-  then decoded natively; lossless WebP (VP8L) is not supported. Data-URI images
+  then decoded natively; lossless WebP (VP8L) is not supported. Image requests
+  advertise PNG/JPEG/BMP/SVG/GIF instead of WebP so Wikimedia-style servers
+  return native-decodable thumbnails (stale WebP cache entries revalidate to a
+  PNG response); VP8X-wrapped VP8 chunks are supported. Data-URI images
   are decoded locally through the same native path without network I/O. SVG
   images (network or data URI, up to 256 KB, detected after realistic XML
   comments/DOCTYPE prologs up to 64 KB) are rasterized by the bounded scanline
@@ -124,8 +129,9 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   `.name`) when covered and otherwise the built-in role; invalid samples such
   as Arabic return `nil,"invalid_argument"`. Custom glyphs remain 1-bit, with
   no colour-emoji support. CSS `font-weight`, `font-style` and `font-family`
-  are computed but the host exposes no selector for them; CSS `font-size` maps
-  to the small/medium/large roles. `src/fonts.lua` splits page runs by
+  are computed but the host exposes no selector for them; Rich CSS `font-size` maps
+  to the small/medium/large roles; streaming mobile CSS intentionally ignores
+  `font-size` to keep readable default text sizing. `src/fonts.lua` splits page runs by
   script/emoji/symbol clusters, resolves sample-aware fallback through
   `size(px, sample)` with a bounded 64-entry cache, canonicalizes equivalent
   host faces to one object per role/px/face, and uses guarded base-role
@@ -146,20 +152,22 @@ XTOS Licorice emulator, carried over from the OPDS Browser project):
   streaming text layout instead of truncating the document. Fixed content wider than 480 px is
   uniformly shrunk to fit on mobile pages; in desktop mode content up to
   2048 px keeps scale 1 and pans horizontally instead. Linked stylesheets are
-  fetched for pages up to 512 KB (up to 4 sheets, 128 KB each, 256 KB total)
+  fetched for pages up to 512 KB when heap headroom allows (up to 4 sheets,
+  64 KB each, 128 KB total)
   outside Text-only mode, and applied in document order with width/height/
   orientation/device-pixel-ratio media-query matching; the streaming CSS path
   also applies linked sheets, media rules, `display: block`,
-  `text-decoration`, relative `pt`/`%` font sizes and selected `<option>`
-  labels, HTML/CSS row backgrounds as grouped halftone runs with contrasting
+  `text-decoration`, readable-default text (ignoring CSS `font-size`),
+  block backgrounds and selected `<option>` labels, HTML/CSS row backgrounds as grouped halftone runs with contrasting
   text backdrop plates, and submit controls as rounded buttons. The streaming
   CSS engine keeps a flat parallel-array rule store (selectors, declarations
   and tag/id/class buckets) shared by the streaming and rich paths; the
   streaming style stack/frames keep the full previous-sibling chain when
   sibling selectors exist (the rich DOM matcher uses exact parent children)
   instead of per-node style tables; stylesheet
-  budgets are 320 KB total, 1024 rules, 4096 declarations, 8192 selector parts
-  and 16384 class/attribute items. Budget overflow or a CSS parse/match error
+  budgets are 64 KB total, 256 rules, 1024 declarations, 2048 selector parts
+  and 4096 class/attribute items; low-headroom pages skip mobile CSS and keep
+  the readable default layout. Budget overflow or a CSS parse/match error
   aborts styling and renders the complete page with unstyled streaming layout
   instead of failing or truncating it. Script and
   rich-CSS detection scan saved files in bounded 8 KB chunks (64 KB script

@@ -7,8 +7,8 @@ local Entities = dofile('src/html/entities.lua')
 local ExternalCSS = {}
 
 ExternalCSS.MAX_LINKS = 4
-ExternalCSS.MAX_SHEET_BYTES = 131072
-ExternalCSS.MAX_TOTAL_BYTES = 262144
+ExternalCSS.MAX_SHEET_BYTES = 65536
+ExternalCSS.MAX_TOTAL_BYTES = 131072
 ExternalCSS.MAX_SCAN_BYTES = 32768
 
 local function parse_attrs(raw)

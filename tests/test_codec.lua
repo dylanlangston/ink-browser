@@ -20,6 +20,18 @@ local function collect(job)
   return ok and table.concat(rows) or nil, err
 end
 
+local function le16(n)
+  return string.char(n % 256, math.floor(n / 256) % 256)
+end
+local function le32(n)
+  return string.char(
+    n % 256,
+    math.floor(n / 256) % 256,
+    math.floor(n / 65536) % 256,
+    math.floor(n / 16777216) % 256
+  )
+end
+
 local jpg = read('fixtures/bench_cover.jpg')
 local full = assert(JPEG.decode(jpg))
 local job = assert(Codec.open(jpg))
@@ -36,6 +48,21 @@ local vjob = assert(Codec.open(webp))
 eq(vjob.format, 'webp', 'webp format detected')
 eq(vjob.width, vfull.width, 'webp width')
 eq(collect(vjob), vfull.pixels, 'webp row streaming matches full decode')
+local WebP = dofile('src/image/webp.lua')
+local vparsed = assert(WebP.parse(webp))
+local vpayload = webp:sub(vparsed.start, vparsed.start + vparsed.size - 1)
+local function riff_chunk(kind, body)
+  return kind .. le32(#body) .. body .. ((#body % 2 == 1) and '\0' or '')
+end
+local vp8x_body = '\0\0\0\0' .. '\63\0\0' .. '\63\0\0'
+local vp8x_wrapped = 'RIFF'
+  .. le32(4 + #riff_chunk('VP8X', vp8x_body) + #riff_chunk('VP8 ', vpayload))
+  .. 'WEBP'
+  .. riff_chunk('VP8X', vp8x_body)
+  .. riff_chunk('VP8 ', vpayload)
+local wxjob = assert(Codec.open(vp8x_wrapped))
+eq(wxjob.format, 'webp', 'vp8x container detected')
+eq(collect(wxjob), vfull.pixels, 'vp8x wrapped vp8 decodes like plain webp')
 
 local gif_bytes = 'GIF89a\1\0\1\0\128\0\0\0\0\0\255\255\255!\249\4\1\0\0\0\0,\0\0\0\0\1\0\1\0\0\2\2D\1\0;'
 local gfull = assert(GIF.decode(gif_bytes))
@@ -43,17 +70,6 @@ local gjob = assert(Codec.open(gif_bytes))
 eq(gjob.format, 'gif', 'gif format detected')
 eq(collect(gjob), gfull.frames[1].pixels, 'gif row streaming matches first frame')
 
-local function le16(n)
-  return string.char(n % 256, math.floor(n / 256) % 256)
-end
-local function le32(n)
-  return string.char(
-    n % 256,
-    math.floor(n / 256) % 256,
-    math.floor(n / 65536) % 256,
-    math.floor(n / 16777216) % 256
-  )
-end
 local row1 = '\0\0\255' .. '\0\255\0' .. '\0\0' -- BGR: red, green (bottom row)
 local row2 = '\255\0\0' .. '\255\255\255' .. '\0\0' -- blue, white (top row)
 local pixels = row1 .. row2

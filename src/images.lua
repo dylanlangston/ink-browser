@@ -19,6 +19,7 @@ Images.MAX_LOAD = 6
 Images.MAX_BYTES = 1048576
 Images.MAX_NATIVE_BYTES = 524288
 Images.MAX_PIXELS = 262144
+Images.ACCEPT = 'image/png,image/jpeg,image/bmp,image/svg+xml,image/gif,*/*;q=0.1'
 
 local job, gen, counter = nil, 0, 0
 local live = {}
@@ -197,7 +198,7 @@ local function fetch_image(rec, temp)
   local result
   Async.await(function(resolve)
     return NET.get(S.ctx, rec.url, {
-      headers = { ['Accept'] = 'image/jpeg,image/png,image/webp,image/gif,image/bmp,*/*;q=0.5' },
+      headers = { ['Accept'] = Images.ACCEPT },
       user_agent = ua_for(rec.url),
       user_agent_for = ua_for,
       save = { to = 'files', name = temp, keep = true, max_bytes = Images.MAX_BYTES },
@@ -239,9 +240,7 @@ function Images.cancel()
   clear_records()
 end
 
-function Images.release()
-  Images.cancel()
-end
+Images.release_memory = Images.cancel
 
 function Images.stats()
   return { count = #live, max = Images.MAX_LOAD }

@@ -95,7 +95,7 @@ LAZY_SPECS = {
             ('image', 'Image', 'IMAGE'),
             ('image/bmp_write', 'BMPWrite', 'IMAGE_BMP_WRITE'),
         ],
-        'return': 'return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG, rich = UI_RICH }',
+        'return': 'return { css_layout = CSS_LAYOUT, svg = IMAGE_SVG, rich = UI_RICH, release_memory = CSS_IMAGE.clear }',
     },
     'lazy_doc': {
         'modules': LAZY_DOC,
@@ -300,9 +300,11 @@ def bundle_lazy(name, spec):
     modules = spec['modules']
     external = [(mod, alias) for mod, alias, _ in spec['external']]
     shared = {mod: alias for mod, alias in external}
-    parts = ["local DEPS = rawget(_G, '_INK_SHARED') or {}"]
-    for _, alias, key in spec['external']:
-        parts.append(f'local {alias} = DEPS.{key}')
+    parts = []
+    if spec['external']:
+        parts.append("local DEPS = _G._INK_SHARED")
+        for _, alias, key in spec['external']:
+            parts.append(f'local {alias} = DEPS.{key}')
     parts = ['\n'.join(parts)]
     for mod in modules:
         body = rewrite(read(mod), shared)

@@ -19,7 +19,7 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
    │
    ├─ if HTML <= 512 KB and host mode is not Text only:
    │    linked stylesheets: up to 4 fetched via saved-file network path
-   │    (128 KB each / 256 KB total), media-matched to the page viewport
+   │    (64 KB each / 128 KB total), media-matched to the page viewport
    │
    ├─ if HTML <= 192 KB, mode is not Text only, page contains <script>, and
    │    the heap budget allows the script/DOM/JS reserve:
@@ -42,11 +42,11 @@ Browser.load ──► Net.get (redirects, busy retries, saved response)
 Parser.parse (streaming fallback)
    ├─ prescan: collect <style> blocks, linked stylesheets + detect <main>
    │    (skipped with images and rich formatting in Text-only mode)
-   ├─ Tokenizer.run: streaming tokens in 32 KB buffers
+   ├─ Tokenizer.run: streaming tokens in 8 KB buffers
    ├─ Adblock.match / Adblock.hidden: skip ad images and ad containers
-   ├─ CSS.match: flat streaming rule store, selector buckets and style stack
+   ├─ CSS.match: flat streaming rule store, compact sibling descriptors, selector buckets and style stack
    ├─ Layout: wrap words into positioned lines, link spans, image boxes,
-   │    bounded in memory to a window (240 lines) + overscan; older/newer lines spill to a
+   │    bounded in memory to a window (120 lines) + overscan; older/newer lines spill to a
    │    checkpointed w*.lay store and reload in windows on scroll; total lines/height are tracked
    └─ on_progress: throttled partial snapshots while long pages parse
    │
@@ -127,7 +127,9 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   decoding, persistent HTTP cache (validators plus `Cache-Control: max-age`
   freshness), cookies, error mapping and cancellation. The disk cache keeps up
   to 32 entries / 8 MB each / 32 MB total; bodies larger than 128 KB are
-  stored and replayed through saved files rather than held in RAM.
+  stored and replayed through saved files rather than held in RAM, and
+  in-memory bodies are capped at 256 KB total. Web Storage caches at most
+  8 origins in memory.
   **`src/http_cache*.lua`**, **`src/cookies*.lua`**, **`src/charset.lua`**,
   **`src/web_state*.lua`**, **`src/web_fetch.lua`**, **`src/web_xhr.lua`** and
   **`src/web_client.lua`** hold the cache index/body, cookie parser/store, text
@@ -158,14 +160,15 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   `title`, `svg`, `textarea`), quoted attributes and chunk boundaries. Tags
   that straddle the 32 KB buffer boundary are completed after the next read
   before the 64 KB tag-length cap can discard them. Only layout-relevant
-  attributes are kept.
+  attributes are kept, large MediaWiki `data-mw*` payloads are skipped, and
+  the streaming CSS matcher retains only attributes referenced by selectors.
 - **`src/css_store.lua`**, **`src/css_match.lua`** and **`src/css.lua`**
   implement the shared flat CSS rule store and matcher used by both the
   streaming fallback path and the rich layout path. `css_store` parses the
   relevant CSS subset into parallel selector/declaration arrays, shared
   declaration blocks, generic rich declaration blocks and tag/id/class buckets,
-  bounded at 320 KB CSS, 1024 rules, 4096 declarations, 8192 selector parts and
-  16384 class/attribute items (rich sheets use the 192-rule/64 KB limit).
+  bounded at 64 KB CSS, 256 rules, 1024 declarations, 2048 selector parts and
+  4096 class/attribute items (rich sheets use the 192-rule/64 KB limit).
   Simple tag/class/id selector lists flatten directly into the store without a
   transient parsed-selector tree; complex selectors still use the shared
   selector parser transiently. `css_match` applies rules through a compact
@@ -244,8 +247,11 @@ S.doc ──► View.draw (content, then minimal top bar / menu)
   rasterizes SVG through `src/image/svg.lua` into incremental grayscale BMP
   bytes for the native decoder (with SVG format sniffing after XML prologs up to
   64 KB and cancellation cleanup for temp files; elliptical arcs are sampled
-  into bounded polyline segments); it tracks live images,
-  logs/flushes each batch and releases them on navigation.
+  into bounded polyline segments). Image requests advertise PNG/JPEG/BMP/SVG/GIF
+  instead of WebP so Wikimedia-style thumbnails arrive native-decodable;
+  VP8X containers with a VP8 chunk are unwrapped, while lossless WebP (VP8L)
+  remains unsupported. It tracks live images, logs/flushes each batch and
+  releases them on navigation.
 - **`src/js/*`** is the Lua JavaScript subset: an optimized byte-scanning
   `lexer.lua`, `compiler.lua` (single-pass bytecode compiler), `values.lua`
   (value/object/operator model), `builtins.lua`/`builtins_extra.lua` (modern
@@ -305,17 +311,19 @@ exposes shared Text, URL, Async, tokenizer/entities, net, files/codec, cookies,
 CSS selector, image sniffing/characters, state, browser settings/history/
 bookmarks, heap helpers and UI widget/icon modules via `_INK_SHARED`;
 `src/lazy.lua` calls the host `require` loader once per module and caches the
-result. `Lazy.clear` drops the wrapper cache and the published shared
-`DOM_DOC`/`VALUES` keys; `Lazy.doc`/`Lazy.js` republish those keys when the
+result. `Lazy.clear` calls each cached module's optional `release_memory` hook
+(e.g. clearing the CSS data-URI image cache), drops the wrapper cache and
+the published shared `DOM_DOC`/`VALUES` keys; `Lazy.doc`/`Lazy.js` republish those keys when the
 host `require` returns a cached table (Licorice `require` caches modules
 permanently and `package` is not exposed, so clearing the wrapper cache does
 not unload host modules). `src/lazy.lua` loads modules through `require` only;
 there is no `dofile`/`package.loaded` compatibility path. `Browser` releases
 script-page DOM/runtime/web/timer state on navigation and after settled
-rerenders/timers, then clears the wrapper cache. Before loading scripts or rich
-CSS, `src/heap.lua` checks `ctx.gc:count()` against its 960 KB budget with
-page-size-aware reserves and skips the heavy path (streaming fallback) when it
-would not fit; image decodes use the same headroom check. The host harness
+rerenders/timers, then clears the wrapper cache. Before loading scripts, rich CSS or mobile CSS enhancement,
+`src/heap.lua` checks `ctx.gc:count()` against its 960 KB budget with
+page-size-aware reserves and skips the heavy path or stylesheet parsing
+(streaming readable fallback) when it would not fit; image decodes use the
+same headroom check. The host harness
 provides `ctx.gc` with configurable heap bytes for these tests.
 Rich CSS layout loads `lazy_doc` and `lazy_web` without the JS runtime;
 scripted pages add `lazy_script`, then load `lazy_js` plus `lazy_dom_*` libs,
@@ -396,7 +404,7 @@ first visible line. Text lines keep compact array slots for text/geometry/font
 with links/runs/background hashes only when present, link spans keep only
 x/w/href in the array plus optional download/submit/underline fields. For
 streaming pages Browser passes its ctx and a temporary spill name to Layout;
-after `Layout.WINDOW_LINES` (240) lines, Layout serialises compact line
+after `Layout.WINDOW_LINES` (120) lines, Layout serialises compact line
 records to the lazy PageStore file, keeps only the first window in memory,
 and records checkpoints (line, byte offset, y) every 64 lines. The finished
 document carries `total_lines`, `total` height, `window_start/window_stop`,
@@ -423,12 +431,16 @@ uses a CSS box/table/position/background property (or whose inline style uses
 `float`/`position`), outside Text-only mode and excluding pages with scripts
 over the 192 KB scripted-page cap or script paths that failed; normal, scripted
 and large pages keep the streaming text renderer. Linked stylesheets are
-fetched for pages up to 512 KB outside Text-only mode (up to 4 sheets, 128 KB
-each, 256 KB total) and applied in document order by both renderers;
+fetched for pages up to 512 KB outside Text-only mode when the heap reserve
+fits (up to 4 sheets, 64 KB each, 128 KB total) and applied in document order by both renderers;
 width/height/orientation/device-pixel-ratio and optional
 prefers-color-scheme media queries are evaluated against the current viewport.
-Streaming CSS also applies `display: block`, `text-decoration`, viewport media
-rules, relative `pt`/`%` font sizes and selected `<option>` labels; Text-only
+Streaming CSS is additive on top of readable default text: it applies
+`display: block`, `text-decoration`, validated colours/backgrounds, viewport
+media rules, hiding and selected `<option>` labels, but ignores CSS
+`font-size` so paragraphs and inline spans keep the default medium/large
+roles without mixed-size jumps; the whole stylesheet is parsed and budgeted
+before layout, and low-headroom or oversized pages skip CSS entirely. Text-only
 skips all CSS prescan/parsing, inline backgrounds and images while retaining
 headings, text, links, lists and forms.
 

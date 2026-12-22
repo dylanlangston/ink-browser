@@ -16,10 +16,7 @@ end
 
 local function shared_table()
   local shared = rawget(_ENV, '_INK_SHARED')
-  if type(shared) == 'table' then
-    return shared
-  end
-  return nil
+  return type(shared) == 'table' and shared or nil
 end
 
 function Lazy.doc()
@@ -121,6 +118,11 @@ function Lazy.bytecode_cache()
 end
 
 function Lazy.clear()
+  for _, mod in pairs(cache) do
+    if type(mod) == 'table' and mod.release_memory then
+      pcall(mod.release_memory, mod)
+    end
+  end
   cache = {}
   local shared = rawget(_ENV, '_INK_SHARED')
   if type(shared) == 'table' then

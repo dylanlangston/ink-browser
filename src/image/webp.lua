@@ -21,6 +21,7 @@ WebP.parse = function(data)
   end
   local total = src:size()
   local at = 13
+  local canvas_w, canvas_h, animated
   while at + 7 <= total do
     local kind = src:sub(at, at + 3)
     local size = u32(src, at + 4)
@@ -35,22 +36,32 @@ WebP.parse = function(data)
       if size < 1 then
         return nil, 'truncated'
       end
-      return { variant = 'vp8', data = src, start = body, size = size }
+      return {
+        variant = 'vp8',
+        data = src,
+        start = body,
+        size = size,
+        width = canvas_w,
+        height = canvas_h,
+        animated = animated,
+      }
     elseif kind == 'VP8L' then
       if size < 1 then
         return nil, 'truncated'
       end
-      return { variant = 'vp8l', data = src, start = body, size = size }
-    elseif kind == 'VP8X' then
-      if size < 10 then
-        return nil, 'truncated'
-      end
       return {
-        variant = 'vp8x',
-        width = src:byte(body + 4) + src:byte(body + 5) * 256 + src:byte(body + 6) * 65536 + 1,
-        height = src:byte(body + 7) + src:byte(body + 8) * 256 + src:byte(body + 9) * 65536 + 1,
-        animated = src:byte(body) % 4 >= 2,
+        variant = 'vp8l',
+        data = src,
+        start = body,
+        size = size,
+        width = canvas_w,
+        height = canvas_h,
+        animated = animated,
       }
+    elseif kind == 'VP8X' and size >= 10 then
+      animated = src:byte(body) % 4 >= 2
+      canvas_w = src:byte(body + 4) + src:byte(body + 5) * 256 + src:byte(body + 6) * 65536 + 1
+      canvas_h = src:byte(body + 7) + src:byte(body + 8) * 256 + src:byte(body + 9) * 65536 + 1
     end
     at = body + size + (size % 2)
   end

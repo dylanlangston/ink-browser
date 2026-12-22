@@ -12,7 +12,7 @@ local SMALL_GAP = 4
 local LARGE_GAP = 6
 local MAX_IMAGE_W = 400
 local MAX_IMAGE_H = 280
-Layout.WINDOW_LINES = 240
+Layout.WINDOW_LINES = 120
 Layout.OVERSCAN_PX = 360
 
 local LINE_FIELDS = {

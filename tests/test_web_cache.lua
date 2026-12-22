@@ -292,6 +292,28 @@ eq(Cache.MAX_ENTRIES, 32, 'cache entry count allows a larger library')
 eq(Cache.MAX_ENTRY_BYTES, 8 * 1024 * 1024, 'cache entry supports the 8 MB host saved-file cap')
 eq(Cache.MAX_TOTAL_BYTES, 32 * 1024 * 1024, 'cache total supports tens of megabytes on SD')
 eq(Cache.MAX_MEMORY_BYTES, 131072, 'non-saved cache bodies stay bounded in RAM')
+eq(Cache.MAX_RAM_BYTES, 262144, 'in-memory cache bodies have a total RAM cap')
+
+local ram_ctx = {}
+Cache.clear(ram_ctx)
+local ram_body = string.rep('r', 60000)
+for i = 1, 5 do
+  check(
+    Cache.store(
+      ram_ctx,
+      'https://ram.test/' .. i,
+      { ETag = '"r' .. i .. '"' },
+      200,
+      ram_body,
+      #ram_body,
+      false
+    ),
+    'ram cache store ' .. i
+  )
+end
+check(Cache.stats(ram_ctx).count <= 4, 'ram cache entry count bounded by total bytes')
+check(Cache.lookup(ram_ctx, 'https://ram.test/1') == nil, 'oldest memory body evicted at RAM cap')
+check(Cache.lookup(ram_ctx, 'https://ram.test/5') ~= nil, 'newest memory body kept at RAM cap')
 
 local big_store = {}
 local big_body = '<html>' .. string.rep('a', 300 * 1024) .. '</html>'

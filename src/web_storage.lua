@@ -8,6 +8,7 @@ Storage.MAX_KEY = 256
 Storage.MAX_VALUE = 65536
 Storage.MAX_ITEMS = 256
 Storage.MAX_FILE = 131072
+Storage.MAX_ORIGINS = 8
 
 local states = setmetatable({}, { __mode = 'k' })
 local fallback_ctx = {}
@@ -18,7 +19,7 @@ local function state_for(ctx)
   end
   local state = states[ctx]
   if not state then
-    state = { local_data = {}, loaded = {}, session = {} }
+    state = { local_data = {}, loaded = {}, session = {}, order = {} }
     states[ctx] = state
   end
   return state
@@ -26,6 +27,20 @@ end
 
 local function new_bucket()
   return { map = {}, order = {}, used = 0 }
+end
+
+local function touch(state, origin)
+  local order = state.order
+  for i = #order, 1, -1 do
+    if order[i] == origin then
+      table.remove(order, i)
+    end
+  end
+  order[#order + 1] = origin
+  while #order > Storage.MAX_ORIGINS do
+    local old = table.remove(order, 1)
+    state.local_data[old], state.loaded[old], state.session[old] = nil, nil, nil
+  end
 end
 
 function Storage.origin(url)
@@ -143,10 +158,9 @@ end
 
 local function bucket_for(ctx, kind, origin)
   local state = state_for(ctx)
-  if kind == 'session' then
-    return session_bucket(state, origin)
-  end
-  return local_bucket(ctx, state, origin)
+  local bucket = kind == 'session' and session_bucket(state, origin) or local_bucket(ctx, state, origin)
+  touch(state, origin)
+  return bucket
 end
 
 function Storage.get(ctx, kind, origin, key)
@@ -238,6 +252,7 @@ function Storage.clear(ctx, kind, origin)
     state.loaded[origin] = true
     persist(ctx, origin, bucket)
   end
+  touch(state, origin)
   return true
 end
 

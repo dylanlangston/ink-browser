@@ -463,7 +463,7 @@ check(
   'display block from external CSS breaks the line'
 )
 local show_line = line_with(external, 'Shown external')
-eq(show_line.font, 'small', 'pt font size from external CSS maps to small font')
+eq(show_line.font, 'medium', 'streaming CSS keeps default readable font size')
 local plain_underline
 for _, l in ipairs(external.lines) do
   if l.text and l.text:find('Plain link', 1, true) then
@@ -494,8 +494,8 @@ local cell_styles = parse([[
 <tr><td><a class="big" href="/big">Big link</a></td></tr>
 </table></main>
 ]])
-eq(line_with(cell_styles, 'Cell text').font, 'small', 'table cell CSS font applies')
-eq(line_with(cell_styles, 'Big link').font, 'large', 'inline CSS font updates the row layout font')
+eq(line_with(cell_styles, 'Cell text').font, 'medium', 'table cell keeps default readable font')
+eq(line_with(cell_styles, 'Big link').font, 'medium', 'inline CSS font keeps default readable font')
 
 local frame_restore = parse([[
 <style>#wrap { background-color: #ff0000 }</style>
@@ -507,13 +507,49 @@ eq(line_with(frame_restore, 'Plain after').bg, nil, 'style frame restores backgr
 check(has_text(frame_restore, 'still visible'), 'style frame restores inherited color after inline close')
 check(not has_text(frame_restore, 'hidden span'), 'inline transparent color still hides text')
 
+local readable_doc = parse([[
+<style>.tiny { font-size: 9px } .big { font-size: 42px; background-color: #ff6600 }</style>
+<main><p class="tiny">Readable <span class="big" style="font-size: 8px">paragraph</span> text</p>
+<h1 class="tiny">Readable heading</h1>
+<div class="big"><p>Enhanced block</p></div></main>
+]])
+local readable_line = line_with(readable_doc, 'Readable')
+check(readable_line ~= nil, 'readable paragraph rendered')
+eq(readable_line.font, 'medium', 'CSS font-size does not shrink default readable paragraph text')
+check(
+  readable_line.runs == nil or readable_line.runs[1].font == fonts.medium,
+  'no mixed CSS font sizes inside one paragraph line'
+)
+eq(line_with(readable_doc, 'Readable heading').font, 'large', 'heading keeps default large size')
+eq(line_with(readable_doc, 'Enhanced block').bg, 67, 'CSS enhancement applies block backgrounds')
+
+local budget_doc = parse(
+  '<style>.budget { background-color: #ff6600; font-size: 32px }</style>'
+    .. '<main><p class="budget">Budget text</p></main>',
+  nil,
+  { css_enabled = false }
+)
+local budget_line = line_with(budget_doc, 'Budget text')
+check(budget_line ~= nil, 'low-heap CSS fallback keeps readable text')
+eq(budget_line.font, 'medium', 'low-heap CSS fallback uses default text size')
+eq(budget_line.bg, nil, 'low-heap CSS fallback skips enhancement backgrounds')
+
+local spanned_style = '<style>/*'
+  .. string.rep('x', 12000)
+  .. '*/ .spanned { background-color: #ff6600 }</style>'
+  .. '<main><p class="spanned">Spanned CSS</p></main>'
+local spanned_doc = parse(spanned_style)
+eq(line_with(spanned_doc, 'Spanned CSS').bg, 67, 'CSS rule after an 8 KB chunk boundary still applies')
+
 local overflow_doc = parse(
-  '<style>.styled { font-size: 32px }'
+  '<style>.styled { font-size: 32px; background-color: #ff6600 }'
     .. string.rep('.x { display: block }', 1025)
     .. '</style><main><p class="styled">Overflow text</p></main>'
 )
 check(has_text(overflow_doc, 'Overflow text'), 'CSS budget overflow keeps the article text')
-eq(line_with(overflow_doc, 'Overflow text').font, 'medium', 'CSS budget overflow falls back unstyled')
+local overflow_line = line_with(overflow_doc, 'Overflow text')
+eq(overflow_line.font, 'medium', 'CSS budget overflow falls back unstyled')
+eq(overflow_line.bg, nil, 'CSS budget overflow skips partial enhancement backgrounds')
 
 local progress_counts = {}
 local huge_text = string.rep('word ', 2400)

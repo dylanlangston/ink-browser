@@ -7,8 +7,29 @@ local BYTE = Chars.byte
 local MAX_PIXELS = 8192
 local MAX_DECODED = 262144
 local CACHE = {}
-local CACHE_COUNT = 0
-local CACHE_LIMIT = 6
+local CACHE_BYTES = 0
+local CACHE_LIMIT = 8
+local CACHE_MAX_BYTES = 131072
+
+function Image.clear()
+  CACHE, CACHE_BYTES = {}, 0
+end
+
+local function cache_put(uri, result)
+  local bytes = type(result) == 'table' and #(result.pixels or '') + 64 or 32
+  if bytes > CACHE_MAX_BYTES then
+    return
+  end
+  local count = 0
+  for _ in pairs(CACHE) do
+    count = count + 1
+  end
+  if count >= CACHE_LIMIT or CACHE_BYTES + bytes > CACHE_MAX_BYTES then
+    Image.clear()
+  end
+  CACHE[uri] = result
+  CACHE_BYTES = CACHE_BYTES + bytes
+end
 
 local LEN_BASE = {
   3,
@@ -720,12 +741,7 @@ local function decode_data_uri(uri)
       end
     end
   end
-  if CACHE_COUNT >= CACHE_LIMIT then
-    CACHE = {}
-    CACHE_COUNT = 0
-  end
-  CACHE[uri] = result
-  CACHE_COUNT = CACHE_COUNT + 1
+  cache_put(uri, result)
   return result or nil
 end
 

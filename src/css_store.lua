@@ -3,11 +3,11 @@ local Media = dofile('src/css_media.lua')
 local Async = dofile('src/async.lua')
 local Store = {}
 
-Store.MAX_RULES = 1024
-Store.MAX_DECLS = 4096
-Store.MAX_BYTES = 327680
-Store.MAX_PARTS = 8192
-Store.MAX_ITEMS = 16384
+Store.MAX_RULES = 256
+Store.MAX_DECLS = 1024
+Store.MAX_BYTES = 65536
+Store.MAX_PARTS = 2048
+Store.MAX_ITEMS = 4096
 
 local PROP_NAMES = {
   'display',
@@ -219,6 +219,7 @@ function Store.new(opts)
     overflow = false,
     reason = nil,
     uses_siblings = false,
+    attr_names = {},
     seen = {},
     gen = 0,
     cache = {},
@@ -264,6 +265,7 @@ local function abort_sheet(sheet, reason)
   sheet.part_count = 0
   sheet.item_count = 0
   sheet.uses_siblings = false
+  sheet.attr_names = {}
 end
 
 Store.abort = abort_sheet
@@ -341,8 +343,14 @@ local function flatten_selector(sheet, parsed)
       end
     end
     masks[i] = (link and 1 or 0) + (first and 2 or 0) + (last and 4 or 0) + (root and 8 or 0)
+    if link then
+      sheet.attr_names.href = true
+    end
     ncls = ncls + #comp.classes
     nattr = nattr + #comp.attrs
+    for j = 1, #comp.attrs do
+      sheet.attr_names[comp.attrs[j].name] = true
+    end
   end
   for i = 1, #parsed.combs do
     if parsed.combs[i] == '+' or parsed.combs[i] == '~' then

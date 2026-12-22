@@ -57,6 +57,12 @@ def webp(w=32, h=32, value=90):
     return buf.getvalue()
 
 
+def webp_lossless(w=32, h=32, value=90):
+    buf = io.BytesIO()
+    Image.new('L', (w, h), value).save(buf, 'WEBP', lossless=True)
+    return buf.getvalue()
+
+
 def router(routes, requests=None):
     keys = sorted(routes, key=len, reverse=True)
 
@@ -480,7 +486,7 @@ class BrowserTest(unittest.TestCase):
         self.assertNotIn('Hidden by linked CSS', ' '.join(texts))
         self.assertTrue(any('Linked heading' in t for t in texts), texts)
         self.assertTrue(any('Retina text' in t for t in texts), texts)
-        self.assertEqual(text_font_px(host, 'Linked heading'), 26, 'linked CSS media rule enlarges heading')
+        self.assertEqual(text_font_px(host, 'Linked heading'), 20, 'linked CSS keeps default readable font size')
 
     def test_duckduckgo_lite_capture_and_post_search(self):
         posts = []
@@ -1173,6 +1179,35 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(len(host.live_images), 0, 'old page images are released')
         self.assertEqual(len(kinds(host, 'image')), 0)
 
+    def test_article_images_request_native_formats_for_png_thumbnails(self):
+        native_png = png(120, 90)
+        lossless = webp_lossless(32, 32, 90)
+        accepts = []
+
+        def native_route(url, headers, method='GET', payload=None):
+            accept = headers.get('Accept', '')
+            accepts.append(accept)
+            if 'image/webp' in accept.lower():
+                return 200, lossless, {'content-type': 'image/webp'}
+            return 200, native_png, {'content-type': 'image/png'}
+
+        page = (
+            b'<html><head><title>Image formats</title></head><body><main>'
+            b'<p>Pictures</p>'
+            b'<img src="https://cdn.example.org/native.png" width="120" height="90" alt="Native">'
+            b'</main></body></html>'
+        )
+        host = boot(router({
+            HOME: (200, page, {'content-type': 'text/html'}),
+            'https://cdn.example.org/native.png': native_route,
+        }))
+        pump(host, 10000)
+        host.draw()
+        self.assertEqual(len(kinds(host, 'image')), 1, host.texts())
+        self.assertEqual(len(host.live_images), 1)
+        self.assertEqual(len(accepts), 1)
+        self.assertNotIn('image/webp', accepts[0].lower())
+
     def test_image_decodes_at_layout_size_and_accepts_over_128kb(self):
         big = noise_png(500, 400)
         self.assertGreater(len(big), 131072)
@@ -1200,6 +1235,40 @@ class BrowserTest(unittest.TestCase):
         shown = len(kinds(host, 'image'))
         self.assertLessEqual(shown, 6, 'only a few images render')
         self.assertLessEqual(len(host.live_images), 8, 'host runtime image budget respected')
+
+    def test_scroll_during_page_load_persists_after_ready(self):
+        paragraphs = ''.join(
+            f'<p>Scroll load paragraph {i} with enough words to wrap across lines while loading.</p>'
+            for i in range(420)
+        )
+        page = f'<html><head><title>Scroll load</title></head><body><main>{paragraphs}</main></body></html>'.encode()
+        work = Path(tempfile.mkdtemp(dir=TMP, prefix='ink-scroll-load-'))
+        (work / 'app').mkdir(parents=True, exist_ok=True)
+        (work / 'app' / 'settings.cfg').write_text(settings_cfg(log='debug'))
+        host = Host(ROOT, work, net=router({HOME: (200, page, {'content-type': 'text/html'})}))
+        scrolled = None
+        for _ in range(4000):
+            loading = bool(host.L.eval('function() return rawget(_G,"_INK_SHARED").STATE.loading end')())
+            total = int(host.L.eval(
+                'function() local d=rawget(_G,"_INK_SHARED").STATE.doc; return (d and d.total_lines) or 0 end'
+            )())
+            if not loading:
+                break
+            if total >= 140 and scrolled is None:
+                host.key('right')
+                host.key('right')
+                host.key('right')
+                value = int(host.L.eval('function() return rawget(_G,"_INK_SHARED").STATE.scroll end')())
+                if value > 0:
+                    scrolled = value
+            host.advance(10)
+        self.assertIsNotNone(scrolled, 'partial loading window accepted user scroll')
+        self.assertFalse(bool(host.L.eval('function() return rawget(_G,"_INK_SHARED").STATE.loading end')()))
+        final_scroll = int(host.L.eval('function() return rawget(_G,"_INK_SHARED").STATE.scroll end')())
+        self.assertEqual(final_scroll, scrolled, 'scroll position survives load completion')
+        texts = host.texts()
+        self.assertFalse(any(t.startswith('Scroll load paragraph 0 ') for t in texts), texts[:6])
+        self.assertTrue(any(t.startswith('Scroll load paragraph ') for t in texts), texts[:6])
 
     def test_scroll_by_swipe_and_drag(self):
         paras = ''.join(f'<p>Paragraph number {i} with enough words to be visible.</p>' for i in range(80))
@@ -1869,6 +1938,28 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
             host.key('right')
         self.assertTrue(any('Row 599 ' in t for t in host.texts()), host.texts())
 
+    def test_streaming_css_keeps_default_readable_fonts(self):
+        page = (
+            b'<html><head><title>Readable CSS</title><style>'
+            b'.tiny { font-size: 9px }'
+            b'p { font-size: 10px }'
+            b'</style></head><body><main>'
+            b'<p class="tiny">Readable paragraph <span style="font-size: 8px">inline</span> text</p>'
+            b'<h1 class="tiny">Readable heading</h1>'
+            b'</main></body></html>'
+        )
+        host = boot(
+            router({HOME: (200, page, {'content-type': 'text/html'})}),
+            settings=settings_cfg(log='debug'),
+        )
+        texts = host.texts()
+        self.assertTrue(any('Readable paragraph' in t for t in texts), texts)
+        self.assertTrue(any('Readable heading' in t for t in texts), texts)
+        self.assertEqual(text_font_px(host, 'Readable paragraph'), 20, 'paragraph keeps readable default size')
+        self.assertEqual(text_font_px(host, 'inline'), 20, 'inline CSS font-size does not split paragraph')
+        self.assertEqual(text_font_px(host, 'Readable heading'), 26, 'heading keeps default large size')
+        self.assertNotIn('lazy_web', host.requires)
+
     def test_streaming_css_budget_overflow_falls_back_unstyled(self):
         overflow = '.styled { font-size: 32px }' + '.x { display: block }' * 1025
         body = ''.join(f'<p>Paragraph {i} survives CSS overflow.</p>' for i in range(6))
@@ -1983,6 +2074,50 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
         self.assertEqual(host.requires.count('lazy_js'), js_requires)
         self.assertLess(host.lua_gc(), ceiling)
 
+    def test_cached_require_repeated_large_pages_release_spill_and_memory(self):
+        paras = ''.join(
+            f'<p>Cycle paragraph {i} with enough words to wrap over multiple lines and exercise spill storage.</p>'
+            for i in range(520)
+        )
+        long_page = (
+            '<html><head><title>Cycle long</title><style>.note{color:#333}</style></head><body><main>'
+            f'<p class="note">Cycle header</p><img src="https://cdn.example.org/cycle.png" width="120" height="80" alt="Cycle">'
+            f'{paras}</main></body></html>'
+        ).encode()
+        simple = b'<html><head><title>Simple</title></head><body><main><p>Simple cycle text</p></main></body></html>'
+        routes = {
+            HOME: (200, simple, {'content-type': 'text/html'}),
+            'https://m.wikipedia.com/long': (200, long_page, {'content-type': 'text/html'}),
+            'https://cdn.example.org/cycle.png': (200, png(120, 80), {'content-type': 'image/png'}),
+        }
+        host = boot(router(routes), settings=settings_cfg(log='debug'), cache_requires=True)
+        baseline = host.lua_gc()
+
+        def navigate(url):
+            host.tap(*ADDRESS)
+            host.type_text(url)
+            pump(host, 10000)
+
+        navigate('https://m.wikipedia.com/long')
+        first_ready = host.lua_gc()
+        host.draw()
+        self.assertTrue(kinds(host, 'image'), 'long page image decoded')
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertIn('page: ready https://m.wikipedia.com/long', log)
+        self.assertNotIn('parse failed', log)
+        self.assertNotIn('not enough memory', log)
+        self.assertEqual(len(list(host.sandbox.glob('*.lay'))), 1)
+        for _ in range(2):
+            navigate(HOME)
+            navigate('https://m.wikipedia.com/long')
+        self.assertLess(host.lua_gc(), first_ready + 96 * 1024, 'repeated cached-require loads stay bounded')
+        navigate(HOME)
+        self.assertEqual(list(host.sandbox.glob('*.lay')), [], 'spill file removed after navigation')
+        self.assertLess(host.lua_gc(), baseline + 320 * 1024, 'page document released after navigation')
+        log = (host.sandbox / 'browser.log').read_text()
+        self.assertNotIn('parse failed', log)
+        self.assertNotIn('task error', log)
+
     def test_heap_gate_skips_scripts_rich_and_large_images_then_allows_when_free(self):
         scripted = (
             b'<html><head><title>Script</title></head><body><main>'
@@ -2067,9 +2202,9 @@ document.getElementById('link').setAttribute('href', 'https://js.example/next');
             'return table.concat({#d.lines, d.total_lines, d.window_stop, d.store and 1 or 0}, ",") end'
         )()
         window, total, stop, has_store = [int(x) for x in info.decode().split(',')]
-        self.assertLessEqual(window, 240)
+        self.assertLessEqual(window, 120)
         self.assertEqual(total, 960)
-        self.assertEqual(stop, 240)
+        self.assertEqual(stop, 120)
         self.assertEqual(has_store, 1)
         store_name = sorted(p.name for p in host.sandbox.glob('*.lay'))
         self.assertEqual(len(store_name), 1)

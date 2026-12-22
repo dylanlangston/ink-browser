@@ -219,6 +219,21 @@ function Match.new_style(sheet)
   }
 end
 
+local function compact_attrs(sheet, attrs)
+  if not attrs then
+    return nil
+  end
+  local out = nil
+  for name in pairs(sheet.attr_names) do
+    local value = attrs[name]
+    if value ~= nil then
+      out = out or {}
+      out[name] = value
+    end
+  end
+  return out
+end
+
 local function update_siblings(style, parent, tag, id, cls, attrs, first)
   local prev = style.last_sib[parent]
   local desc = {
@@ -239,7 +254,7 @@ local function sync_current(style, sheet, tag, attrs)
   style.tag[d] = tag
   style.id[d] = attrs and attrs.id
   style.cls[d] = attrs and attrs.class
-  style.attrs[d] = attrs
+  style.attrs[d] = compact_attrs(sheet, attrs)
   style.n_first[d] = not style.first_done[parent]
   style.n_last[d] = true
   style.prev[d] = sheet.uses_siblings and style.last_sib[parent] or nil
@@ -307,16 +322,17 @@ function Match.push(style, tag, attrs)
   local id = attrs and attrs.id
   local cls = attrs and attrs.class
   local first = not style.first_done[parent]
+  local cattrs = compact_attrs(sheet, attrs)
   style.tag[d] = tag
   style.id[d] = id
   style.cls[d] = cls
-  style.attrs[d] = attrs
+  style.attrs[d] = cattrs
   style.n_first[d] = first
   style.n_last[d] = true
   if sheet.uses_siblings then
     local prev = style.last_sib[parent]
     style.prev[d] = prev
-    update_siblings(style, parent, tag, id, cls, attrs, first)
+    update_siblings(style, parent, tag, id, cls, cattrs, first)
   else
     style.prev[d] = nil
   end

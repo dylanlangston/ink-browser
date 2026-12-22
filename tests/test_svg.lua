@@ -84,6 +84,7 @@ local path = Svg.decode(
 check(path ~= nil, 'svg path decoded')
 eq(alpha(path, 5, 6), 255, 'path triangle painted')
 
+check(type(CssImage.clear) == 'function', 'css image cache exposes clear')
 local data = CssImage.decode_data_uri(
   'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2010%2010%22%3E%3Crect%20width%3D%2210%22%20height%3D%2210%22%20fill%3D%22black%22%2F%3E%3C%2Fsvg%3E'
 )

@@ -119,6 +119,19 @@ for name in pairs(store) do
   end
 end
 
+eq(Storage.MAX_ORIGINS, 8, 'web storage caps cached origins')
+local evict_ctx = mem_ctx()
+for i = 1, Storage.MAX_ORIGINS do
+  Storage.set(evict_ctx, 'session', 'https://s' .. i .. '.test', 'k', 'v')
+end
+Storage.set(evict_ctx, 'session', 'https://s' .. (Storage.MAX_ORIGINS + 1) .. '.test', 'k', 'v')
+eq(Storage.get(evict_ctx, 'session', 'https://s1.test', 'k'), nil, 'oldest session origin evicted')
+eq(
+  Storage.get(evict_ctx, 'session', 'https://s' .. (Storage.MAX_ORIGINS + 1) .. '.test', 'k'),
+  'v',
+  'newest session origin retained'
+)
+
 local item_ctx = mem_ctx()
 for i = 1, Storage.MAX_ITEMS do
   eq(Storage.set(item_ctx, 'local', A, 'k' .. i, ''), true, 'item within cap ' .. i)

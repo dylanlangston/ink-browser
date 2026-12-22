@@ -10,6 +10,7 @@ Cache.MAX_ENTRIES = Index.MAX_ENTRIES
 Cache.MAX_ENTRY_BYTES = Index.MAX_ENTRY_BYTES
 Cache.MAX_TOTAL_BYTES = Index.MAX_TOTAL_BYTES
 Cache.MAX_MEMORY_BYTES = Index.MAX_MEMORY_BYTES
+Cache.MAX_RAM_BYTES = 262144
 Cache.MAX_KEY = Index.MAX_KEY
 Cache.MAX_INDEX = Index.MAX_INDEX
 Cache.MAX_HEADER = Index.MAX_HEADER
@@ -31,7 +32,7 @@ local function state_for(ctx)
   end
   local state = states[ctx]
   if not state then
-    state = { loaded = false, entries = {}, total = 0, count = 0, seq = 0 }
+    state = { loaded = false, entries = {}, total = 0, ram = 0, count = 0, seq = 0 }
     states[ctx] = state
   end
   return state
@@ -54,6 +55,9 @@ local function remove_entry(state, ctx, key)
   state.entries[key] = nil
   state.count = math.max(0, state.count - 1)
   state.total = math.max(0, state.total - entry.size)
+  if entry.body then
+    state.ram = state.ram - #entry.body
+  end
   if entry.file and ctx and ctx.files then
     Files.remove(ctx, entry.file)
   end
@@ -69,9 +73,11 @@ local function oldest_entry(state)
   return best
 end
 
-local function evict_for(state, ctx, size)
+local function evict_for(state, ctx, size, ram)
   while
-    state.count >= Cache.MAX_ENTRIES or (state.count > 0 and state.total + size > Cache.MAX_TOTAL_BYTES)
+    state.count >= Cache.MAX_ENTRIES
+    or (state.count > 0 and state.total + size > Cache.MAX_TOTAL_BYTES)
+    or (ram and state.count > 0 and state.ram + ram > Cache.MAX_RAM_BYTES)
   do
     local old = oldest_entry(state)
     if not old then
@@ -85,6 +91,9 @@ local function add_entry(state, ctx, entry)
   state.entries[entry.key] = entry
   state.count = state.count + 1
   state.total = state.total + entry.size
+  if entry.body then
+    state.ram = state.ram + #entry.body
+  end
 end
 
 function Cache.lookup(ctx, key)
@@ -189,8 +198,8 @@ function Cache.store(ctx, key, headers, status, body_or_src, size, is_file)
     return false
   end
   remove_entry(state, ctx, key)
-  evict_for(state, ctx, size)
-  if state.total + size > Cache.MAX_TOTAL_BYTES then
+  evict_for(state, ctx, size, size)
+  if state.total + size > Cache.MAX_TOTAL_BYTES or state.ram + size > Cache.MAX_RAM_BYTES then
     return false
   end
   state.seq = state.seq + 1
@@ -259,6 +268,7 @@ function Cache.clear(ctx)
   end
   state.entries = {}
   state.total = 0
+  state.ram = 0
   state.count = 0
   Index.persist(ctx, state)
   return true

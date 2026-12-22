@@ -95,6 +95,39 @@ local inline_res = CSS.match(inline, CSS.new(), 'span', { style = 'color: red; f
 eq(inline_res.color, 'red', 'inline CSS works without stylesheet rules')
 eq(inline_res['font-size'], '2em', 'inline font size works without stylesheet rules')
 
+local compact_sheet = CSS.new()
+CSS.parse(compact_sheet, 'p[data-x] ~ span { color: red }')
+local compact_style = CSS.new_style(compact_sheet)
+CSS.match(compact_style, compact_sheet, 'div', {})
+CSS.push(compact_style, 'div', {})
+CSS.push(compact_style, 'p', { ['data-x'] = '1', ['data-blob'] = string.rep('x', 4096) })
+local compact_desc = compact_style.last_sib[1]
+check(compact_desc ~= nil and compact_desc.attrs ~= nil, 'selector attributes kept on sibling descriptor')
+eq(compact_desc.attrs['data-x'], '1', 'needed sibling attribute retained')
+eq(compact_desc.attrs['data-blob'], nil, 'unused sibling attributes dropped from memory')
+CSS.pop(compact_style)
+r = CSS.match(compact_style, compact_sheet, 'span', {})
+eq(r.color, 'red', 'compacted sibling attribute still matches selector')
+CSS.pop(compact_style)
+CSS.pop(compact_style)
+
+local plain_sheet = CSS.new()
+CSS.parse(plain_sheet, '.lead + .next { color: red }')
+local plain_style = CSS.new_style(plain_sheet)
+CSS.match(plain_style, plain_sheet, 'div', {})
+CSS.push(plain_style, 'div', {})
+CSS.push(plain_style, 'p', { class = 'lead', style = 'font-size: 12px' })
+local plain_desc = plain_style.last_sib[1]
+check(
+  plain_desc ~= nil and plain_desc.attrs == nil,
+  'sibling descriptors skip attrs when no selector needs them'
+)
+CSS.pop(plain_style)
+r = CSS.match(plain_style, plain_sheet, 'span', { class = 'next' })
+eq(r.color, 'red', 'plain sibling selector still matches without stored attrs')
+CSS.pop(plain_style)
+CSS.pop(plain_style)
+
 local deep = CSS.new()
 CSS.parse(deep, '.lead ~ div p { display: none } .lead ~ p { color: red }')
 local ds = CSS.new_style(deep)

@@ -6,7 +6,8 @@ local Charset = dofile('src/charset.lua')
 
 local Tokenizer = {}
 
-Tokenizer.CHUNK = 32768
+Tokenizer.CHUNK = 8192
+Tokenizer.TRIM = 16384
 Tokenizer.MAX_TAG = 65536
 Tokenizer.VOID = {
   area = true,
@@ -164,7 +165,8 @@ local function parse_attrs(s, at, stop)
           end
         end
       end
-      if n < 64 and #name <= 32 and (KEEP_ATTRS[name] or name:sub(1, 5) == 'data-') then
+      local keep_data = name:sub(1, 5) == 'data-' and name:sub(1, 7) ~= 'data-mw'
+      if n < 64 and #name <= 32 and (KEEP_ATTRS[name] or keep_data) then
         n = n + 1
         if #value > 8192 then
           value = value:sub(1, 8192)
@@ -242,7 +244,7 @@ function Tokenizer.run(ctx, name, h, opts)
   end
 
   while true do
-    if pos > 32768 then
+    if pos > Tokenizer.TRIM then
       buf = buf:sub(pos)
       pos = 1
     end

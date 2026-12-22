@@ -200,10 +200,8 @@ local function collect_gc()
 end
 
 local function drop_lazy()
-  if Script then
-    Script.clear_runtime()
-  end
   Lazy.clear()
+  Images, Downloads, Store, Script = nil, nil, nil, nil
   collect_gc()
 end
 
@@ -360,6 +358,15 @@ local function max_scroll_x()
   end
   local viewport = tonumber(S.doc.viewport_w or S.doc.width) or S.width or 480
   return math.max(0, viewport - (S.w or S.width or 480))
+end
+
+local function finish_scroll(y, x)
+  if S.load_scrolled then
+    y, x = S.scroll, S.scroll_x
+  end
+  S.scroll = math.max(0, math.min(max_scroll(), tonumber(y) or 0))
+  S.scroll_x = math.max(0, math.min(max_scroll_x(), tonumber(x) or 0))
+  S.load_scrolled = false
 end
 
 local function desktop_mode(url)
@@ -736,6 +743,7 @@ function Browser.load(url, opts)
   S.loading_url = target
   S.scroll = 0
   S.scroll_x = 0
+  S.load_scrolled = false
   stop_url_scroll()
   S.menu = false
   S.settings_open = false
@@ -784,6 +792,7 @@ function Browser.load(url, opts)
     S.doc = nil
     stop_loading_anim()
     S.loading = false
+    job = nil
     S.error = why
     S.error_url = target
     S.title = ''
@@ -900,7 +909,8 @@ function Browser.load(url, opts)
     end
     local text_only = text_only_mode(base)
     local stylesheets = nil
-    if size <= Browser.MAX_RICH_BYTES and not text_only then
+    local css_heap_ok = Heap.allows(S.ctx, 80 * 1024 + math.min(size * 4, 256 * 1024))
+    if size <= Browser.MAX_RICH_BYTES and not text_only and css_heap_ok then
       local sheets_ok, sheets = pcall(fetch_stylesheets, temp, base)
       if not sheets_ok then
         collect_gc()
@@ -1077,8 +1087,7 @@ function Browser.load(url, opts)
         stop_loading_anim()
         S.loading = false
         S.error = nil
-        S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
-        S.scroll_x = math.max(0, math.min(max_scroll_x(), tonumber(opts.restore_x) or 0))
+        finish_scroll(opts.restore, opts.restore_x)
         History.record(S.ctx, base, S.title)
         job = nil
         LOG.info('page', 'ready ' .. base .. ' ' .. #rich.ops .. ' ops')
@@ -1143,6 +1152,7 @@ function Browser.load(url, opts)
     local parsed_ok, doc = pcall(Parser.parse, S.ctx, temp, base, layout, {
       max_images = text_only and 0 or 12,
       text_only = text_only,
+      css_enabled = css_heap_ok,
       adblock = Adblock.enabled(S.settings),
       adblock_settings = S.settings,
       charset = charset,
@@ -1163,6 +1173,7 @@ function Browser.load(url, opts)
       local retry_ok, retry_doc = pcall(Parser.parse, S.ctx, temp, base, retry_layout, {
         max_images = text_only and 0 or 12,
         text_only = text_only,
+        css_enabled = css_heap_ok,
         adblock = Adblock.enabled(S.settings),
         adblock_settings = S.settings,
         charset = charset,
@@ -1200,8 +1211,7 @@ function Browser.load(url, opts)
     stop_loading_anim()
     S.loading = false
     S.error = nil
-    S.scroll = math.max(0, math.min(max_scroll(), tonumber(opts.restore) or 0))
-    S.scroll_x = math.max(0, math.min(max_scroll_x(), tonumber(opts.restore_x) or 0))
+    finish_scroll(opts.restore, opts.restore_x)
     Browser.ensure_window()
     History.record(S.ctx, base, S.title)
     if page then
@@ -1443,7 +1453,11 @@ function Browser.scroll_by(delta)
   if not S.doc then
     return
   end
-  S.scroll = math.max(0, math.min(max_scroll(), (S.scroll or 0) + delta))
+  local next_scroll = math.max(0, math.min(max_scroll(), (S.scroll or 0) + delta))
+  if next_scroll ~= (S.scroll or 0) then
+    S.scroll = next_scroll
+    S.load_scrolled = S.loading
+  end
   Browser.ensure_window()
   maybe_prefetch()
   invalidate()
@@ -1469,6 +1483,7 @@ function Browser.scroll_by_xy(dx, dy)
     end
   end
   if changed then
+    S.load_scrolled = S.loading
     Browser.ensure_window()
     maybe_prefetch()
     invalidate()

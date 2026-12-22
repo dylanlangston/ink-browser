@@ -473,7 +473,7 @@ function PageStore.new(ctx, name, layout, opts)
     return nil
   end
   opts = opts or {}
-  local writer = Stream.writer(ctx, name, { chunk = Stream.CHUNK })
+  local writer = Stream.writer(ctx, name, { chunk = 16384 })
   if not writer then
     return nil
   end

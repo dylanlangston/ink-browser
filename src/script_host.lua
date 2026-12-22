@@ -1111,6 +1111,8 @@ function Script.clear_runtime()
   script_cache = nil
 end
 
+Script.release_memory = Script.clear_runtime
+
 function Script.release(page)
   release_script_page(page)
 end

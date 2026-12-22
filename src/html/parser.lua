@@ -11,12 +11,11 @@ local Async = dofile('src/async.lua')
 local LOG = dofile('src/log.lua')
 local Charset = dofile('src/charset.lua')
 
-local Parser = {}
-
 local MAX_DEPTH = 256
 local MAX_IMAGES = 16
 local MAX_PRE = 16384
 local MAX_STYLE = 65536
+local Parser = {}
 local UNSUPPORTED = {
   iframe = { key = 'placeholder.iframe', text = 'Embedded frame not supported' },
   object = { key = 'placeholder.object', text = 'Embedded object not supported' },
@@ -125,50 +124,6 @@ local function trim(s)
   return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', ''))
 end
 
-local function font_from_css(value)
-  if not value then
-    return nil
-  end
-  local px = tonumber(value:match('([%d%.]+)px'))
-  if px then
-    if px <= 15 then
-      return 'small'
-    elseif px >= 24 then
-      return 'large'
-    end
-    return 'medium'
-  end
-  local pt = tonumber(value:match('([%d%.]+)pt'))
-  if pt then
-    return font_from_css(tostring(pt * 96 / 72) .. 'px')
-  end
-  local pct = tonumber(value:match('([%d%.]+)%%'))
-  if pct then
-    if pct <= 115 then
-      return 'small'
-    elseif pct >= 150 then
-      return 'large'
-    end
-    return 'medium'
-  end
-  local em = tonumber(value:match('([%d%.]+)r?em'))
-  if em then
-    if em <= 0.84 then
-      return 'small'
-    elseif em >= 1.5 then
-      return 'large'
-    end
-    return 'medium'
-  end
-  if value:find('small', 1, true) then
-    return 'small'
-  end
-  if value == 'large' or value == 'x-large' or value == 'xx-large' then
-    return 'large'
-  end
-  return nil
-end
-
 local function parse_number(value)
   local n = tonumber(tostring(value or ''):match('([%d%.]+)'))
   return n or 0
@@ -187,7 +142,7 @@ local function class_list(attrs)
 end
 
 local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheets, text_only)
-  local reader = Stream.reader(ctx, filename, { chunk = 32768 })
+  local reader = Stream.reader(ctx, filename, { chunk = 8192 })
   local buf, has_main = '', false
   local in_style, style_parts, style_len = false, {}, 0
   local function add_style(text)
@@ -205,7 +160,7 @@ local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheet
   while true do
     Async.checkpoint()
     Stream.collect(ctx)
-    local chunk = reader:read(32768)
+    local chunk = reader:read(8192)
     if not chunk then
       break
     end
@@ -264,14 +219,15 @@ local function prescan(ctx, filename, sheet, charset, base, css_opts, stylesheet
       else
         local se = buf:lower():find('</style', 1, true)
         if not se then
-          if #buf > 8 then
-            local keep = buf:sub(1, #buf - 8)
+          local tail = 7
+          if #buf > tail then
+            local keep = buf:sub(1, #buf - tail)
             if not text_only and style_len < MAX_STYLE then
               keep = keep:sub(1, MAX_STYLE - style_len)
               style_parts[#style_parts + 1] = keep
               style_len = style_len + #keep
             end
-            buf = buf:sub(-7)
+            buf = buf:sub(-tail)
           end
           break
         end
@@ -309,7 +265,17 @@ function Parser.parse(ctx, filename, base, layout, opts)
     width = layout.screen_w or opts.viewport_w or 480,
     height = opts.viewport_h or 800,
   }
-  local found_main = prescan(ctx, filename, sheet, opts.charset, base, css_opts, opts.stylesheets, text_only)
+  local css_allowed = not text_only and opts.css_enabled ~= false
+  local found_main = prescan(
+    ctx,
+    filename,
+    sheet,
+    opts.charset,
+    base,
+    css_opts,
+    opts.stylesheets,
+    text_only or not css_allowed
+  )
   local only_main = opts.main_only ~= false and found_main
   local in_main, after_main = not only_main, false
   local stack = {}
@@ -319,20 +285,18 @@ function Parser.parse(ctx, filename, base, layout, opts)
     href = nil,
     download = nil,
     align = 'left',
-    font = nil,
     underline = true,
     bg = nil,
     quote = 0,
     list = {},
     transparent = false,
   }
-  local css_active = not text_only and not sheet.disabled
+  local css_active = not text_only and css_allowed and not sheet.disabled
   local style = css_active and CSS.new_style(sheet) or nil
-  local frame_transparent, frame_align, frame_font, frame_underline, frame_bg = {}, {}, {}, {}, {}
+  local frame_transparent, frame_align, frame_underline, frame_bg = {}, {}, {}, {}
   local function save_style_frame(depth)
     frame_transparent[depth] = st.transparent
     frame_align[depth] = st.align
-    frame_font[depth] = st.font
     frame_underline[depth] = st.underline
     frame_bg[depth] = st.bg
   end
@@ -341,13 +305,11 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if parent <= 0 then
       st.transparent = false
       st.align = 'left'
-      st.font = nil
       st.underline = true
       st.bg = nil
     else
       st.transparent = frame_transparent[parent]
       st.align = frame_align[parent]
-      st.font = frame_font[parent]
       st.underline = frame_underline[parent]
       st.bg = frame_bg[parent]
     end
@@ -439,7 +401,7 @@ function Parser.parse(ctx, filename, base, layout, opts)
   end
 
   local function block_options(indent, extra)
-    local o = { indent = indent, align = st.align, font = st.font, bg = st.bg }
+    local o = { indent = indent, align = st.align, bg = st.bg }
     if extra then
       for k, v in pairs(extra) do
         o[k] = v
@@ -679,11 +641,6 @@ function Parser.parse(ctx, filename, base, layout, opts)
     if align == 'center' or align == 'right' or align == 'left' then
       st.align = align
     end
-    local font = font_from_css(props['font-size'])
-    if font then
-      st.font = font
-      layout:set_font(st.font)
-    end
     local decoration = props['text-decoration']
     if decoration then
       local underline = not tostring(decoration):find('none', 1, true)
@@ -692,7 +649,9 @@ function Parser.parse(ctx, filename, base, layout, opts)
       end
     end
     local bg_raw = props['background-color']
-    if bg_raw ~= nil then
+    local tag = entry and entry.tag
+    local allow_bg = tag == 'td' or tag == 'th' or CONTAINERS[tag] or BLOCK_TAGS[tag]
+    if bg_raw ~= nil and allow_bg then
       local color = Color.parse(bg_raw)
       local density = color and Color.density(color) or nil
       if density ~= st.bg then
